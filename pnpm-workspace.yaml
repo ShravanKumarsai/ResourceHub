@@ -3,3 +3,12 @@ pmOnFail: ignore
 minimumReleaseAgeExclude:
   - '@next/*'
   - next
+
+# Patched ranges for transitive packages pinned by the build toolchain.
+overrides:
+  'postcss@<8.5.23': ^8.5.23
+  'nanoid@3.x': ^3.3.18
+  'source-map-js@<1.2.2': ^1.2.2
+  'browserslist@<4.28.7': ^4.28.7
+  'baseline-browser-mapping@<2.11.0': ^2.11.0
+  'semver@6.x': ^6.3.2

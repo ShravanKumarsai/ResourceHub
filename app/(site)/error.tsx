@@ -22,7 +22,7 @@ export default function SiteError({
   }, [error])
 
   return (
-    <main className="container-page flex min-h-[70vh] flex-col items-center justify-center py-16 text-center">
+    <div className="container-page flex min-h-[70vh] flex-col items-center justify-center py-16 text-center">
       <BrandLogo />
       <div
         role="alert"
@@ -50,6 +50,6 @@ export default function SiteError({
           </Link>
         </div>
       </div>
-    </main>
+    </div>
   )
 }

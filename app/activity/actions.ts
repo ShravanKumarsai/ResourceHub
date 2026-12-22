@@ -152,35 +152,47 @@ export async function loadActivityPage(
 
   let supabase: Awaited<ReturnType<typeof requireWorkspaceRole>>['supabase']
   let user: Awaited<ReturnType<typeof requireWorkspaceRole>>['user']
-  let institutionId: string | null = null
+  let institutionIds: string[]
   if (role === 'institution') {
     const access = await requireInstitutionAdmin()
     supabase = access.supabase
     user = access.user
-    institutionId = access.institution.id
+    institutionIds = [access.institution.id]
   } else {
     const access = await requireWorkspaceRole(
       role === 'student' ? 'student' : 'resource_manager',
     )
     supabase = access.supabase
     user = access.user
+    institutionIds = access.institutionIds
   }
 
-  let activityQuery = supabase
-    .from('activity_events')
-    .select(
-      'id, actor_id, resource_id, booking_id, incident_id, event_type, summary, created_at',
-    )
-  if (institutionId) activityQuery = activityQuery.eq('institution_id', institutionId)
-  activityQuery = applyActivityCursor(activityQuery, 'activity', cursor)
+  // RLS grants the union of an account's roles. Keep a dual-role user's
+  // personal feed separate from the resources and people they administer.
+  const activityFields = 'id, actor_id, resource_id, booking_id, incident_id, event_type, summary, created_at'
+  const activity = supabase.from('activity_events')
+  const activityScope = role === 'owner'
+    ? activity.select(`${activityFields}, resources!inner(owner_user_id)`).eq('resources.owner_user_id', user.id)
+    : activity.select(activityFields)
+  if (role === 'student') activityScope.eq('actor_id', user.id)
+  const activityQuery = applyActivityCursor(
+    activityScope.in('institution_id', institutionIds),
+    'activity',
+    cursor,
+  )
 
-  let membershipQuery = supabase
-    .from('institution_membership_events')
-    .select(
-      'id, actor_id, action, actor_kind, from_status, to_status, from_roles, to_roles, created_at',
-    )
-  if (institutionId) membershipQuery = membershipQuery.eq('institution_id', institutionId)
-  membershipQuery = applyActivityCursor(membershipQuery, 'membership', cursor)
+  const membershipFields = 'id, actor_id, action, actor_kind, to_status, to_roles, created_at'
+  const membership = supabase.from('institution_membership_events')
+  const membershipScope = role === 'institution'
+    ? membership.select(membershipFields)
+    : membership
+        .select(`${membershipFields}, institution_memberships!inner(user_id)`)
+        .eq('institution_memberships.user_id', user.id)
+  const membershipQuery = applyActivityCursor(
+    membershipScope.in('institution_id', institutionIds),
+    'membership',
+    cursor,
+  )
 
   const [activityResult, membershipResult] = await Promise.all([
     activityQuery

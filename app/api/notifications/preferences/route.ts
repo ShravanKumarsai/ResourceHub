@@ -1,30 +1,19 @@
-import { NextResponse } from 'next/server'
+import { getNotificationAuth, jsonResponse } from '@/lib/notifications/api'
 import { createAdminClient } from '@/lib/notifications/admin-client'
 import { getNotificationDeliveryReadiness } from '@/lib/notifications/config'
 import { isSameOriginMutation, readJsonBody } from '@/lib/notifications/http'
-import { createClient } from '@/lib/supabase/server'
 
 export const dynamic = 'force-dynamic'
 
-function jsonResponse(body: unknown, status = 200) {
-  return NextResponse.json(body, {
-    status,
-    headers: { 'Cache-Control': 'no-store' },
-  })
-}
-
 export async function GET() {
-  const supabase = await createClient()
-  const { data: authData, error: authError } = await supabase.auth.getUser()
-
-  if (authError || !authData.user) {
-    return jsonResponse({ error: 'authentication_required' }, 401)
-  }
+  const authenticated = await getNotificationAuth()
+  if (authenticated instanceof Response) return authenticated
+  const { supabase, user } = authenticated
 
   const { data, error } = await supabase
     .from('notification_preferences')
     .select('email_enabled, push_enabled')
-    .eq('user_id', authData.user.id)
+    .eq('user_id', user.id)
     .maybeSingle()
 
   if (error) {
@@ -60,6 +49,13 @@ export async function PATCH(request: Request) {
     return jsonResponse({ error: 'invalid_request' }, 400)
   }
 
+  const authenticated = await getNotificationAuth()
+  if (authenticated instanceof Response) return authenticated
+  const { user } = authenticated
+  if (payload.emailEnabled === true && !user.email_confirmed_at) {
+    return jsonResponse({ error: 'verified_email_required' }, 403)
+  }
+
   const readiness = getNotificationDeliveryReadiness()
   if (payload.emailEnabled === true && !readiness.emailAvailable) {
     return jsonResponse({ error: 'email_delivery_not_configured' }, 503)
@@ -68,19 +64,13 @@ export async function PATCH(request: Request) {
     return jsonResponse({ error: 'push_delivery_not_configured' }, 503)
   }
 
-  const supabase = await createClient()
-  const { data: authData, error: authError } = await supabase.auth.getUser()
-  if (authError || !authData.user) {
-    return jsonResponse({ error: 'authentication_required' }, 401)
-  }
-
   try {
     const admin = createAdminClient()
     if (payload.pushEnabled === true) {
       const { count, error } = await admin
         .from('notification_push_subscriptions')
         .select('id', { count: 'exact', head: true })
-        .eq('user_id', authData.user.id)
+        .eq('user_id', user.id)
 
       if (error) {
         return jsonResponse({ error: 'push_subscription_unavailable' }, 503)
@@ -96,7 +86,7 @@ export async function PATCH(request: Request) {
       push_enabled?: boolean
       updated_at: string
     } = {
-      user_id: authData.user.id,
+      user_id: user.id,
       updated_at: new Date().toISOString(),
     }
     if (typeof payload.emailEnabled === 'boolean') {
@@ -126,7 +116,7 @@ export async function PATCH(request: Request) {
             locked_until: null,
             last_error: 'preference_disabled',
           })
-          .eq('recipient_id', authData.user.id)
+          .eq('recipient_id', user.id)
           .eq('channel', channel)
           .eq('status', 'pending')
       }

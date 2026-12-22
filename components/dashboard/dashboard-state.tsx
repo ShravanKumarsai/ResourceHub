@@ -39,7 +39,7 @@ export function DashboardErrorFallback({ reset }: { reset: () => void }) {
   const [isPending, startTransition] = useTransition()
 
   return (
-    <main className="container-page flex min-h-[50vh] max-w-3xl items-center py-12">
+    <div className="container-page flex min-h-[50vh] max-w-3xl items-center py-12">
       <section role="alert" className="w-full rounded-2xl border border-status-pending/25 bg-status-pending-bg p-6">
         <h1 className="text-lg font-semibold text-status-pending">Dashboard could not be loaded</h1>
         <p className="text-ink-muted mt-2 text-sm leading-6">
@@ -55,13 +55,13 @@ export function DashboardErrorFallback({ reset }: { reset: () => void }) {
           {isPending ? 'Retrying…' : 'Retry dashboard'}
         </button>
       </section>
-    </main>
+    </div>
   )
 }
 
 export function DashboardLoading({ label = 'dashboard' }: { label?: string }) {
   return (
-    <main className="container-page min-h-[60vh] py-8 sm:py-10" aria-label={`Loading ${label}`}>
+    <div className="container-page min-h-[60vh] py-8 sm:py-10" aria-label={`Loading ${label}`}>
       <div className="animate-pulse" aria-hidden="true">
         <div className="h-4 w-40 rounded bg-line" />
         <div className="mt-4 h-10 w-72 max-w-full rounded bg-line" />
@@ -73,6 +73,6 @@ export function DashboardLoading({ label = 'dashboard' }: { label?: string }) {
         </div>
         <div className="mt-8 h-64 rounded-2xl border border-line bg-white" />
       </div>
-    </main>
+    </div>
   )
 }

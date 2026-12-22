@@ -1,5 +1,6 @@
 import 'server-only'
 import webPush from 'web-push'
+import { isValidSubscription } from './push-subscription'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import type { Database } from '@/lib/supabase/database.types'
 import {
@@ -29,7 +30,7 @@ export async function sendNotificationEmail(
     throw new DeliveryProviderError('recipient_lookup_failed')
   }
 
-  if (!data.user?.email) {
+  if (!data.user?.email || !data.user.email_confirmed_at) {
     return { outcome: 'skipped', errorCode: 'recipient_email_unavailable' }
   }
 
@@ -40,6 +41,7 @@ export async function sendNotificationEmail(
   try {
     response = await fetch('https://api.resend.com/emails', {
       method: 'POST',
+      redirect: 'error',
       headers: {
         Authorization: `Bearer ${config.apiKey}`,
         'Content-Type': 'application/json',
@@ -48,7 +50,7 @@ export async function sendNotificationEmail(
       body: JSON.stringify({
         from: config.from,
         to: [data.user.email],
-        subject: job.title,
+        subject: job.title.replace(/[\r\n]+/g, ' '),
         text: job.body,
         html: `<h1>${escapedTitle}</h1><p>${escapedBody.replace(/\n/g, '<br>')}</p>`,
       }),
@@ -108,17 +110,24 @@ export async function sendNotificationPush(
   webPush.setVapidDetails(config.subject, config.publicKey, config.privateKey)
   const payload = JSON.stringify({
     id: job.notification_id,
-    title: job.title.slice(0, 160),
-    body: job.body.slice(0, 1000),
-    url: '/',
+    // A previously enrolled device may be shared or signed out. Keep
+    // student and handover details behind the authenticated inbox.
+    title: 'ResourceHub',
+    body: 'You have a new notification. Open your inbox to read it.',
   })
 
   let delivered = 0
   let expired = 0
   let failed = false
+  let invalid = 0
 
   await Promise.all(
     (subscriptions as PushSubscriptionRow[]).map(async (subscription) => {
+      if (!isValidSubscription(subscription)) {
+        invalid += 1
+        return
+      }
+
       try {
         await webPush.sendNotification(
           {
@@ -151,6 +160,9 @@ export async function sendNotificationPush(
 
   if (delivered > 0) {
     return { outcome: 'sent' }
+  }
+  if (!failed && invalid > 0) {
+    return { outcome: 'skipped', errorCode: 'invalid_push_subscription' }
   }
   if (!failed && expired > 0) {
     return { outcome: 'skipped', errorCode: 'push_subscriptions_expired' }

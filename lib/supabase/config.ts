@@ -1,3 +1,5 @@
+import { isPublishableKey } from './public-key.mjs'
+
 type SupabaseConfig = {
   url: string
   publishableKey: string
@@ -8,11 +10,13 @@ function readSupabaseConfig(): SupabaseConfig | null {
   const publishableKey =
     process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY?.trim()
 
-  if (url && publishableKey) {
-    return { url, publishableKey }
-  }
-
-  return null
+  if (!url || !publishableKey || !isPublishableKey(publishableKey)) return null
+  if (!URL.canParse(url)) return null
+  const parsed = new URL(url)
+  const local = ['localhost', '127.0.0.1', '[::1]'].includes(parsed.hostname)
+  if (parsed.protocol !== 'https:' && !(local && parsed.protocol === 'http:')) return null
+  if (parsed.username || parsed.password || parsed.search || parsed.hash) return null
+  return { url, publishableKey }
 }
 
 export function getOptionalSupabaseConfig() {
@@ -32,6 +36,10 @@ export function getSupabaseConfig(): SupabaseConfig {
   }
   if (!process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY?.trim()) {
     missingVariables.push('NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY')
+  }
+
+  if (!missingVariables.length) {
+    throw new Error('Invalid Supabase URL or public key. Use an HTTPS URL and a publishable or anon key.')
   }
 
   throw new Error(

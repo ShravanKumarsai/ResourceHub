@@ -1,29 +1,13 @@
-import { NextResponse } from 'next/server'
+import { getNotificationAuth, jsonResponse } from '@/lib/notifications/api'
+import { isValidSubscription } from '@/lib/notifications/push-subscription'
 import { getNotificationDeliveryReadiness } from '@/lib/notifications/config'
 import { isSameOriginMutation, readJsonBody } from '@/lib/notifications/http'
-import { createClient } from '@/lib/supabase/server'
 
 export const dynamic = 'force-dynamic'
 
-function jsonResponse(body: unknown, status = 200) {
-  return NextResponse.json(body, {
-    status,
-    headers: { 'Cache-Control': 'no-store' },
-  })
-}
-
-async function getAuthenticatedClient() {
-  const supabase = await createClient()
-  const { data, error } = await supabase.auth.getUser()
-
-  return error || !data.user ? null : { supabase, user: data.user }
-}
-
 export async function GET() {
-  const authenticated = await getAuthenticatedClient()
-  if (!authenticated) {
-    return jsonResponse({ error: 'authentication_required' }, 401)
-  }
+  const authenticated = await getNotificationAuth()
+  if (authenticated instanceof Response) return authenticated
 
   const readiness = getNotificationDeliveryReadiness()
   return jsonResponse({
@@ -52,28 +36,18 @@ export async function POST(request: Request) {
     typeof fields.keys === 'object' && fields.keys !== null && !Array.isArray(fields.keys)
       ? (fields.keys as Record<string, unknown>)
       : null
-  const endpoint = fields.endpoint
-  const p256dh = keys?.p256dh
-  const auth = keys?.auth
-
-  if (
-    typeof endpoint !== 'string' ||
-    endpoint.length > 2048 ||
-    typeof p256dh !== 'string' ||
-    typeof auth !== 'string'
-  ) {
+  const values = { endpoint: fields.endpoint, p256dh: keys?.p256dh, auth: keys?.auth }
+  if (!isValidSubscription(values)) {
     return jsonResponse({ error: 'invalid_subscription' }, 400)
   }
 
+  const authenticated = await getNotificationAuth()
+  if (authenticated instanceof Response) return authenticated
   if (!getNotificationDeliveryReadiness().pushAvailable) {
     return jsonResponse({ error: 'push_delivery_not_configured' }, 503)
   }
 
-  const authenticated = await getAuthenticatedClient()
-  if (!authenticated) {
-    return jsonResponse({ error: 'authentication_required' }, 401)
-  }
-
+  const { endpoint, p256dh, auth } = values
   const { error } = await authenticated.supabase.rpc(
     'upsert_notification_push_subscription',
     { p_endpoint: endpoint, p_p256dh: p256dh, p_auth: auth },
@@ -103,16 +77,14 @@ export async function DELETE(request: Request) {
       ? (body as Record<string, unknown>).endpoint
       : null
 
-  if (typeof endpoint !== 'string' || endpoint.length > 2048) {
+  if (typeof endpoint !== 'string' || !endpoint || endpoint.length > 2048) {
     return jsonResponse({ error: 'invalid_subscription' }, 400)
   }
 
-  const authenticated = await getAuthenticatedClient()
-  if (!authenticated) {
-    return jsonResponse({ error: 'authentication_required' }, 401)
-  }
+  const authenticated = await getNotificationAuth()
+  if (authenticated instanceof Response) return authenticated
 
-  const { error } = await authenticated.supabase.rpc(
+  const { data: removed, error } = await authenticated.supabase.rpc(
     'delete_notification_push_subscription',
     { p_endpoint: endpoint },
   )
@@ -120,5 +92,5 @@ export async function DELETE(request: Request) {
     return jsonResponse({ error: 'subscription_unavailable' }, 503)
   }
 
-  return jsonResponse({ removed: true })
+  return jsonResponse({ removed })
 }

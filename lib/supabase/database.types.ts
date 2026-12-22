@@ -279,7 +279,8 @@ export type Database = {
           starts_at: string
           ends_at: string
           created_at: string
-          queue_position: number
+          queue_position: number | null
+          status?: 'waiting' | 'offered'
         }[]
       }
       cancel_resource_waiting_list: { Args: { p_entry_id: string }; Returns: undefined }

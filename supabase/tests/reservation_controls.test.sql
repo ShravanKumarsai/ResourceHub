@@ -354,6 +354,8 @@ SELECT throws_ok(
   'You already have an overlapping booking for this resource.',
   'A user cannot create overlapping pending requests for the same equipment'
 );
+-- Keep the adjacent booking below as the fourth request for the rate-limit actor.
+SELECT set_config('request.jwt.claim.sub', '00000000-0000-4000-8000-000000009308', true);
 SELECT lives_ok(
   $$SELECT public.request_resource_booking(
     '00000000-0000-4000-8000-000000009414',
@@ -364,6 +366,7 @@ SELECT lives_ok(
   )$$,
   'A user can reserve another resource outside the overlapping time slot'
 );
+SELECT set_config('request.jwt.claim.sub', '00000000-0000-4000-8000-000000009303', true);
 SELECT lives_ok(
   $$SELECT public.request_resource_booking(
     '00000000-0000-4000-8000-000000009411',
@@ -522,6 +525,7 @@ SELECT throws_ok(
   'This resource already has a confirmed booking for the requested time.',
   'A pending request cannot overlap an existing confirmed booking'
 );
+SELECT set_config('request.jwt.claim.sub', '00000000-0000-4000-8000-000000009307', true);
 
 SELECT lives_ok(
   $$SELECT public.request_resource_booking(

@@ -1,4 +1,4 @@
-import { NextResponse } from 'next/server'
+import { jsonResponse } from '@/lib/notifications/api'
 import { createAdminClient } from '@/lib/notifications/admin-client'
 import {
   getNotificationDeliveryReadiness,
@@ -18,13 +18,6 @@ import {
 
 export const dynamic = 'force-dynamic'
 export const runtime = 'nodejs'
-
-function jsonResponse(body: unknown, status = 200) {
-  return NextResponse.json(body, {
-    status,
-    headers: { 'Cache-Control': 'no-store' },
-  })
-}
 
 async function runCron(request: Request) {
   if (!isCronSecretConfigured()) {
@@ -119,8 +112,8 @@ async function runCron(request: Request) {
       scheduledNotifications: scheduledCount,
       deliveryConfigured: true,
     })
-  } catch (error) {
-    console.error('Notification delivery worker failed.', error)
+  } catch {
+    console.error('Notification delivery worker failed.')
     return jsonResponse({ error: 'notification_delivery_unavailable' }, 503)
   }
 }

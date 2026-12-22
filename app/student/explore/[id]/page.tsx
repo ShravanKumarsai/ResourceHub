@@ -1,17 +1,12 @@
 import { ResourceDetail } from '@/components/resource/resource-detail'
-import { getListedResource } from '@/lib/resources/queries'
 
-export default async function StudentResourcePage({ params }: { params: Promise<{ id: string }> }) {
-  const { id } = await params
-  const resource = await getListedResource(id)
-  return (
-    <ResourceDetail
-      resource={resource}
-      mode="student"
-      listHref="/student/explore"
-      listLabel="Explore resources"
-      bookingsHref="/student/bookings"
-      embedded
-    />
-  )
+export default async function StudentResourcePage({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ id: string }>
+  searchParams: Promise<{ from?: string | string[] }>
+}) {
+  const [{ id }, { from }] = await Promise.all([params, searchParams])
+  return <ResourceDetail id={id} from={from} embedded />
 }

@@ -1,8 +1,9 @@
 import 'server-only'
+import { cache } from 'react'
 import { redirect } from 'next/navigation'
 import { requireAuthenticatedUser } from '@/lib/auth/server'
 
-export async function requireInstitutionAdmin() {
+export const requireInstitutionAdmin = cache(async () => {
   const { supabase, user } = await requireAuthenticatedUser()
   const { data: memberships, error: membershipError } = await supabase
     .from('institution_memberships')
@@ -34,4 +35,4 @@ export async function requireInstitutionAdmin() {
   }
 
   return { supabase, user, institution }
-}
+})

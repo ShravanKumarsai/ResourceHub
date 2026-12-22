@@ -6,7 +6,7 @@ Auth, and PostgreSQL with row-level security.
 
 ## Run locally
 
-Requirements: Node.js 20+ and Corepack (included with Node.js).
+Requirements: Node.js 24+ and Corepack (included with Node.js).
 
 ```powershell
 corepack pnpm install --frozen-lockfile
@@ -71,18 +71,10 @@ In-app notifications remain separate from outbound delivery.
 
 ## Database migrations
 
-The migrations below are prepared locally; this work has not applied them to
-any database. Before deployment, inspect the target project's migration
-history and compare every file with the exact target. Apply only migrations
-that are actually pending, in timestamp order, after confirming their
-dependencies:
-
-1. `20261101000000_update_institution_name.sql`
-2. `20261101010000_membership_review_notifications.sql`
-3. `20261101020000_reservation_controls.sql`
-4. `20261101030000_availability_waiting_list.sql`
-5. `20261101040000_resource_archive_favorites.sql`
-6. `20261101050000_notification_delivery.sql`
+The ResourceHUB deployment includes the 18 migrations through
+`20261222124837_waiting_list_offers.sql`. See the [rollout verification](docs/SECURITY_REVIEW.md).
+For other environments, compare migration history and schema before applying
+pending migrations in timestamp order.
 
 Do not replay already-applied migrations or apply these blindly to production.
 The reservation-control migration keeps the confirmed-booking exclusion
@@ -104,7 +96,7 @@ adds user-owned saved-resource rows with RLS. The notification migration adds
 opt-in channel preferences, push subscriptions, a bounded/retryable delivery
 queue, deduplicated booking reminders, and waiting-list offer notifications.
 Email uses Resend; web push uses VAPID. The scheduled endpoint is configured
-for Vercel every five minutes and rejects requests without a sufficiently long
+for Vercel daily as a fallback and rejects requests without a sufficiently long
 `CRON_SECRET`.
 
 Run SQL migration tests only against a disposable local or staging database:
@@ -133,3 +125,5 @@ The optional server-side configuration is listed, without values, in
 Keep all secret values in the hosting provider's secret manager or an
 untracked `.env.local`; never commit them. Configure browser push only over
 HTTPS and verify delivery in a non-production environment first.
+
+See the [security and rollout notes](docs/SECURITY_REVIEW.md) and [product review](docs/PRODUCT_REVIEW.md). Run `pnpm test` with Node 24.

@@ -313,6 +313,35 @@ SELECT is(
   'Queue positions recalculate after an earlier entry is cancelled'
 );
 
+
+-- Releasing a confirmed booking offers only intervals without another conflict.
+SET LOCAL ROLE authenticated;
+SELECT set_config('request.jwt.claim.sub', '00000000-0000-4000-8000-000000009811', true);
+SELECT public.cancel_resource_booking('00000000-0000-4000-8000-000000009823');
+SELECT is((SELECT count(*) FROM public.list_my_resource_waiting_list()), 0::bigint,
+  'A cancelled entry stays out of the queue after a matching release');
+SELECT set_config('request.jwt.claim.sub', '00000000-0000-4000-8000-000000009812', true);
+SELECT is((SELECT status FROM public.list_my_resource_waiting_list()), 'offered',
+  'The active student sees their offer when a conflict is cancelled');
+SELECT is((SELECT queue_position FROM public.list_my_resource_waiting_list()), NULL::bigint,
+  'An offer does not display a queue position');
+SELECT is((SELECT count(*) FROM public.notifications WHERE title = 'Waiting-list offer'), 1::bigint,
+  'A released interval sends exactly one in-app notification');
+SELECT lives_ok(
+  $$SELECT public.request_resource_booking(
+    '00000000-0000-4000-8000-000000009821',
+    '2035-01-02 11:00:00+00', '2035-01-02 11:30:00+00', 'Request the newly available session'
+  )$$, 'An offered student can submit an ordinary booking request'
+);
+SELECT is((SELECT count(*) FROM public.list_my_resource_waiting_list()), 0::bigint,
+  'An accepted offer is no longer actionable');
+SELECT is((SELECT status FROM public.waiting_list_entries WHERE requester_user_id = auth.uid()), 'accepted',
+  'Submitting the matching request consumes the offer');
+SELECT public.cancel_resource_booking((SELECT id FROM public.bookings WHERE requester_user_id = auth.uid()));
+SELECT is((SELECT status FROM public.waiting_list_entries WHERE requester_user_id = auth.uid()), 'cancelled',
+  'Withdrawing the matching request allows the same student to queue again');
+RESET ROLE;
+
 SELECT set_config('request.jwt.claim.sub', '00000000-0000-4000-8000-000000009811', true);
 UPDATE public.resources
 SET availability = 'unavailable'

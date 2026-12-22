@@ -4,16 +4,14 @@ import { cn } from '@/lib/utils'
 export function LogoMark({ className }: { className?: string }) {
   return (
     <svg
-      viewBox="0 0 32 32"
-      className={cn('size-8', className)}
+      viewBox="0 0 36 38"
+      className={cn('size-9 shrink-0', className)}
       aria-hidden="true"
-      fill="none"
+      fill="currentColor"
     >
-      <rect width="32" height="32" rx="8" fill="#17324D" />
-      <circle cx="11" cy="11" r="3" fill="#FFFFFF" />
-      <circle cx="21" cy="11" r="3" fill="#7CCAD3" />
-      <circle cx="16" cy="22" r="3" fill="#FFFFFF" />
-      <path d="M11 11h10M11 11l5 11M21 11l-5 11" stroke="#FFFFFF" strokeOpacity="0.55" strokeWidth="1.5" />
+      <path d="M18 1 35 10 18 19 1 10Z" fill="#26c495" />
+      <path d="m1 14 17 9 17-9v6l-17 9-17-9Z" fill="#03976f" />
+      <path d="m1 23 17 9 17-9v6l-17 9-17-9Z" />
     </svg>
   )
 }
@@ -30,18 +28,11 @@ export function BrandLogo({
   return (
     <Link
       href={href}
-      className={cn('inline-flex items-center gap-2.5 rounded-md', className)}
+      className={cn('inline-flex items-center gap-2 rounded-md font-semibold tracking-[-.055em]', light ? 'text-white' : 'text-navy', className)}
       aria-label="ResourceHub home"
     >
-      <LogoMark />
-      <span
-        className={cn(
-          'text-[17px] font-semibold tracking-tight',
-          light ? 'text-white' : 'text-navy',
-        )}
-      >
-        ResourceHub
-      </span>
+      <LogoMark className="size-[1.95em]" />
+      <span className="text-[1.38em]">ResourceHub</span>
     </Link>
   )
 }

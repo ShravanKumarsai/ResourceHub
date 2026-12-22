@@ -1,4 +1,6 @@
 import 'server-only'
+import { cache } from 'react'
+import { isResourceId } from './resource-id'
 import { isMissingAuthSession, requireAuthenticatedUser } from '@/lib/auth/server'
 import { requireWorkspaceRole } from '@/lib/auth/workspace'
 import { createClient } from '@/lib/supabase/server'
@@ -29,10 +31,12 @@ type ResourceListingRow = Pick<
   | 'instructions'
   | 'listed'
 > &
-  Partial<Pick<ResourceRow, 'owner_membership_id' | 'owner_user_id' | 'archived_at'>>
+  Partial<Pick<ResourceRow, 'owner_membership_id' | 'owner_user_id' | 'archived_at'>> & {
+    institutions?: { name: string }
+  }
 
 const PUBLIC_RESOURCE_COLUMNS =
-  'id, institution_id, owner_name, name, category, location, description, image_path, specifications, highlights, availability, hourly_rate, max_duration_hours, approval_mode, eligibility, training, safety, use_cases, instructions, listed' as const
+  'id, institution_id, owner_name, name, category, location, description, image_path, specifications, highlights, availability, hourly_rate, max_duration_hours, approval_mode, eligibility, training, safety, use_cases, instructions, listed, institutions!inner(name)' as const
 
 function normalizeCategoryValue(value: string) {
   return value.replace(/\s+/g, ' ').trim()
@@ -55,7 +59,7 @@ function toSpecs(value: ResourceRow['specifications']): Spec[] {
 }
 
 async function mapResources(rows: ResourceListingRow[], supabase: Awaited<ReturnType<typeof createClient>>) {
-  const institutionIds = [...new Set(rows.map((row) => row.institution_id))]
+  const institutionIds = [...new Set(rows.filter((r) => !r.institutions).map((row) => row.institution_id))]
   const institutionsResult = institutionIds.length
     ? await supabase.from('institutions').select('id, name').in('id', institutionIds)
     : { data: [], error: null }
@@ -66,7 +70,7 @@ async function mapResources(rows: ResourceListingRow[], supabase: Awaited<Return
   )
 
   return rows.map<Resource>((row) => {
-    const institution = institutionNames.get(row.institution_id)
+    const institution = row.institutions?.name ?? institutionNames.get(row.institution_id)
     if (!institution) {
       throw new Error('Could not resolve the institution for a listed resource.')
     }
@@ -79,12 +83,12 @@ async function mapResources(rows: ResourceListingRow[], supabase: Awaited<Return
       ownerName: row.owner_name,
       archivedAt: row.archived_at,
       name: row.name,
-      category: row.category as Resource['category'],
+      category: normalizeCategoryValue(row.category),
       institution,
       location: row.location,
       description: row.description,
       imagePath: row.image_path,
-      image: row.image_path
+      image: row.image_path?.startsWith(`${row.id}/`) && !/[\\?#%]|\.\./.test(row.image_path)
         ? supabase.storage.from('resource-images').getPublicUrl(row.image_path).data.publicUrl
         : '',
       specs: toSpecs(row.specifications),
@@ -103,31 +107,61 @@ async function mapResources(rows: ResourceListingRow[], supabase: Awaited<Return
   })
 }
 
-export async function listListedResources() {
-  const supabase = await createClient()
-  const { data, error } = await supabase
-    .from('resources')
-    .select(PUBLIC_RESOURCE_COLUMNS)
-    .eq('listed', true)
-    .order('created_at', { ascending: false })
-
-  if (error) throw error
-  return mapResources(data ?? [], supabase)
+// Supabase caps each response. Page with a stable tie-breaker to keep the search
+// index complete even when a project's row cap is smaller than our batch size.
+async function readPages<T>(
+  read: (from: number, to: number) => PromiseLike<{
+    data: T[] | null
+    error: unknown
+    count: number | null
+  }>,
+  limit?: number,
+) {
+  const rows: T[] = []
+  let total = limit ?? Infinity
+  while (rows.length < total) {
+    const batch = await read(rows.length, Math.min(rows.length + 250, total) - 1)
+    if (batch.error) throw batch.error
+    if (!batch.data?.length) break
+    rows.push(...batch.data)
+    total = Math.min(total, batch.count ?? rows.length)
+  }
+  return rows
 }
 
-export async function getListedResource(id: string) {
+export async function listListedResources(limit?: number) {
+  const supabase = await createClient()
+  const rows = await readPages((from, to) =>
+    supabase
+      .from('resources')
+      .select(PUBLIC_RESOURCE_COLUMNS, { count: limit === undefined ? 'exact' : undefined })
+      .eq('listed', true)
+      .eq('institutions.is_active', true)
+      .order('created_at', { ascending: false })
+      .order('id')
+      .range(from, to)
+      .overrideTypes<ResourceListingRow[], { merge: false }>(),
+    limit,
+  )
+  return mapResources(rows, supabase)
+}
+
+export const getListedResource = cache(async (id: string) => {
+  if (!isResourceId(id)) return null
   const supabase = await createClient()
   const { data, error } = await supabase
     .from('resources')
     .select(PUBLIC_RESOURCE_COLUMNS)
     .eq('id', id)
     .eq('listed', true)
+    .eq('institutions.is_active', true)
     .maybeSingle()
+    .overrideTypes<ResourceListingRow | null, { merge: false }>()
 
   if (error) throw error
   if (!data) return null
   return (await mapResources([data], supabase))[0]
-}
+})
 
 export async function listOwnedResources() {
   const { supabase, user } = await requireWorkspaceRole('resource_manager')
@@ -141,54 +175,80 @@ export async function listOwnedResources() {
   return mapResources(data ?? [], supabase)
 }
 
-export async function listMyFavoriteResourceIds() {
+export async function getResourceViewer() {
   const supabase = await createClient()
-  let user
   try {
     const { data, error } = await supabase.auth.getUser()
-    if (error) {
-      if (isMissingAuthSession(error)) return []
-      throw error
-    }
-    user = data.user
+    if (error) throw error
+    return { supabase, user: data.user }
   } catch (error) {
-    if (isMissingAuthSession(error)) return []
+    if (isMissingAuthSession(error)) return { supabase, user: null }
     throw error
   }
+}
 
+export async function listMyFavoriteResourceIds() {
+  const { supabase, user } = await getResourceViewer()
   if (!user) return []
 
-  const { data, error } = await supabase
-    .from('resource_favorites')
-    .select('resource_id')
+  const rows = await readPages((from, to) =>
+    supabase
+      .from('resource_favorites')
+      .select('resource_id', { count: 'exact' })
+      .eq('user_id', user.id)
+      .order('resource_id')
+      .range(from, to),
+  )
+  return rows.map((favorite) => favorite.resource_id)
+}
 
-  if (error) throw error
-  return (data ?? []).map((favorite) => favorite.resource_id)
+export async function resourceAccess(resource: Resource) {
+  const { supabase, user } = await getResourceViewer()
+  if (!user) return { saved: false, canBook: false, signedIn: false }
+
+  const [favorite, membership] = await Promise.all([
+    supabase
+      .from('resource_favorites')
+      .select('resource_id')
+      .eq('user_id', user.id)
+      .eq('resource_id', resource.id)
+      .maybeSingle(),
+    supabase
+      .from('institution_memberships')
+      .select('id, institution_membership_roles!inner(role)')
+      .eq('user_id', user.id)
+      .eq('institution_id', resource.institutionId!)
+      .eq('status', 'active')
+      .eq('institution_membership_roles.role', 'student')
+      .limit(1),
+  ])
+  return {
+    saved: favorite.error ? null : Boolean(favorite.data),
+    canBook: membership.error ? null : !!membership.data.length,
+    signedIn: true,
+  }
 }
 
 export async function listMySavedResources() {
-  const { supabase } = await requireAuthenticatedUser()
-  const { data: favorites, error: favoriteError } = await supabase
-    .from('resource_favorites')
-    .select('resource_id')
-
-  if (favoriteError) throw favoriteError
-  const resourceIds = (favorites ?? []).map((favorite) => favorite.resource_id)
-  if (!resourceIds.length) return []
-
-  const { data, error } = await supabase
-    .from('resources')
-    .select('*')
-    .in('id', resourceIds)
-    .eq('listed', true)
-    .order('created_at', { ascending: false })
-
-  if (error) throw error
-  return mapResources(data ?? [], supabase)
+  const { supabase, user } = await requireAuthenticatedUser()
+  const rows = await readPages((from, to) =>
+    supabase
+      .from('resources')
+      .select(`${PUBLIC_RESOURCE_COLUMNS}, resource_favorites!inner(user_id)`, { count: 'exact' })
+      .eq('resource_favorites.user_id', user.id)
+      .eq('listed', true)
+      .eq('institutions.is_active', true)
+      .order('created_at', { ascending: false })
+      .order('id')
+      .range(from, to)
+      .overrideTypes<ResourceListingRow[], { merge: false }>(),
+  )
+  return mapResources(rows, supabase)
 }
 
 export async function getOwnedResource(id: string) {
   const { supabase, user } = await requireWorkspaceRole('resource_manager')
+  if (!isResourceId(id)) return null
   const { data, error } = await supabase
     .from('resources')
     .select('*')
@@ -272,16 +332,4 @@ export async function listResourceCategories(): Promise<string[]> {
   }
 
   return [...uniqueCategories.values()].sort((a, b) => a.localeCompare(b))
-}
-
-export async function listActiveInstitutionNames() {
-  const supabase = await createClient()
-  const { data, error } = await supabase
-    .from('institutions')
-    .select('name')
-    .eq('is_active', true)
-    .order('name')
-
-  if (error) throw error
-  return (data ?? []).map((institution) => institution.name)
 }

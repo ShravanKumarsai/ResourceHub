@@ -1,13 +1,69 @@
 'use client'
 
-import { useState } from 'react'
+import { useId, useState } from 'react'
+import { BellRing, Check, LoaderCircle, Mail, type LucideIcon } from 'lucide-react'
 import { toast } from 'sonner'
+import { cn } from '@/lib/utils'
 
 type Props = {
   emailEnabled: boolean
   pushEnabled: boolean
   emailAvailable: boolean
   pushAvailable: boolean
+}
+
+function DeliverySwitch({
+  title, description, icon: Icon, checked, busy, disabled, onChange,
+}: {
+  title: string
+  description: string
+  icon: LucideIcon
+  checked: boolean
+  busy: boolean
+  disabled: boolean
+  onChange: () => void
+}) {
+  const id = useId()
+  return (
+    <button
+      type="button"
+      role="switch"
+      aria-checked={checked}
+      aria-busy={busy}
+      aria-label={title}
+      aria-describedby={id}
+      disabled={disabled}
+      onClick={onChange}
+      className="group flex min-h-11 w-full cursor-pointer items-center gap-3 rounded-lg py-3 text-left disabled:cursor-default"
+    >
+      <Icon aria-hidden className="size-5 shrink-0 text-muted-foreground" />
+      <span className="min-w-0 flex-1">
+        <span className="block text-sm font-medium">{title}</span>
+        <span id={id} className="mt-0.5 block text-xs leading-5 text-muted-foreground">
+          {busy ? 'Saving…' : description}
+        </span>
+      </span>
+      <span
+        aria-hidden
+        className={cn(
+          'flex h-6 w-11 shrink-0 items-center rounded-full p-[3px] transition-colors',
+          checked ? 'bg-primary' : 'bg-muted-foreground/65',
+          disabled && !busy && 'opacity-50',
+        )}
+      >
+        <span
+          className={cn(
+            'grid size-[18px] place-items-center rounded-full bg-white text-primary shadow-sm',
+            'motion-safe:transition-[translate,width] motion-safe:duration-200 motion-safe:ease-out',
+            'motion-safe:group-enabled:group-active:w-6',
+            checked && 'translate-x-5 motion-safe:group-enabled:group-active:translate-x-3.5',
+          )}
+        >
+          {busy ? <LoaderCircle className="size-3 motion-safe:animate-spin" /> : checked && <Check className="size-3" />}
+        </span>
+      </span>
+    </button>
+  )
 }
 
 function decodeVapidKey(value: string) {
@@ -22,13 +78,60 @@ async function updatePreference(value: Record<string, boolean>) {
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(value),
   })
-
   if (!response.ok) {
-    const result = (await response.json().catch(() => null)) as
-      | { error?: string }
-      | null
+    const result = await response.json().catch(() => null)
     throw new Error(result?.error || 'preferences_unavailable')
   }
+}
+
+async function connectBrowser() {
+  if (!('serviceWorker' in navigator) || !('PushManager' in window) || !('Notification' in window)) {
+    throw new Error('push_unsupported')
+  }
+
+  // Ask directly from the gesture, before making any asynchronous requests.
+  if (await Notification.requestPermission() !== 'granted') {
+    throw new Error('notification_permission_denied')
+  }
+
+  const response = await fetch('/api/notifications/subscription', { cache: 'no-store' })
+  const config = await response.json()
+  if (!response.ok || !config.pushAvailable || !config.vapidPublicKey) {
+    throw new Error('push_delivery_not_configured')
+  }
+
+  await navigator.serviceWorker.register('/service-worker.js')
+  const registration = await navigator.serviceWorker.ready
+  const existing = await registration.pushManager.getSubscription()
+  const subscription = existing ?? await registration.pushManager.subscribe({
+    userVisibleOnly: true,
+    applicationServerKey: decodeVapidKey(config.vapidPublicKey),
+  })
+
+  const saved = await fetch('/api/notifications/subscription', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ subscription: subscription.toJSON() }),
+  })
+  if (!saved.ok) {
+    const result = await saved.json().catch(() => null)
+    throw new Error(result?.error || 'subscription_unavailable')
+  }
+}
+
+async function removeBrowser() {
+  if (!('serviceWorker' in navigator) || !('PushManager' in window)) return
+  const registration = await navigator.serviceWorker.getRegistration('/')
+  const subscription = await registration?.pushManager.getSubscription()
+  if (!subscription) return
+  const response = await fetch('/api/notifications/subscription', {
+    method: 'DELETE',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ endpoint: subscription.endpoint }),
+  })
+  if (!response.ok) throw new Error('subscription_unavailable')
+  const { removed } = await response.json()
+  if (removed) await subscription.unsubscribe()
 }
 
 export function NotificationDeliverySettings({
@@ -39,157 +142,83 @@ export function NotificationDeliverySettings({
 }: Props) {
   const [emailEnabled, setEmailEnabled] = useState(initialEmailEnabled)
   const [pushEnabled, setPushEnabled] = useState(initialPushEnabled)
-  const [saving, setSaving] = useState(false)
+  const [saving, setSaving] = useState<'email' | 'push' | null>(null)
 
-  async function toggleEmail(enabled: boolean) {
-    setSaving(true)
+  async function toggleEmail() {
+    setSaving('email')
     try {
-      await updatePreference({ emailEnabled: enabled })
-      setEmailEnabled(enabled)
-    } catch {
-      toast.error('Email notification preferences could not be saved.')
+      await updatePreference({ emailEnabled: !emailEnabled })
+      setEmailEnabled(!emailEnabled)
+    } catch (error) {
+      toast.error(error instanceof Error && error.message === 'verified_email_required'
+        ? 'Confirm your email address before enabling email alerts.'
+        : 'Email preferences could not be saved.')
     } finally {
-      setSaving(false)
+      setSaving(null)
     }
   }
 
-  async function enablePush() {
-    if (!('serviceWorker' in navigator) || !('PushManager' in window)) {
-      toast.error('Push notifications are not supported by this browser.')
-      return
-    }
-
-    setSaving(true)
+  async function savePush(enabled: boolean) {
+    setSaving('push')
     try {
-      const configResponse = await fetch('/api/notifications/subscription', {
-        cache: 'no-store',
-      })
-      const config = (await configResponse.json()) as {
-        pushAvailable?: boolean
-        vapidPublicKey?: string | null
+      if (enabled) await connectBrowser()
+      await updatePreference({ pushEnabled: enabled })
+      setPushEnabled(enabled)
+      if (enabled) {
+        toast.success('This browser is connected.')
+      } else {
+        await removeBrowser().catch(() =>
+          toast.warning('Push is off, but this device could not be removed.'),
+        )
       }
-
-      if (!configResponse.ok || !config.pushAvailable || !config.vapidPublicKey) {
-        throw new Error('push_delivery_not_configured')
-      }
-
-      const permission = await Notification.requestPermission()
-      if (permission !== 'granted') {
-        throw new Error('notification_permission_denied')
-      }
-
-      const registration = await navigator.serviceWorker.register('/service-worker.js')
-      const existing = await registration.pushManager.getSubscription()
-      const subscription =
-        existing ??
-        (await registration.pushManager.subscribe({
-          userVisibleOnly: true,
-          applicationServerKey: decodeVapidKey(config.vapidPublicKey) as BufferSource,
-        }))
-
-      const response = await fetch('/api/notifications/subscription', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ subscription: subscription.toJSON() }),
-      })
-
-      if (!response.ok) {
-        throw new Error('subscription_unavailable')
-      }
-
-      await updatePreference({ pushEnabled: true })
-      setPushEnabled(true)
-    } catch {
-      toast.error('Push notifications could not be enabled. Check browser permission and try again.')
+    } catch (error) {
+      const code = error instanceof Error ? error.message : ''
+      toast.error(
+        code === 'push_unsupported' ? 'This browser does not support push notifications.'
+          : code === 'notification_permission_denied' ? 'Allow notifications in browser settings and try again.'
+          : code === 'push_subscription_limit_reached' ? 'Your five connected devices are already in use.'
+          : 'Push preferences could not be saved. Please try again.',
+      )
     } finally {
-      setSaving(false)
-    }
-  }
-
-  async function disablePush() {
-    setSaving(true)
-    try {
-      await updatePreference({ pushEnabled: false })
-      setPushEnabled(false)
-
-      const registration = await navigator.serviceWorker.getRegistration('/service-worker.js')
-      const subscription = await registration?.pushManager.getSubscription()
-      if (subscription) {
-        await fetch('/api/notifications/subscription', {
-          method: 'DELETE',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ endpoint: subscription.endpoint }),
-        })
-        await subscription.unsubscribe()
-      }
-    } catch {
-      toast.error('Push notifications were disabled, but this device could not be fully removed.')
-    } finally {
-      setSaving(false)
+      setSaving(null)
     }
   }
 
   return (
-    <section
-      aria-labelledby="notification-delivery-heading"
-      className="surface-panel space-y-4 p-5"
-    >
-      <div>
-        <h2 id="notification-delivery-heading" className="font-semibold text-navy">
-          Delivery preferences
-        </h2>
-        <p className="text-ink-muted mt-1 text-sm">
-          In-app notifications remain available regardless of these optional channels.
-        </p>
-      </div>
-      <label className="flex items-start gap-3 text-sm">
-        <input
-          type="checkbox"
+    <section aria-labelledby="notification-delivery-heading" className="surface-panel p-5">
+      <h2 id="notification-delivery-heading" className="font-semibold">Delivery preferences</h2>
+      <p className="mt-1 mb-3 text-sm text-muted-foreground">You’ll always see updates in your inbox.</p>
+      <div className="divide-y divide-border border-t">
+        <DeliverySwitch
+          title="Email notifications"
+          icon={Mail}
           checked={emailEnabled}
-          disabled={!emailAvailable || saving}
-          onChange={(event) => void toggleEmail(event.target.checked)}
-          className="mt-1 accent-teal"
+          busy={saving === 'email'}
+          disabled={saving !== null || (!emailAvailable && !emailEnabled)}
+          description={emailAvailable ? 'Send updates to your verified email.' : 'Email delivery is unavailable.'}
+          onChange={() => void toggleEmail()}
         />
-        <span>
-          <span className="font-medium">Email notifications</span>
-          {!emailAvailable ? (
-            <span className="text-ink-muted mt-1 block">
-              Email delivery is not configured by this service.
-            </span>
-          ) : null}
-        </span>
-      </label>
-      <div className="flex flex-wrap items-center justify-between gap-3 text-sm">
-        <div>
-          <p className="font-medium">Browser push notifications</p>
-          {!pushAvailable ? (
-            <p className="text-ink-muted mt-1">
-              Push delivery is not configured by this service.
-            </p>
-          ) : null}
-        </div>
-        {pushAvailable ? (
-          pushEnabled ? (
-            <button
-              type="button"
-              disabled={saving}
-              onClick={() => void disablePush()}
-              className="rounded-md border border-line-muted px-3 py-2 font-medium disabled:opacity-50"
-            >
-              {saving ? 'Saving…' : 'Disable push'}
-            </button>
-          ) : (
-            <button
-              type="button"
-              disabled={saving}
-              onClick={() => void enablePush()}
-              className="rounded-md bg-teal px-3 py-2 font-medium text-white disabled:opacity-50"
-            >
-              {saving ? 'Setting up…' : 'Enable push on this device'}
-            </button>
-          )
-        ) : null}
+        <DeliverySwitch
+          title="Browser push notifications"
+          icon={BellRing}
+          checked={pushEnabled}
+          busy={saving === 'push'}
+          disabled={saving !== null || (!pushAvailable && !pushEnabled)}
+          description={!pushAvailable ? 'Push delivery is unavailable.'
+            : pushEnabled ? 'Turn off to pause alerts on all your devices.' : 'Turn on to connect this browser.'}
+          onChange={() => void savePush(!pushEnabled)}
+        />
       </div>
+      {pushAvailable && pushEnabled && (
+        <button
+          type="button"
+          disabled={saving !== null}
+          onClick={() => void savePush(true)}
+          className="ml-8 text-sm font-medium text-primary underline underline-offset-4 disabled:opacity-50"
+        >
+          Connect this browser
+        </button>
+      )}
     </section>
   )
 }

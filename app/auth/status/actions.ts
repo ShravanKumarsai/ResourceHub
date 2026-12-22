@@ -1,6 +1,7 @@
 'use server'
 
 import { revalidatePath } from 'next/cache'
+import { isUuid } from '@/lib/auth/access'
 import { requireAuthenticatedUser } from '@/lib/auth/server'
 import { logSupabaseError } from '@/lib/supabase/dev-error'
 
@@ -10,8 +11,6 @@ export type MembershipRequestState = {
 }
 
 const INITIAL_STATE: MembershipRequestState = { status: 'idle', message: '' }
-const UUID_PATTERN =
-  /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i
 
 export async function submitMembershipRequestAction(
   _previousState: MembershipRequestState = INITIAL_STATE,
@@ -21,7 +20,7 @@ export async function submitMembershipRequestAction(
   const institutionId = formData.get('institution_id')
   const requestedRole = formData.get('requested_role')
 
-  if (typeof institutionId !== 'string' || !UUID_PATTERN.test(institutionId)) {
+  if (!isUuid(institutionId)) {
     return { status: 'error', message: 'Choose a valid institution.' }
   }
 
@@ -60,7 +59,7 @@ export async function submitMembershipRequestAction(
   if (existingMembership) {
     return {
       status: 'error',
-      message: 'A membership record already exists for this institution. Check its status below.',
+      message: 'A membership record already exists for this institution. Check its status above.',
     }
   }
 
@@ -76,7 +75,7 @@ export async function submitMembershipRequestAction(
       status: 'error',
       message:
         insertError.code === '23505'
-          ? 'A membership record already exists for this institution. Check its status below.'
+          ? 'A membership record already exists for this institution. Check its status above.'
           : 'Your request could not be submitted. Please try again later.',
     }
   }

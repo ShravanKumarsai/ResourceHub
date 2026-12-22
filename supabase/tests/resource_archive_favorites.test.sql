@@ -66,7 +66,7 @@ VALUES
     '00000000-0000-4000-8000-000000009724',
     '00000000-0000-4000-8000-000000009703',
     'Other owner resource', 'Equipment', 'Other lab',
-    'A sufficiently long description for another owner resource.', true);
+    'A sufficiently long description for another owner resource.', false);
 
 INSERT INTO public.bookings (
   id, institution_id, resource_id, requester_membership_id, requester_user_id,

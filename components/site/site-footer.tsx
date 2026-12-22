@@ -15,17 +15,16 @@ const COLUMNS = [
     title: 'Institutions',
     links: [
       { href: '/#institutions', label: 'List your resources' },
-      { href: '/#institutions', label: 'Governance and approvals' },
-      { href: '/#institutions', label: 'Safety and incident tracking' },
-      { href: '/login', label: 'Workspace login' },
+      { href: '/#institutions', label: 'Approvals and safety' },
+      { href: '/institution/login', label: 'Administrator login' },
     ],
   },
   {
     title: 'ResourceHub',
     links: [
       { href: '/#about', label: 'About' },
-      { href: '/#about', label: 'Participating institutions' },
-      { href: '/login', label: 'Support' },
+      { href: '/#categories', label: 'Equipment categories' },
+      { href: '/#how-it-works', label: 'Booking guide' },
     ],
   },
 ]
@@ -60,8 +59,8 @@ export function SiteFooter() {
       </div>
       <div className="border-t border-white/10">
         <div className="container-page flex flex-col gap-2 py-5 text-xs text-white/60 sm:flex-row sm:items-center sm:justify-between">
-          <p>© 2026 ResourceHub. Demonstration platform with illustrative data.</p>
-          <p>Institution-grade access control, audit trails, and safety records.</p>
+          <p>© {new Date().getFullYear()} ResourceHub</p>
+          <Link href="#main" className="hover:text-white">Back to top ↑</Link>
         </div>
       </div>
     </footer>

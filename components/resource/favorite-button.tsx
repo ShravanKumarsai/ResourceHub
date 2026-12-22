@@ -1,90 +1,62 @@
 'use client'
 
-import { useEffect, useState } from 'react'
+import { useTransition } from 'react'
 import { useRouter } from 'next/navigation'
-import { Bookmark, BookmarkCheck } from 'lucide-react'
+import { Bookmark, BookmarkCheck, LoaderCircle } from 'lucide-react'
 import { toast } from 'sonner'
-import { getFavoriteStatus, setResourceFavorite } from '@/app/favorites/actions'
+import { setResourceFavorite } from '@/app/favorites/actions'
 import { Button } from '@/components/ui/button'
+import { cn } from '@/lib/utils'
 
 export function FavoriteButton({
   resourceId,
-  initialSaved,
+  initialSaved: saved,
   compact = false,
 }: {
   resourceId: string
-  initialSaved?: boolean
+  initialSaved: boolean
   compact?: boolean
 }) {
   const router = useRouter()
-  const [saved, setSaved] = useState<boolean | null>(initialSaved ?? null)
-  const [pending, setPending] = useState(false)
-  const [loadError, setLoadError] = useState<string | null>(null)
+  const [pending, startTransition] = useTransition()
 
-  useEffect(() => {
-    if (initialSaved !== undefined) {
-      setSaved(initialSaved)
-      setLoadError(null)
-      return
-    }
-
-    let active = true
-    setLoadError(null)
-    void getFavoriteStatus(resourceId)
-      .then((status) => {
-        if (active) setSaved(status.saved)
-      })
-      .catch(() => {
-        if (active) {
-          setSaved(null)
-          setLoadError('Saved status could not be loaded.')
+  function toggleFavorite() {
+    startTransition(async () => {
+      try {
+        const result = await setResourceFavorite(resourceId, !saved)
+        if (result.error) {
+          toast.error(result.error)
+        } else if (!result.authenticated) {
+          router.push(`/login?resource=${encodeURIComponent(resourceId)}`)
+        } else {
+          toast.success(result.saved ? 'Saved to your resources' : 'Removed from saved resources')
         }
-      })
-
-    return () => {
-      active = false
-    }
-  }, [initialSaved, resourceId])
-
-  async function toggleFavorite() {
-    if (saved === null || pending) return
-
-    setPending(true)
-    try {
-      const nextSaved = !saved
-      const result = await setResourceFavorite(resourceId, nextSaved)
-      if (!result.authenticated) {
-        router.push('/login')
-        return
+      } catch {
+        toast.error('Could not update saved resources. Please try again.')
       }
-
-      setSaved(result.saved)
-      router.refresh()
-      toast.success(result.saved ? 'Saved to your resources' : 'Removed from saved resources')
-    } catch (error) {
-      toast.error(error instanceof Error ? error.message : 'Could not update saved resources.')
-    } finally {
-      setPending(false)
-    }
+    })
   }
 
   const label = saved ? 'Remove from saved resources' : 'Save resource'
+  const Icon = pending ? LoaderCircle : saved ? BookmarkCheck : Bookmark
   return (
-    <div className="inline-flex flex-col items-start gap-1">
-      <Button
-        type="button"
-        variant={saved ? 'secondary' : 'outline'}
-        size={compact ? 'icon-sm' : 'sm'}
-        aria-label={label}
-        aria-pressed={saved === true}
-        disabled={saved === null || pending}
-        onClick={() => void toggleFavorite()}
-        className={compact ? 'bg-white/95 shadow-sm' : undefined}
-      >
-        {saved ? <BookmarkCheck aria-hidden="true" /> : <Bookmark aria-hidden="true" />}
-        {!compact ? <span>{saved ? 'Saved' : 'Save resource'}</span> : <span className="sr-only">{label}</span>}
-      </Button>
-      {loadError ? <span role="alert" className="text-status-rejected text-xs">{loadError}</span> : null}
-    </div>
+    <Button
+      type="button"
+      variant={saved ? 'secondary' : 'outline'}
+      size={compact ? 'icon-sm' : 'sm'}
+      aria-label={label}
+      aria-pressed={saved}
+      aria-busy={pending}
+      title={label}
+      disabled={pending}
+      onClick={toggleFavorite}
+      className={cn(
+        compact && 'rounded-full border-transparent bg-card/95 shadow-sm',
+        saved && 'bg-accent text-primary hover:bg-accent/90',
+      )}
+    >
+      <Icon aria-hidden className={pending ? 'animate-spin' : 'motion-safe:animate-in motion-safe:zoom-in-50 motion-safe:duration-200'} />
+      {!compact && <span>{saved ? 'Saved' : 'Save resource'}</span>}
+    </Button>
   )
 }

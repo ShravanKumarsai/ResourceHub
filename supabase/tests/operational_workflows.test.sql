@@ -159,10 +159,20 @@ select ok(
 set local role authenticated;
 select set_config('request.jwt.claim.sub', '00000000-0000-4000-8000-000000009601', true);
 
+-- Exercise private object policies as the uploader, owner and unrelated manager.
+insert into storage.objects (bucket_id, name) values
+  ('handover-evidence', '00000000-0000-4000-8000-000000009611/00000000-0000-4000-8000-000000009641/check_out/00000000-0000-4000-8000-000000009601/submitted.jpg'),
+  ('handover-evidence', '00000000-0000-4000-8000-000000009611/00000000-0000-4000-8000-000000009641/check_out/00000000-0000-4000-8000-000000009601/staged.jpg'),
+  ('incident-evidence', '00000000-0000-4000-8000-000000009611/00000000-0000-4000-8000-000000009631/00000000-0000-4000-8000-000000009641/00000000-0000-4000-8000-000000009601/00000000-0000-4000-8000-000000009681/0.jpg'),
+  ('incident-evidence', '00000000-0000-4000-8000-000000009611/00000000-0000-4000-8000-000000009631/00000000-0000-4000-8000-000000009641/00000000-0000-4000-8000-000000009601/00000000-0000-4000-8000-000000009681/1.jpg');
+select is((select count(*) from storage.objects where bucket_id in ('handover-evidence', 'incident-evidence')),
+  4::bigint, 'Uploaders can inspect their staged evidence');
+
 select lives_ok(
   $$select public.record_booking_condition_report(
     '00000000-0000-4000-8000-000000009641',
-    'check_out', 'good', '', array['Item condition checked']
+    'check_out', 'good', '', array['Item condition checked'],
+    array['00000000-0000-4000-8000-000000009611/00000000-0000-4000-8000-000000009641/check_out/00000000-0000-4000-8000-000000009601/submitted.jpg']
   )$$,
   'An active student can check out their own due booking'
 );
@@ -263,6 +273,7 @@ select throws_ok(
   'Only the active student who owns this booking can record a handover.',
   'A resource manager cannot submit a report for another institution resource'
 );
+select set_config('request.jwt.claim.sub', '00000000-0000-4000-8000-000000009601', true);
 select throws_ok(
   $$select public.record_booking_condition_report(
     '00000000-0000-4000-8000-000000009643',
@@ -310,7 +321,8 @@ select lives_ok(
     '00000000-0000-4000-8000-000000009631',
     '00000000-0000-4000-8000-000000009641',
     'medium', 'Test incident', 'A sufficiently detailed incident description.',
-    '{}'::text[], '00000000-0000-4000-8000-000000009681'
+    array['00000000-0000-4000-8000-000000009611/00000000-0000-4000-8000-000000009631/00000000-0000-4000-8000-000000009641/00000000-0000-4000-8000-000000009601/00000000-0000-4000-8000-000000009681/0.jpg'],
+    '00000000-0000-4000-8000-000000009681'
   )$$,
   'An authenticated student can report an incident for their own booking'
 );
@@ -319,7 +331,8 @@ select is(
     '00000000-0000-4000-8000-000000009631',
     '00000000-0000-4000-8000-000000009641',
     'medium', 'Test incident', 'A sufficiently detailed incident description.',
-    '{}'::text[], '00000000-0000-4000-8000-000000009681'
+    array['00000000-0000-4000-8000-000000009611/00000000-0000-4000-8000-000000009631/00000000-0000-4000-8000-000000009641/00000000-0000-4000-8000-000000009601/00000000-0000-4000-8000-000000009681/0.jpg'],
+    '00000000-0000-4000-8000-000000009681'
   ),
   (select id from public.incidents where title = 'Test incident'),
   'Repeating an incident submission with the same key returns the original record'
@@ -400,10 +413,14 @@ select lives_ok(
   )$$,
   'A resource manager can create an incident for their own resource without a booking'
 );
+-- Capture the actual target before switching callers. RLS hides it from the next manager.
+select set_config('test.other_incident', (
+  select id::text from public.incidents where title = 'Institution B incident'
+), true);
 select set_config('request.jwt.claim.sub', '00000000-0000-4000-8000-000000009602', true);
 select throws_ok(
   $$select public.update_resource_incident(
-    (select id from public.incidents where title = 'Institution B incident'),
+    current_setting('test.other_incident')::uuid,
     'resolved',
     'Cross institution update attempt.'
   )$$,
@@ -433,14 +450,33 @@ select is(
 );
 
 select set_config('request.jwt.claim.sub', '00000000-0000-4000-8000-000000009601', true);
+select throws_ok(
+  $$select public.record_booking_condition_report(
+    '00000000-0000-4000-8000-000000009642',
+    'check_out', 'good', '', array['Item condition checked']
+  )$$,
+  '55000',
+  'Only a due approved booking can be checked out.',
+  'A student cannot check out an expired booking'
+);
+reset role;
+update public.bookings set ends_at = now() + interval '1 hour'
+where id = '00000000-0000-4000-8000-000000009642';
+set local role authenticated;
 select lives_ok(
   $$select public.record_booking_condition_report(
     '00000000-0000-4000-8000-000000009642',
     'check_out', 'good', '', array['Item condition checked']
   )$$,
-  'A student can check out a booking whose scheduled end has passed'
+  'The student can check out during a valid window'
 );
+-- Simulate the passage of time without sleeping.
 reset role;
+update public.bookings set ends_at = now() - interval '1 minute'
+where id = '00000000-0000-4000-8000-000000009642';
+update public.handover_records
+set checked_out_at = now() - interval '2 hours', check_in_deadline = now() - interval '1 minute'
+where booking_id = '00000000-0000-4000-8000-000000009642';
 set local role service_role;
 select is(
   public.process_overdue_handover_flags(100),
@@ -456,6 +492,8 @@ select lives_ok(
   $$select public.queue_scheduled_booking_notifications()$$,
   'The scheduled booking notification worker completes after late-flag processing'
 );
+-- The worker has RPC execute permission, not direct notification-table access.
+reset role;
 select is(
   (select count(*)::integer
    from public.notifications
@@ -507,6 +545,27 @@ select is(
   2,
   'Student profile summaries use the institution-configured threshold'
 );
+
+set local role authenticated;
+select set_config('request.jwt.claim.sub', '00000000-0000-4000-8000-000000009602', true);
+select is((select array_agg(name) from storage.objects where bucket_id = 'handover-evidence'),
+  array['00000000-0000-4000-8000-000000009611/00000000-0000-4000-8000-000000009641/check_out/00000000-0000-4000-8000-000000009601/submitted.jpg'],
+  'An owner can inspect submitted handover evidence but cannot inspect unsubmitted uploads');
+select is((select array_agg(name) from storage.objects where bucket_id = 'incident-evidence'),
+  array['00000000-0000-4000-8000-000000009611/00000000-0000-4000-8000-000000009631/00000000-0000-4000-8000-000000009641/00000000-0000-4000-8000-000000009601/00000000-0000-4000-8000-000000009681/0.jpg'],
+  'An owner can inspect only the submitted incident attachment');
+select set_config('request.jwt.claim.sub', '00000000-0000-4000-8000-000000009603', true);
+select is((select count(*) from storage.objects where bucket_id in ('handover-evidence', 'incident-evidence')),
+  0::bigint, 'An unrelated manager sees no evidence');
+select set_config('request.jwt.claim.sub', '00000000-0000-4000-8000-000000009606', true);
+select is((select count(*) from storage.objects where bucket_id in ('handover-evidence', 'incident-evidence')),
+  2::bigint, 'Active institution administrators can inspect submitted evidence only');
+reset role;
+update public.institutions set is_active = false where id = '00000000-0000-4000-8000-000000009611';
+set local role authenticated;
+select is((select count(*) from storage.objects where bucket_id in ('handover-evidence', 'incident-evidence')),
+  0::bigint, 'Disabling an institution removes manager access to evidence');
+reset role;
 
 select * from finish();
 rollback;

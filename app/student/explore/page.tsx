@@ -1,42 +1,29 @@
 import type { Metadata } from 'next'
 import Link from 'next/link'
+import { Bookmark } from 'lucide-react'
 import { Suspense } from 'react'
-import { ResourceCatalogue } from '@/components/explore/resource-catalogue'
+import { CatalogueResults } from '@/components/explore/catalogue-results'
+import { CatalogueSkeleton } from '@/components/explore/catalogue-skeleton'
 import { PageHeader } from '@/components/page-header'
 import { buttonVariants } from '@/components/ui/button'
-import {
-  listActiveInstitutionNames,
-  listListedResources,
-  listMyFavoriteResourceIds,
-} from '@/lib/resources/queries'
 
 export const metadata: Metadata = { title: 'Explore resources' }
 
-export default async function StudentExplorePage() {
-  const [resources, institutions, savedResourceIds] = await Promise.all([
-    listListedResources(),
-    listActiveInstitutionNames(),
-    listMyFavoriteResourceIds(),
-  ])
-
+export default function StudentExplorePage() {
   return (
     <div className="space-y-6">
       <PageHeader
         title="Explore resources"
-        description="Find shared equipment and spaces across participating institutions, then request a session."
+        description="Find equipment and spaces, then check a time slot."
         actions={
           <Link href="/student/saved" className={buttonVariants({ variant: 'outline' })}>
+            <Bookmark aria-hidden />
             Saved resources
           </Link>
         }
       />
-      <Suspense fallback={<div className="text-ink-muted text-sm">Loading resources…</div>}>
-        <ResourceCatalogue
-          basePath="/student/explore"
-          resources={resources}
-          institutions={institutions}
-          savedResourceIds={savedResourceIds}
-        />
+      <Suspense fallback={<CatalogueSkeleton />}>
+        <CatalogueResults student />
       </Suspense>
     </div>
   )

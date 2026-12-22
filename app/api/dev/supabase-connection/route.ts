@@ -5,7 +5,7 @@ import { NextResponse } from 'next/server'
 export const dynamic = 'force-dynamic'
 
 function response(status: number, result: Record<string, string>) {
-  return NextResponse.json(result, { status })
+  return NextResponse.json(result, { status, headers: { 'Cache-Control': 'private, no-store' } })
 }
 
 export async function GET() {
@@ -19,12 +19,12 @@ export async function GET() {
     return response(500, {
       status: 'environment_error',
       message:
-        'Supabase environment configuration is missing. Check .env.local variable names and restart the development server.',
+        'Check the Supabase URL and publishable key in .env.local and restart the development server.',
     })
   }
 
   const table = process.env.SUPABASE_CONNECTION_TEST_TABLE?.trim() ||
-    'resourcehub_connection_test'
+    'institutions'
 
   if (!/^[a-zA-Z_][a-zA-Z0-9_]*$/.test(table)) {
     return response(500, {

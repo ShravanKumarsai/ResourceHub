@@ -41,17 +41,12 @@ bookings are allowed. The availability/waiting-list RPC migration remains a
 separate prerequisite for those UI workflows; do not infer availability or
 queue position from a failed database request.
 
-## Prepared migrations
+## Database migrations
 
-No migration was applied to production as part of this implementation. The
-prepared local changes, in dependency order, are:
-
-1. `20261101000000_update_institution_name.sql`
-2. `20261101010000_membership_review_notifications.sql`
-3. `20261101020000_reservation_controls.sql`
-4. `20261101030000_availability_waiting_list.sql`
-5. `20261101040000_resource_archive_favorites.sql`
-6. `20261101050000_notification_delivery.sql`
+The ResourceHUB deployment includes the 18 migrations through
+`20261222124837_waiting_list_offers.sql`. See the [rollout verification](SECURITY_REVIEW.md).
+For other environments, compare migration history and schema before applying
+pending migrations in timestamp order.
 
 Before any deployment, reconcile every migration against the target's actual
 history and schema. Skip versions already applied; do not replay existing
@@ -72,7 +67,7 @@ Outbound delivery is optional and requires all of:
   email and/or VAPID configuration (`NEXT_PUBLIC_VAPID_PUBLIC_KEY`,
   `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT`) for push.
 - The scheduled `/api/cron/notifications` endpoint. `vercel.json` requests it
-  every five minutes; hosting-provider scheduling and secrets still need to
+  daily as a fallback; hosting-provider scheduling and secrets still need to
   be configured and verified.
 
 The API uses bounded batches, database job claiming, retry/backoff, and

@@ -2,7 +2,12 @@ import type { Metadata } from 'next'
 import { ResourceDetail } from '@/components/resource/resource-detail'
 import { getListedResource } from '@/lib/resources/queries'
 
-export async function generateMetadata({ params }: { params: Promise<{ id: string }> }): Promise<Metadata> {
+type Props = {
+  params: Promise<{ id: string }>
+  searchParams: Promise<{ from?: string | string[] }>
+}
+
+export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { id } = await params
   const resource = await getListedResource(id)
   return resource
@@ -10,8 +15,7 @@ export async function generateMetadata({ params }: { params: Promise<{ id: strin
     : { title: 'Resource not found' }
 }
 
-export default async function ResourcePage({ params }: { params: Promise<{ id: string }> }) {
-  const { id } = await params
-  const resource = await getListedResource(id)
-  return <ResourceDetail resource={resource} mode="public" listHref="/explore" listLabel="Explore resources" />
+export default async function ResourcePage({ params, searchParams }: Props) {
+  const [{ id }, { from }] = await Promise.all([params, searchParams])
+  return <ResourceDetail id={id} from={from} />
 }

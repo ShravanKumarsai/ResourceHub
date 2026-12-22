@@ -1,62 +1,84 @@
 'use client'
 
 import { useRouter } from 'next/navigation'
-import { useState } from 'react'
-import { Search } from 'lucide-react'
-import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
-import { NativeSelect } from '@/components/ui/native-select'
+import Link from 'next/link'
+import { useRef, useState, useTransition } from 'react'
+import { Search, X, ArrowRight, ChevronDown, LoaderCircle } from 'lucide-react'
 import { CATEGORIES } from '@/lib/types'
+import styles from './landing.module.css'
+
+const suggestions = ['3D printer', 'Robotic arm', 'CNC mill']
 
 export function HeroSearch() {
   const router = useRouter()
-  const [q, setQ] = useState('')
+  const [query, setQuery] = useState('')
   const [category, setCategory] = useState('')
+  const [pending, startTransition] = useTransition()
+  const input = useRef<HTMLInputElement>(null)
 
-  function onSubmit(e: React.FormEvent) {
-    e.preventDefault()
+  function clear() {
+    setQuery('')
+    input.current?.focus()
+  }
+
+  function submit(event: React.FormEvent) {
+    event.preventDefault()
     const params = new URLSearchParams()
-    if (q.trim()) params.set('q', q.trim())
+    if (query.trim()) params.set('q', query.trim())
     if (category) params.set('category', category)
-    const qs = params.toString()
-    router.push(qs ? `/explore?${qs}` : '/explore')
+    startTransition(() => router.push(params.size ? `/explore?${params}` : '/explore'))
   }
 
   return (
-    <form
-      onSubmit={onSubmit}
-      role="search"
-      aria-label="Search resources"
-      className="border-line grid gap-3 rounded-xl border bg-white p-4 shadow-sm sm:grid-cols-2 lg:grid-cols-[1.4fr_1fr_auto] lg:items-end"
-    >
-      <div className="sm:col-span-2 lg:col-span-1">
-        <label htmlFor="hero-q" className="text-ink mb-1.5 block text-xs font-medium">
-          What do you need?
+    <div className="mt-8">
+      <form action="/explore" role="search" aria-label="Find resources" className={styles.search} onSubmit={submit}>
+        <label className="flex min-w-0 flex-1 items-center gap-3">
+          <Search className="size-5 shrink-0 text-ink-muted" aria-hidden />
+          <input
+            ref={input}
+            aria-label="Search equipment and spaces"
+            autoComplete="off"
+            placeholder="Search equipment, labs..."
+            name="q"
+            value={query}
+            maxLength={120}
+            onKeyDown={e => {
+              if (e.key === 'Escape' && !e.nativeEvent.isComposing) clear()
+            }}
+            onChange={e => setQuery(e.currentTarget.value)}
+            className="h-11 w-full min-w-0 outline-none placeholder:text-ink-muted focus-visible:outline-none sm:text-[15px]"
+          />
         </label>
-        <Input
-          id="hero-q"
-          value={q}
-          onChange={(e) => setQ(e.target.value)}
-          placeholder="e.g. robotic arm, CNC, microscope"
-        />
+        {query && (
+          <button type="button" onClick={clear} aria-label="Clear search" className="grid size-8 place-items-center rounded-full hover:bg-surface">
+            <X size={16} />
+          </button>
+        )}
+        <div className={styles.category}>
+          <select
+            name="category"
+            className="w-full appearance-none truncate pr-6 text-sm font-medium"
+            value={category}
+            onChange={event => setCategory(event.target.value)}
+            aria-label="Category"
+            title={category || 'All categories'}
+          >
+            <option value="">All categories</option>
+            {CATEGORIES.map(c => <option key={c} value={c}>{c}</option>)}
+          </select>
+          <ChevronDown size={16} aria-hidden className="pointer-events-none absolute right-0" />
+        </div>
+        <button className={styles.submit} type="submit" disabled={pending} aria-busy={pending} aria-label="Search">
+          <span className="hidden sm:inline">Search</span>
+          {pending ? <LoaderCircle size={19} className="animate-spin" /> : <ArrowRight size={19} />}
+        </button>
+      </form>
+      <div className={styles.examples}>
+        <span>Try</span>
+        {suggestions.map(word => (
+          <Link key={word} href={`/explore?q=${encodeURIComponent(word)}`}>{word}</Link>
+        ))}
       </div>
-      <div>
-        <label htmlFor="hero-category" className="text-ink mb-1.5 block text-xs font-medium">
-          Category
-        </label>
-        <NativeSelect id="hero-category" value={category} onChange={(e) => setCategory(e.target.value)}>
-          <option value="">All categories</option>
-          {CATEGORIES.map((c) => (
-            <option key={c} value={c}>
-              {c}
-            </option>
-          ))}
-        </NativeSelect>
-      </div>
-      <Button type="submit" size="lg" className="sm:col-span-2 lg:col-span-1">
-        <Search />
-        Search
-      </Button>
-    </form>
+    </div>
   )
 }

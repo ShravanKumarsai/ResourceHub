@@ -206,17 +206,17 @@ select is(
 
 select is(
   (select count(*)::integer from public.notifications),
-  1,
+  2,
   'the existing in-app notification list remains scoped to the authenticated recipient'
 );
+with updated as (
+  update public.notifications
+  set read_at = now()
+  where recipient_id = '00000000-0000-4000-8000-000000009702'
+  returning id
+)
 select is(
-  (with updated as (
-     update public.notifications
-     set read_at = now()
-     where recipient_id = '00000000-0000-4000-8000-000000009702'
-     returning id
-   )
-   select count(*)::integer from updated),
+  (select count(*)::integer from updated),
   0,
   'a user cannot change another recipient’s in-app notification'
 );
@@ -287,7 +287,8 @@ select throws_ok(
 
 select is(
   public.finish_notification_delivery_job(
-    '00000000-0000-4000-8000-000000009706'::uuid,
+    (select id from public.notification_delivery_jobs
+     where notification_id = '00000000-0000-4000-8000-000000009706' and channel = 'email'),
     'sent',
     null,
     'resend-message-id'
@@ -338,8 +339,8 @@ select is(
 
 select is(
   public.queue_scheduled_booking_notifications(),
-  4,
-  'scheduler creates idempotent start, return, and overdue notices for requester and owner'
+  3,
+  'scheduler creates idempotent start, return, and overdue notices for the requester'
 );
 
 select is(
@@ -366,8 +367,8 @@ select is(
    from public.notifications
    where recipient_id = '00000000-0000-4000-8000-000000009702'
      and title = 'Resource return overdue'),
-  1,
-  'resource owner receives an overdue-return notice'
+  0,
+  'owner reminders are handled separately by the overdue handover worker'
 );
 
 insert into public.waiting_list_entries (

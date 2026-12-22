@@ -27,7 +27,7 @@ import {
 } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
 import { NativeSelect } from '@/components/ui/native-select'
-import { BOOKING_STATUS_LABEL, formatDate, formatDateTime } from '@/lib/format'
+import { formatDate, formatDateTime } from '@/lib/format'
 import { createClient } from '@/lib/supabase/client'
 import type { Booking, BookingStatus } from '@/lib/types'
 
@@ -60,7 +60,7 @@ async function loadOwnerBookingData() {
   const supabase = createClient()
   const { data: userData } = await supabase.auth.getUser()
   if (!userData.user) {
-    return { bookings: [], resourceNames: {} as Record<string, string>, requesterNames: {} as Record<string, string> }
+    throw new Error('Sign in again to view these requests.')
   }
 
   const { data: ownedResources, error: resourceError } = await supabase
@@ -133,8 +133,7 @@ async function loadOwnerBookingData() {
       requesterName:
         requesterIdentities[booking.requester_user_id]?.name ?? requesterNames[booking.requester_user_id] ?? 'Student',
       requesterEmail: requesterIdentities[booking.requester_user_id]?.email ?? undefined,
-      requesterAffiliation:
-        requesterIdentities[booking.requester_user_id]?.name ?? requesterNames[booking.requester_user_id] ?? 'Verified institutional member',
+      requesterAffiliation: 'Institutional member',
       date: isoToLocalDate(booking.starts_at),
       start: start.toLocaleTimeString('en-GB', { timeZone: 'UTC', hour: '2-digit', minute: '2-digit', hour12: false }),
       end: end.toLocaleTimeString('en-GB', { timeZone: 'UTC', hour: '2-digit', minute: '2-digit', hour12: false }),
@@ -186,6 +185,7 @@ function RequestCard({
   const [note, setNote] = useState('')
   const [open, setOpen] = useState(false)
 
+  const started = Date.parse(`${booking.date}T${booking.start}:00Z`) <= Date.now()
   const conflicts = allBookings.filter((other) => {
     if (other.id === booking.id || other.resourceId !== booking.resourceId) return false
     if (!['approved', 'in-use'].includes(other.status)) return false
@@ -199,7 +199,7 @@ function RequestCard({
   return (
     <>
       <article
-        className={`surface-panel overflow-hidden ${booking.status === 'pending' ? 'border border-teal/30 bg-teal-soft/20' : ''}`}
+        className={`surface-panel wrap-anywhere overflow-hidden ${booking.status === 'pending' ? 'border border-teal/30 bg-teal-soft/20' : ''}`}
       >
         <div className="border-b border-line-muted p-5">
           <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
@@ -245,7 +245,7 @@ function RequestCard({
                 </span>
               </div>
               <p className="mt-2 text-sm text-ink-muted">
-                {booking.start}–{booking.end}
+                {booking.start}–{booking.end} UTC
               </p>
             </div>
           </div>
@@ -263,7 +263,9 @@ function RequestCard({
           </div>
         </div>
 
-        {conflicts.length ? (
+        {started ? (
+          <p className="mx-5 mb-4 text-status-pending text-sm">The start time has passed. You can still decline this request.</p>
+        ) : conflicts.length ? (
           <div
             role="alert"
             className="mx-5 mb-4 flex items-start gap-3 rounded-2xl border border-status-pending/30 bg-status-pending-bg p-3 text-sm text-status-pending"
@@ -281,7 +283,7 @@ function RequestCard({
               <label htmlFor={`note-${booking.id}`} className="mb-1.5 block text-[12px] font-medium text-ink">
                 Note to requester <span className="font-normal text-ink-muted">(optional)</span>
               </label>
-              <Input id={`note-${booking.id}`} value={note} onChange={(event) => setNote(event.target.value)} />
+              <Input id={`note-${booking.id}`} maxLength={2000} value={note} onChange={(event) => setNote(event.target.value)} />
             </div>
             <div className="flex flex-wrap gap-2 xl:justify-end">
               <Button type="button" variant="outline" onClick={() => setOpen(true)}>
@@ -290,7 +292,7 @@ function RequestCard({
               <Button type="button" variant="outline" onClick={() => void onReview('rejected', note)} disabled={reviewing}>
                 {reviewing ? 'Saving…' : 'Reject'}
               </Button>
-              <Button type="button" onClick={() => void onReview('approved', note)} disabled={reviewing || conflicts.length > 0}>
+              <Button type="button" onClick={() => void onReview('approved', note)} disabled={reviewing || started || conflicts.length > 0}>
                 {reviewing ? 'Saving…' : 'Approve'}
               </Button>
             </div>
@@ -299,7 +301,7 @@ function RequestCard({
       </article>
 
       <Dialog open={open} onOpenChange={setOpen}>
-        <DialogContent className="max-w-lg">
+        <DialogContent className="max-h-[90dvh] overflow-y-auto wrap-anywhere sm:max-w-lg">
           <DialogHeader>
             <DialogTitle>{resourceName}</DialogTitle>
             <DialogDescription>Review full booking context before approving or declining the request.</DialogDescription>
@@ -340,7 +342,7 @@ function RequestCard({
               </div>
               <div className="rounded-xl border border-line bg-surface/50 p-3">
                 <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-ink-muted">Time</p>
-                <p className="mt-2 font-medium text-ink">{booking.start}–{booking.end}</p>
+                <p className="mt-2 font-medium text-ink">{booking.start}–{booking.end} UTC</p>
               </div>
             </div>
 
@@ -357,7 +359,7 @@ function RequestCard({
             <Button type="button" variant="outline" onClick={() => void onReview('rejected', note)} disabled={reviewing}>
               Decline
             </Button>
-            <Button type="button" onClick={() => void onReview('approved', note)} disabled={reviewing || conflicts.length > 0}>
+            <Button type="button" onClick={() => void onReview('approved', note)} disabled={reviewing || started || conflicts.length > 0}>
               Approve request
             </Button>
           </DialogFooter>
@@ -400,6 +402,7 @@ export function OwnerRequests() {
     return bookings.filter((booking) => {
       const matchesSearch =
         !q ||
+        booking.id.includes(q) ||
         booking.requesterName.toLowerCase().includes(q) ||
         booking.requesterEmail?.toLowerCase().includes(q) ||
         resourceNames[booking.resourceId]?.toLowerCase().includes(q) ||
@@ -436,7 +439,8 @@ export function OwnerRequests() {
   async function handleReview(bookingId: string, decision: 'approved' | 'rejected', note: string) {
     setReviewingId(bookingId)
     try {
-      await reviewBookingRequest({ bookingId, decision, note: note.trim() || undefined })
+      const result = await reviewBookingRequest({ bookingId, decision, note: note.trim() || undefined })
+      if (result.error !== undefined) throw new Error(result.error)
       toast.success(decision === 'approved' ? 'Request approved' : 'Request declined')
       await refresh()
     } catch (reviewError) {
@@ -462,7 +466,7 @@ export function OwnerRequests() {
         <div className="surface-panel p-4">
           <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-ink-muted">Approved</p>
           <p className="mt-2 text-3xl font-semibold tracking-tight text-ink">{approvedCount}</p>
-          <p className="mt-1 text-xs text-ink-muted">Currently authorise</p>
+          <p className="mt-1 text-xs text-ink-muted">Scheduled sessions</p>
         </div>
         <div className="surface-panel p-4">
           <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-ink-muted">Recent decisions</p>
@@ -477,17 +481,18 @@ export function OwnerRequests() {
             <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-ink-muted" aria-hidden="true" />
             <Input
               aria-label="Search booking requests"
-              placeholder="Search by student, resource or purpose"
+              placeholder="Student, resource, purpose or reference"
               value={search}
               onChange={(event) => setSearch(event.target.value)}
               className="pl-9"
             />
           </div>
-          <div className="flex w-full gap-2 xl:w-auto">
+          <div className="flex w-full flex-col gap-2 sm:flex-row xl:w-auto">
             <div className="min-w-[180px] flex-1 xl:flex-none">
               <div className="relative">
                 <ListFilter className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-ink-muted" aria-hidden="true" />
                 <NativeSelect
+                  aria-label="Filter by status"
                   value={statusFilter}
                   onChange={(event) => setStatusFilter(event.target.value as 'all' | BookingStatus)}
                   className="pl-9"
@@ -504,6 +509,7 @@ export function OwnerRequests() {
               <div className="relative">
                 <CalendarDays className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-ink-muted" aria-hidden="true" />
                 <NativeSelect
+                  aria-label="Filter by date"
                   value={dateFilter}
                   onChange={(event) => setDateFilter(event.target.value as (typeof DATE_FILTERS)[number]['value'])}
                   className="pl-9"
@@ -546,7 +552,7 @@ export function OwnerRequests() {
                   resourceName={resourceNames[booking.resourceId] ?? 'Resource'}
                   allBookings={bookings}
                   onReview={(decision, note) => handleReview(booking.id, decision, note)}
-                  reviewing={reviewingId === booking.id}
+                  reviewing={reviewingId !== null}
                 />
               ))
             ) : (

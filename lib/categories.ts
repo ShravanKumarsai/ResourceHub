@@ -9,7 +9,6 @@ import {
   Warehouse,
   type LucideIcon,
 } from 'lucide-react'
-import type { Category } from './types'
 
 export const CATEGORY_ICON: Record<string, LucideIcon> = {
   'Robotics and automation': Bot,
