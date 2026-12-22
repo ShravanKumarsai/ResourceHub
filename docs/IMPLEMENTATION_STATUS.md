@@ -72,7 +72,7 @@ Outbound delivery is optional and requires all of:
   email and/or VAPID configuration (`NEXT_PUBLIC_VAPID_PUBLIC_KEY`,
   `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT`) for push.
 - The scheduled `/api/cron/notifications` endpoint. `vercel.json` requests it
-  every five minutes; hosting-provider scheduling and secrets still need to
+  daily as a fallback; hosting-provider scheduling and secrets still need to
   be configured and verified.
 
 The API uses bounded batches, database job claiming, retry/backoff, and

@@ -1,3 +1,5 @@
+import { AvailabilityBadge } from '@/components/status-badge'
+import type { Availability } from '@/lib/types'
 import Link from 'next/link'
 import { ArrowRight, CalendarCheck, Clock, FlaskConical, Search, ShieldAlert } from 'lucide-react'
 import { EmptyState, SectionCard } from '@/components/page-header'
@@ -58,10 +60,10 @@ export async function StudentDashboard() {
   const incidents = incidentsResult.data ?? []
   const now = new Date()
   const upcoming = bookings
-    .filter((booking) => new Date(booking.starts_at) >= now)
+    .filter((booking) => booking.status === "in_use" || new Date(booking.ends_at) > now)
     .filter((booking) => ['approved', 'pending', 'in_use'].includes(booking.status))
     .sort((a, b) => new Date(a.starts_at).getTime() - new Date(b.starts_at).getTime())
-  const nextSession = upcoming.find((booking) => booking.status === 'approved' || booking.status === 'in_use')
+  const nextSession = upcoming.find(b => b.status === "in_use") ?? upcoming.find((booking) => booking.status === 'approved' || booking.status === 'in_use')
   const pendingCount = bookings.filter((booking) => booking.status === 'pending').length
   const activeCount = bookings.filter((booking) => booking.status === 'in_use').length
   const openIncidents = incidents.filter((incident) => incident.status !== 'resolved').length
@@ -153,7 +155,7 @@ export async function StudentDashboard() {
               <p className="text-xs font-semibold tracking-[0.08em] text-white/70 uppercase">{nextSession.status === 'in_use' ? 'In use' : 'Next session'}</p>
               <h2 className="mt-2 text-lg font-semibold text-white">{(nextSession.resources as { name?: string } | null)?.name ?? 'Resource'}</h2>
               <p className="mt-1 text-sm text-white/80">{formatDateOnly(nextSession.starts_at)}, {formatDateTime(nextSession.starts_at)}–{formatDateTime(nextSession.ends_at)}</p>
-              <Link href="/student/bookings" className="mt-4 inline-flex h-9 items-center gap-2 rounded-lg bg-white px-3.5 text-sm font-medium text-navy hover:bg-white/90">
+              <Link href={nextSession.status === "in_use" ? "/student/handover" : "/student/bookings"} className="mt-4 inline-flex h-9 items-center gap-2 rounded-lg bg-white px-3.5 text-sm font-medium text-navy hover:bg-white/90">
                 View booking
                 <ArrowRight className="size-4" aria-hidden="true" />
               </Link>
@@ -175,18 +177,18 @@ export async function StudentDashboard() {
         </div>
       </div>
 
-      <SectionCard title="Available to book">
+      <SectionCard title="Recently listed">
         {resourcesResult.error ? (
           <DashboardQueryError title="Available resources could not be loaded" />
         ) : resourcesResult.data && resourcesResult.data.length ? (
           <div className="grid gap-3 md:grid-cols-3">
             {resourcesResult.data.map((resource) => (
-              <div key={resource.id} className="rounded-lg border border-line bg-surface p-4">
+              <Link href={`/student/explore/${resource.id}`} key={resource.id} className="rounded-lg border border-line bg-surface p-4">
                 <p className="text-ink-muted text-xs uppercase tracking-[0.08em]">{resource.category}</p>
                 <h3 className="mt-2 text-base font-semibold">{resource.name}</h3>
                 <p className="text-ink-muted mt-1 text-sm">{resource.location}</p>
-                <p className="mt-2 inline-flex rounded-full bg-status-approved-bg px-2 py-1 text-[11px] font-medium text-status-approved">{resource.availability}</p>
-              </div>
+                <AvailabilityBadge availability={resource.availability as Availability} className="mt-2" />
+              </Link>
             ))}
           </div>
         ) : (

@@ -1,6 +1,5 @@
 import type { Metadata } from 'next'
 import Link from 'next/link'
-import { redirect } from 'next/navigation'
 import { LogoutButton } from '@/components/auth/logout-actions'
 import { MembershipRequestForm } from '@/components/auth/membership-request-form'
 import { buttonVariants } from '@/components/ui/button'
@@ -21,6 +20,7 @@ interface MembershipRecord {
 interface InstitutionRecord {
   id: string
   name: string
+  is_active: boolean
 }
 
 export default async function AccountStatusPage({
@@ -38,24 +38,11 @@ export default async function AccountStatusPage({
     searchParams,
   ])
 
-  const { data: adminMemberships, error: adminMembershipsError } = await supabase
-    .from('institution_memberships')
-    .select(
-      'institution_id, institutions!inner(is_active), institution_membership_roles!inner(role)',
-    )
-    .eq('user_id', user.id)
-    .eq('status', 'active')
-    .eq('institutions.is_active', true)
-    .eq('institution_membership_roles.role', 'institution_admin')
-    .limit(1)
-
-  if (adminMembershipsError) throw adminMembershipsError
-  if (adminMemberships?.length) {
-    redirect('/institution/dashboard')
-  }
-
-  const [{ data: profile, error: profileError }, { data: memberships, error: membershipsError }] =
-    await Promise.all([
+  const [
+    { data: profile, error: profileError },
+    { data: memberships, error: membershipsError },
+    { data: institutions, error: institutionsError },
+  ] = await Promise.all([
       supabase.from('profiles').select('display_name').eq('id', user.id).maybeSingle(),
       supabase
         .from('institution_memberships')
@@ -64,26 +51,18 @@ export default async function AccountStatusPage({
         )
         .eq('user_id', user.id)
         .order('created_at', { ascending: false }),
-    ])
+      supabase.from('institutions').select('id, name, is_active').order('name'),
+  ])
 
+  if (institutionsError) throw institutionsError
   if (profileError) throw profileError
   if (membershipsError) throw membershipsError
 
   const membershipRecords = (memberships ?? []) as unknown as MembershipRecord[]
-  const institutionIds = [...new Set(membershipRecords.map((membership) => membership.institution_id))]
-  let institutionNames = new Map<string, string>()
-
-  if (institutionIds.length > 0) {
-    const { data, error } = await supabase
-      .from('institutions')
-      .select('id, name')
-      .in('id', institutionIds)
-
-    if (error) throw error
-    institutionNames = new Map(
-      ((data ?? []) as InstitutionRecord[]).map((institution) => [institution.id, institution.name]),
-    )
-  }
+  const registered = new Set(membershipRecords.map((entry) => entry.institution_id))
+  const active = ((institutions ?? []) as InstitutionRecord[]).filter((entry) => entry.is_active)
+  const institutionNames = new Map(active.map((entry) => [entry.id, entry.name]))
+  const options = active.filter((entry) => !registered.has(entry.id))
 
   const setupMessage =
     params.institution_access === 'denied'
@@ -91,7 +70,7 @@ export default async function AccountStatusPage({
       : params.setup_error === 'membership'
       ? 'Your account was created, but the membership request could not be completed. Submit it below or contact an administrator.'
       : params.setup_error === 'profile'
-        ? 'Your account profile is not available yet. Contact a ResourceHub administrator; no existing account was imported or modified.'
+        ? 'Your profile could not be updated. Please contact a ResourceHub administrator.'
         : params.setup_error === 'institution'
           ? 'The selected institution is no longer active. Choose an active institution below.'
           : params.setup_error === 'request_role'
@@ -99,7 +78,7 @@ export default async function AccountStatusPage({
           : null
 
   return (
-    <div className="border-line w-full max-w-2xl rounded-2xl border bg-white p-6 shadow-sm sm:p-8">
+    <div className="border-line w-full max-w-2xl rounded-2xl border bg-card p-6 [overflow-wrap:anywhere] shadow-sm sm:p-8">
       <h1 className="text-2xl font-semibold">Your ResourceHub account</h1>
       <p className="text-ink-muted mt-1.5 text-sm leading-6">
         Signed in as <span className="font-medium text-ink">{user.email}</span>
@@ -137,7 +116,7 @@ export default async function AccountStatusPage({
                 <li key={membership.id} className="px-4 py-3 text-sm">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <span className="font-medium">
-                      {institutionNames.get(membership.institution_id) ?? 'Institution'}
+                      {institutionNames.get(membership.institution_id) ?? 'Inactive institution'}
                     </span>
                     <span className="text-ink-muted capitalize">{membership.status}</span>
                   </div>
@@ -152,8 +131,15 @@ export default async function AccountStatusPage({
                       ? ` · Reviewed ${new Date(membership.reviewed_at).toLocaleString('en-GB', { timeZone: 'UTC' })} UTC`
                       : ''}
                   </p>
-                  {membership.status === 'active' ? (
+                  {membership.status === 'active' && institutionNames.has(membership.institution_id) ? (
                     <div className="mt-3 flex flex-wrap gap-2">
+                      {membership.institution_membership_roles.some(
+                        (role) => role.role === 'institution_admin',
+                      ) ? (
+                        <Link href="/institution/dashboard" className={buttonVariants({ size: 'sm' })}>
+                          Administrator workspace
+                        </Link>
+                      ) : null}
                       {membership.institution_membership_roles.some(
                         (role) => role.role === 'student',
                       ) ? (
@@ -185,28 +171,28 @@ export default async function AccountStatusPage({
             </p>
           ) : null}
         </section>
-      ) : profile ? (
+      ) : null}
+
+      {!profile ? (
+        <p role="alert" className="text-ink-muted mt-6 text-sm">
+          Your profile is unavailable. Contact a ResourceHub administrator.
+        </p>
+      ) : options.length ? (
         <section className="mt-6 space-y-3 rounded-lg bg-surface p-4">
           <h2 className="font-semibold">Request institution membership</h2>
           <p className="text-ink-muted text-sm leading-6">
-            Choose an active institution. Your request will be pending until an administrator reviews it and assigns appropriate roles.
+            An administrator at the institution will review your request.
           </p>
-          <MembershipRequestForm />
+          <MembershipRequestForm key={options[0].id} institutions={options} />
         </section>
-      ) : (
-        <p className="text-ink-muted mt-6 text-sm">
-          This Auth account has no application profile. Existing Auth users are not automatically imported or backfilled.
+      ) : !membershipRecords.length ? (
+        <p role="status" className="text-ink-muted mt-6 text-sm">
+          No institutions are currently accepting membership requests.
         </p>
-      )}
+      ) : null}
 
-      <section className="mt-6 rounded-lg border border-amber-200 bg-amber-50 p-4">
-        <h2 className="font-semibold">Operational data status</h2>
-        <p className="text-ink-muted mt-1 text-sm leading-6">
-          Membership status and roles are read from Supabase. Resource, booking, and incident records are fetched through the authenticated workspace when the institution has operational data connected to your account.
-        </p>
-      </section>
-
-      <div className="mt-6">
+      <div className="mt-6 flex flex-wrap gap-3">
+        <Link href="/explore" className={buttonVariants()}>Explore resources</Link>
         <LogoutButton />
       </div>
     </div>

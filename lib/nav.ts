@@ -1,6 +1,7 @@
 import {
   Activity,
   ArrowLeftRight,
+  Bookmark,
   Building2,
   CalendarCheck,
   ClipboardList,
@@ -34,6 +35,7 @@ export const NAV: Record<Role, NavGroup[]> = {
       items: [
         { href: '/student/dashboard', label: 'Dashboard', icon: LayoutDashboard },
         { href: '/student/explore', label: 'Explore resources', icon: Search },
+        { href: '/student/saved', label: 'Saved resources', icon: Bookmark },
       ],
     },
     {
@@ -86,7 +88,7 @@ export const NAV: Record<Role, NavGroup[]> = {
     },
     {
       heading: 'Verification',
-      items: [{ href: '/institution/dashboard', label: 'Verification requests', icon: ClipboardList }],
+      items: [{ href: '/institution/dashboard#memberships', label: 'Verification requests', icon: ClipboardList }],
     },
     {
       heading: 'Operations',

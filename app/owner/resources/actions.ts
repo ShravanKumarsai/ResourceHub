@@ -2,6 +2,7 @@
 
 import { revalidatePath } from 'next/cache'
 import { requireWorkspaceRole } from '@/lib/auth/workspace'
+import { isUuid } from '@/lib/auth/access'
 import type { ResourceSaveInput } from '@/lib/types'
 
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i
@@ -11,9 +12,21 @@ function normalizeCategoryValue(value: string) {
 }
 
 function validateInput(input: ResourceSaveInput) {
+  if (
+    !input || typeof input !== 'object' ||
+    (input.id !== undefined && !isUuid(input.id)) ||
+    !isUuid(input.ownerMembershipId) ||
+    typeof input.listed !== 'boolean' ||
+    typeof input.hasNewImage !== 'boolean' ||
+    typeof input.name !== 'string' ||
+    typeof input.category !== 'string' || input.category.length > 1000 ||
+    typeof input.location !== 'string' ||
+    typeof input.description !== 'string'
+  ) {
+    throw new Error('Resource details are invalid.')
+  }
   const normalizedCategory = normalizeCategoryValue(input.category)
   if (
-    !input.ownerMembershipId ||
     input.name.trim().length < 1 ||
     input.name.trim().length > 200 ||
     !normalizedCategory ||
@@ -23,7 +36,8 @@ function validateInput(input: ResourceSaveInput) {
     input.description.trim().length < 20 ||
     input.description.trim().length > 10000 ||
     !Number.isFinite(input.hourlyRate) ||
-    input.hourlyRate < 0 ||
+    input.hourlyRate < 0 || input.hourlyRate > 99999999.99 ||
+    Number(input.hourlyRate.toFixed(2)) !== input.hourlyRate ||
     !Number.isSafeInteger(input.maxDurationHours) ||
     input.maxDurationHours < 1 ||
     input.maxDurationHours > 168 ||
@@ -52,6 +66,7 @@ function validateInput(input: ResourceSaveInput) {
     input.specs.length > 100 ||
     input.specs.some(
       (spec) =>
+        !spec || typeof spec !== 'object' ||
         typeof spec.label !== 'string' ||
         typeof spec.value !== 'string' ||
         spec.label.length > 120 ||
@@ -65,7 +80,8 @@ function validateInput(input: ResourceSaveInput) {
 async function requireOwnerMembership(supabase: Awaited<ReturnType<typeof requireWorkspaceRole>>['supabase'], userId: string, membershipId: string) {
   const membershipResult = await supabase
     .from('institution_memberships')
-    .select('id, institution_id')
+    .select('id, institution_id, institutions!inner(is_active)')
+    .eq('institutions.is_active', true)
     .eq('id', membershipId)
     .eq('user_id', userId)
     .eq('status', 'active')
@@ -87,8 +103,8 @@ async function requireOwnerMembership(supabase: Awaited<ReturnType<typeof requir
 }
 
 export async function saveResource(input: ResourceSaveInput) {
-  validateInput(input)
   const { supabase, user } = await requireWorkspaceRole('resource_manager')
+  validateInput(input)
   const membership = await requireOwnerMembership(supabase, user.id, input.ownerMembershipId)
   const editableFields = {
     name: input.name.trim(),
@@ -122,7 +138,7 @@ export async function saveResource(input: ResourceSaveInput) {
   if (resourceId) {
     const existingResult = await supabase
       .from('resources')
-      .select('id, owner_membership_id, institution_id, image_path, archived_at')
+      .select('id, owner_membership_id, institution_id, image_path, archived_at, listed')
       .eq('id', resourceId)
       .eq('owner_user_id', user.id)
       .maybeSingle()
@@ -138,10 +154,12 @@ export async function saveResource(input: ResourceSaveInput) {
       .from('resources')
       .update({
         ...editableFields,
-        listed: existingResult.data.archived_at ? false : editableFields.listed,
+        listed: !existingResult.data.archived_at && input.listed && (!input.hasNewImage || existingResult.data.listed),
       })
       .eq('id', resourceId)
       .eq('owner_user_id', user.id)
+      .select('id')
+      .single()
     if (error) throw error
   } else {
     const { data, error } = await supabase
@@ -153,10 +171,7 @@ export async function saveResource(input: ResourceSaveInput) {
     resourceId = data.id
   }
 
-  revalidatePath('/')
-  revalidatePath('/explore')
-  revalidatePath('/student/explore')
-  revalidatePath('/owner/resources')
+  revalidateResourcePaths(resourceId)
   return { id: resourceId, previousImagePath }
 }
 
@@ -184,8 +199,13 @@ export async function setResourceImagePath(
   if (!resource) throw new Error('Resource not found or you do not own it.')
   await requireOwnerMembership(supabase, user.id, resource.owner_membership_id)
 
-  if (imagePath !== null && !imagePath.startsWith(`${resourceId}/`)) {
-    throw new Error('Image path does not match this resource.')
+  if (imagePath !== null) {
+    const [folder, file, ...extra] = imagePath.split('/')
+    if (folder !== resourceId || !file || extra.length || !/^[0-9a-f-]{36}\.(jpg|png|webp)$/.test(file)) {
+      throw new Error('Image path does not match this resource.')
+    }
+    const { data: exists, error } = await supabase.storage.from('resource-images').exists(imagePath)
+    if (error || !exists) throw new Error('The uploaded image is unavailable.')
   }
 
   const { error } = await supabase
@@ -193,14 +213,11 @@ export async function setResourceImagePath(
     .update({ image_path: imagePath, listed: resource.archived_at ? false : listed })
     .eq('id', resourceId)
     .eq('owner_user_id', user.id)
+    .select('id')
+    .single()
 
   if (error) throw error
-  revalidatePath('/')
-  revalidatePath('/explore')
-  revalidatePath('/student/explore')
-  revalidatePath('/owner/resources')
-  revalidatePath(`/resources/${resourceId}`)
-  revalidatePath(`/student/explore/${resourceId}`)
+  revalidateResourcePaths(resourceId)
 }
 
 export async function removeResourceImage(resourceId: string) {
@@ -235,12 +252,7 @@ export async function removeResourceImage(resourceId: string) {
     }
   }
 
-  revalidatePath('/')
-  revalidatePath('/explore')
-  revalidatePath('/student/explore')
-  revalidatePath('/owner/resources')
-  revalidatePath(`/resources/${resourceId}`)
-  revalidatePath(`/student/explore/${resourceId}`)
+  revalidateResourcePaths(resourceId)
 
   return { resourceId }
 }
@@ -281,12 +293,12 @@ export async function updateResourceListing(
     .update(values)
     .eq('id', resourceId)
     .eq('owner_user_id', user.id)
+    .is('archived_at', null)
+    .select('id')
+    .single()
   if (error) throw error
 
-  revalidatePath('/')
-  revalidatePath('/explore')
-  revalidatePath('/student/explore')
-  revalidatePath('/owner/resources')
+  revalidateResourcePaths(resourceId)
 }
 
 export async function archiveResource(resourceId: string) {
@@ -314,15 +326,15 @@ export async function archiveResource(resourceId: string) {
     .limit(1)
   if (bookingError) throw bookingError
   if (activeBookings?.length) {
-    throw new Error('Resolve all pending, approved, or in-use bookings before archiving this resource.')
+    return { error: 'Resolve pending, approved or in-use bookings before archiving this resource.' }
   }
 
   const { error } = await supabase.rpc('archive_resource', { p_resource_id: resourceId })
   if (error) {
     if (error.message.toLowerCase().includes('active bookings')) {
-      throw new Error('Resolve all pending, approved, or in-use bookings before archiving this resource.')
+      return { error: 'Resolve pending, approved or in-use bookings before archiving this resource.' }
     }
-    throw new Error(error.message || 'This resource could not be archived.')
+    return { error: 'This resource could not be archived.' }
   }
 
   revalidateResourcePaths(resourceId)
@@ -359,6 +371,9 @@ function revalidateResourcePaths(resourceId: string) {
   revalidatePath('/student/explore')
   revalidatePath('/student/saved')
   revalidatePath('/owner/resources')
+  revalidatePath('/owner/dashboard')
+  revalidatePath('/student/dashboard')
+  revalidatePath(`/owner/resources/${resourceId}`)
   revalidatePath(`/resources/${resourceId}`)
   revalidatePath(`/student/explore/${resourceId}`)
 }

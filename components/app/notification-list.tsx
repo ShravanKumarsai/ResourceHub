@@ -2,20 +2,20 @@
 
 import { useState } from 'react'
 import Link from 'next/link'
-import { Check } from 'lucide-react'
+import { Check, LoaderCircle } from 'lucide-react'
+import { ProgressButton } from '@/components/app/action-progress'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { createClient } from '@/lib/supabase/client'
 import type { Json } from '@/lib/supabase/database.types'
+import { getInboxPage } from '@/lib/notifications/inbox'
+import { isUuid } from '@/lib/auth/access'
 
-export interface NotificationItem {
-  id: string
-  title: string
-  body: string
-  details: Json
-  created_at: string
-  read_at: string | null
-}
+const messageDate = new Intl.DateTimeFormat('en-GB', {
+  dateStyle: 'medium',
+  timeStyle: 'short',
+  timeZone: 'UTC',
+})
 
 type JsonObject = { [key: string]: Json | undefined }
 
@@ -38,9 +38,8 @@ function HandoverNotificationDetails({ details }: { details: Json }) {
 
   const isHandover = details.type === 'handover_summary'
   if (!isHandover && details.type !== 'late_return') return null
-  const handoverUrl = stringValue(details.url)
-  const lateHandoverUrl = stringValue(details.handoverUrl)
-  const historyUrl = stringValue(details.studentHistoryUrl)
+  const bookingId = details.bookingId
+  const studentId = details.studentId
   const checkOut = isHandover && isJsonObject(details.checkOut) ? details.checkOut : null
   const checkIn = isHandover && isJsonObject(details.checkIn) ? details.checkIn : null
   const fields: Array<[string, Json | undefined]> = isHandover
@@ -74,8 +73,11 @@ function HandoverNotificationDetails({ details }: { details: Json }) {
       ]
 
   return (
-    <div className="border-line mt-3 rounded-lg border bg-white p-3">
-      <dl className="grid gap-x-4 gap-y-2 text-xs sm:grid-cols-2">
+    <details className="mt-3 rounded-lg border bg-card p-3">
+      <summary className="cursor-pointer text-sm font-medium text-primary">
+        {isHandover ? 'Handover summary' : 'Late return details'}
+      </summary>
+      <dl className="mt-3 grid gap-x-4 gap-y-2 text-xs sm:grid-cols-2">
         {fields.map(([label, value]) => {
           const text = stringValue(value)
           return text ? (
@@ -115,98 +117,150 @@ function HandoverNotificationDetails({ details }: { details: Json }) {
           })}
         </div>
       ) : null}
-      {handoverUrl?.startsWith('/owner/') || lateHandoverUrl?.startsWith('/owner/') ? (
+      {isUuid(bookingId) ? (
         <Link
-          href={handoverUrl?.startsWith('/owner/') ? handoverUrl : lateHandoverUrl!}
+          href={`/owner/handover?bookingId=${bookingId}`}
           className="mt-3 inline-flex text-xs font-medium text-teal underline underline-offset-2"
         >
           View handover history
         </Link>
       ) : null}
-      {historyUrl?.startsWith('/owner/') ? (
+      {isUuid(studentId) ? (
         <Link
-          href={historyUrl}
+          href={`/owner/handover?studentUserId=${studentId}`}
           className="ml-4 mt-3 inline-flex text-xs font-medium text-teal underline underline-offset-2"
         >
           View student history
         </Link>
       ) : null}
-    </div>
+    </details>
   )
 }
 
-export function NotificationList({ items }: { items: NotificationItem[] }) {
-  const [notifications, setNotifications] = useState(items)
+export function NotificationList({
+  recipientId, initialPage,
+}: {
+  recipientId: string
+  initialPage: Awaited<ReturnType<typeof getInboxPage>>
+}) {
+  const [page, setPage] = useState(initialPage)
+  const [loading, setLoading] = useState(false)
+  const [unreadOnly, setUnreadOnly] = useState(false)
   const [savingId, setSavingId] = useState<string | null>(null)
+  const visible = unreadOnly ? page.items.filter((item) => !item.read_at) : page.items
+
+  async function loadMore() {
+    setLoading(true)
+    try {
+      const next = await getInboxPage(createClient(), recipientId, page.items.at(-1))
+      setPage((current) => ({ items: [...current.items, ...next.items], hasMore: next.hasMore }))
+    } catch {
+      toast.error('Older notifications could not be loaded. Please try again.')
+    } finally {
+      setLoading(false)
+    }
+  }
 
   async function markAsRead(id: string) {
     setSavingId(id)
     try {
-      const supabase = createClient()
-      const readAt = new Date().toISOString()
-      const { error } = await supabase
+      const { data, error } = await createClient()
         .from('notifications')
-        .update({ read_at: readAt })
+        .update({ read_at: new Date().toISOString() })
+        .eq('recipient_id', recipientId)
         .eq('id', id)
         .is('read_at', null)
+        .select('read_at')
+        .single()
 
-      if (error) throw error
-
-      setNotifications((current) =>
-        current.map((notification) =>
-          notification.id === id ? { ...notification, read_at: readAt } : notification,
-        ),
-      )
+      if (error || !data?.read_at) throw new Error('read_update_failed')
+      setPage((current) => ({
+        ...current,
+        items: current.items.map((item) => item.id === id ? { ...item, read_at: data.read_at } : item),
+      }))
       window.dispatchEvent(new Event('resourcehub:notifications-updated'))
-    } catch (error) {
-      console.error('Could not mark notification as read.', error)
-      toast.error('Could not mark this notification as read. Please try again.')
+    } catch {
+      toast.error('Could not mark this notification as read. Refresh and try again.')
     } finally {
       setSavingId(null)
     }
   }
 
   return (
-    <ol className="divide-y divide-line-muted">
-      {notifications.map((notification) => {
-        const unread = notification.read_at === null
-        return (
-          <li
-            key={notification.id}
-            className={`flex items-start gap-4 p-4 sm:p-5 ${unread ? 'bg-teal-soft/35' : ''}`}
-          >
-            <span
-              className={`mt-1 size-2 shrink-0 rounded-full ${unread ? 'bg-teal' : 'bg-transparent'}`}
-              aria-label={unread ? 'Unread' : 'Read'}
-            />
-            <div className="min-w-0 flex-1">
-              <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-                <h2 className="text-sm font-semibold text-navy">{notification.title}</h2>
-                <time className="text-ink-muted text-xs" dateTime={notification.created_at}>
-                  {new Intl.DateTimeFormat('en', {
-                    dateStyle: 'medium',
-                    timeStyle: 'short',
-                  }).format(new Date(notification.created_at))}
+    <>
+      <div className="flex items-center justify-between gap-2 border-b px-4 py-3 sm:px-5">
+        <h2 className="font-semibold">Inbox</h2>
+        <div role="group" aria-label="Filter messages" className="relative flex rounded-full bg-muted p-1">
+          <span
+            aria-hidden
+            className={`absolute inset-y-1 left-1 w-18 rounded-full bg-card shadow-sm motion-safe:transition-transform motion-safe:duration-200 ${unreadOnly ? 'translate-x-full' : ''}`}
+          />
+          {['All', 'Unread'].map((label, index) => (
+            <button
+              key={label}
+              type="button"
+              aria-pressed={unreadOnly === (index === 1)}
+              onClick={() => setUnreadOnly(index === 1)}
+              className="relative h-8 w-18 cursor-pointer rounded-full text-sm text-muted-foreground aria-pressed:font-medium aria-pressed:text-foreground"
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+      </div>
+      {!visible.length && (
+        <p role="status" className="p-6 text-sm text-muted-foreground">
+          {page.hasMore ? 'No unread messages in this batch. Load older messages to see more.' : 'You’re all caught up.'}
+        </p>
+      )}
+      <ol className="divide-y divide-border">
+        {visible.map((notification) => {
+          const unread = notification.read_at === null
+          const saving = savingId === notification.id
+          return (
+            <li
+              key={notification.id}
+              className={`flex items-start gap-3 p-4 transition-colors duration-300 sm:p-5 ${unread ? 'bg-accent/35' : ''}`}
+            >
+              <span
+                aria-hidden
+                className={`mt-1.5 size-2 shrink-0 rounded-full bg-primary transition-transform ${unread ? '' : 'scale-0'}`}
+              />
+              <div className="min-w-0 flex-1 [overflow-wrap:anywhere]">
+                <h3 className="text-sm font-semibold">
+                  {unread && <span className="sr-only">Unread. </span>}{notification.title}
+                </h3>
+                <time className="mt-1 block text-xs text-muted-foreground" dateTime={notification.created_at}>
+                  {messageDate.format(new Date(notification.created_at))} UTC
                 </time>
+                <p className="mt-2 text-sm leading-6 text-muted-foreground">{notification.body}</p>
+                <HandoverNotificationDetails details={notification.details} />
               </div>
-              <p className="text-ink-muted mt-1 text-sm leading-6">{notification.body}</p>
-              <HandoverNotificationDetails details={notification.details} />
-            </div>
-            {unread ? (
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                disabled={savingId === notification.id}
-                onClick={() => void markAsRead(notification.id)}
-              >
-                <Check className="size-4" aria-hidden="true" />
-                <span className="hidden sm:inline">{savingId === notification.id ? 'Saving…' : 'Mark read'}</span>
-              </Button>
-            ) : null}
-          </li>
-        )
-      })}
-    </ol>
+              {unread && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  disabled={savingId !== null}
+                  aria-busy={saving}
+                  aria-label={`Mark ${notification.title} as read`}
+                  onClick={() => void markAsRead(notification.id)}
+                >
+                  {saving ? <LoaderCircle className="size-4 motion-safe:animate-spin" aria-hidden /> : <Check className="size-4" aria-hidden />}
+                  <span className="hidden sm:inline">{saving ? 'Saving…' : 'Mark read'}</span>
+                </Button>
+              )}
+            </li>
+          )
+        })}
+      </ol>
+      {page.hasMore && (
+        <div className="flex justify-center border-t p-4">
+          <ProgressButton variant="outline" onClick={loadMore} pending={loading} pendingLabel="Loading…">
+            Load older messages
+          </ProgressButton>
+        </div>
+      )}
+    </>
   )
 }

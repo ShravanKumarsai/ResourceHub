@@ -1,0 +1,55 @@
+export const WORKSPACE_ROLE = {
+  student: 'student',
+  resource_manager: 'resource_owner',
+  institution_admin: 'institution_admin',
+} as const
+
+export type WorkspaceId = keyof typeof WORKSPACE_ROLE
+export type WorkspaceAccessStatus = 'authorized' | 'pending' | 'rejected' | 'denied'
+
+export interface MembershipAccessRow {
+  institution_id: string
+  status: string
+  requested_role: string | null
+  institution_membership_roles: { role: string }[]
+}
+
+// The caller filters out inactive institutions before evaluating these rows.
+export function resolveWorkspaceAccess(
+  memberships: MembershipAccessRow[],
+  workspace: WorkspaceId,
+): { status: WorkspaceAccessStatus; institutionIds: string[] } {
+  const role = WORKSPACE_ROLE[workspace]
+  const institutionIds = memberships
+    .filter((membership) =>
+      membership.status === 'active' &&
+      membership.institution_membership_roles.some((grant) => grant.role === role),
+    )
+    .map((membership) => membership.institution_id)
+    .sort()
+  if (institutionIds.length) return { status: 'authorized', institutionIds }
+
+  if (workspace !== 'institution_admin') {
+    for (const status of ['pending', 'rejected'] as const) {
+      if (memberships.some((row) => row.status === status && row.requested_role === role)) {
+        return { status, institutionIds }
+      }
+    }
+  }
+  return { status: 'denied', institutionIds }
+}
+
+export function isWorkspace(value: unknown): value is WorkspaceId {
+  return typeof value === 'string' && Object.hasOwn(WORKSPACE_ROLE, value)
+}
+
+export function isUuid(value: unknown): value is string {
+  return typeof value === 'string' &&
+    /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(value)
+}
+
+export function workspaceDestination(workspace: WorkspaceId, resource: unknown) {
+  if (workspace === 'institution_admin') return '/institution/dashboard'
+  if (workspace === 'resource_manager') return '/owner/dashboard'
+  return isUuid(resource) ? `/student/explore/${resource}` : '/student/dashboard'
+}

@@ -1,12 +1,20 @@
 @import 'tailwindcss';
 @import 'tw-animate-css';
-@import 'shadcn/tailwind.css';
+
+/* State variants used by Base UI and cmdk. */
+@custom-variant data-horizontal (&[data-orientation="horizontal"]);
+@custom-variant data-vertical (&[data-orientation="vertical"]);
+@custom-variant data-selected (&[data-selected="true"]);
+@utility no-scrollbar {
+  scrollbar-width: none;
+  &::-webkit-scrollbar { display: none; }
+}
 
 @custom-variant dark (&:is(.dark *));
 
 @theme inline {
-  --font-sans: var(--font-sans-stack);
-  --font-mono: var(--font-mono-stack);
+  --font-sans: var(--font-geist-sans);
+  --font-mono: var(--font-geist-mono);
 
   --color-background: var(--background);
   --color-foreground: var(--foreground);
@@ -41,25 +49,26 @@
   --color-sidebar-ring: var(--sidebar-ring);
 
   /* ResourceHub institutional palette */
-  --color-navy: #17324d;
-  --color-navy-deep: #102538;
-  --color-teal: #167d8d;
-  --color-teal-soft: #e7f3f3;
-  --color-canvas: #f5f7f9;
-  --color-surface: #edf2f6;
-  --color-ink: #182b3a;
-  --color-ink-muted: #607181;
-  --color-line: #dce4ea;
-  --color-line-muted: #eaf0f4;
+  --color-lime: #c2fa8d;
+  --color-navy: #102e28;
+  --color-navy-deep: #06251f;
+  --color-teal: #086a52;
+  --color-teal-soft: #e2f5eb;
+  --color-canvas: #f6f8f7;
+  --color-surface: #edf3f0;
+  --color-ink: #122822;
+  --color-ink-muted: #526560;
+  --color-line: #dbe4df;
+  --color-line-muted: #e9efec;
 
-  --color-status-pending: #a96512;
+  --color-status-pending: #92540b;
   --color-status-pending-bg: #fff4df;
   --color-status-approved: #237a50;
   --color-status-approved-bg: #e8f5ed;
   --color-status-rejected: #b93838;
   --color-status-rejected-bg: #fcecec;
   --color-status-completed: #526777;
-  --color-status-completed-bg: #edf2f6;
+  --color-status-completed-bg: #edf3f0;
   --color-status-info: #2869a6;
   --color-status-info-bg: #eaf3fc;
   --color-status-critical: #991b1b;
@@ -67,46 +76,46 @@
   --radius-sm: 4px;
   --radius-md: 6px;
   --radius-lg: 8px;
-  --radius-xl: 12px;
-  --radius-2xl: 14px;
-  --radius-3xl: 18px;
+  --radius-xl: 14px;
+  --radius-2xl: 18px;
+  --radius-3xl: 22px;
   --radius-4xl: 24px;
 }
 
 :root {
   color-scheme: light;
   --background: #ffffff;
-  --foreground: #182b3a;
+  --foreground: #122822;
   --card: #ffffff;
-  --card-foreground: #182b3a;
+  --card-foreground: #122822;
   --popover: #ffffff;
-  --popover-foreground: #182b3a;
-  --primary: #17324d;
+  --popover-foreground: #122822;
+  --primary: #075843;
   --primary-foreground: #ffffff;
-  --secondary: #edf2f6;
-  --secondary-foreground: #17324d;
-  --muted: #f5f7f9;
-  --muted-foreground: #607181;
-  --accent: #e7f3f3;
-  --accent-foreground: #17324d;
+  --secondary: #edf3f0;
+  --secondary-foreground: #102e28;
+  --muted: #f6f8f7;
+  --muted-foreground: #526560;
+  --accent: #e2f5eb;
+  --accent-foreground: #102e28;
   --destructive: #b93838;
-  --border: #dce4ea;
-  --input: #dce4ea;
-  --ring: #167d8d;
-  --chart-1: #17324d;
-  --chart-2: #167d8d;
-  --chart-3: #607181;
-  --chart-4: #a96512;
-  --chart-5: #dce4ea;
+  --border: #dbe4df;
+  --input: #c3d0ca;
+  --ring: #086a52;
+  --chart-1: #102e28;
+  --chart-2: #086a52;
+  --chart-3: #526560;
+  --chart-4: #92540b;
+  --chart-5: #dbe4df;
   --radius: 0.5rem;
   --sidebar: #ffffff;
-  --sidebar-foreground: #17324d;
-  --sidebar-primary: #17324d;
+  --sidebar-foreground: #102e28;
+  --sidebar-primary: #102e28;
   --sidebar-primary-foreground: #ffffff;
-  --sidebar-accent: #e7f3f3;
-  --sidebar-accent-foreground: #17324d;
-  --sidebar-border: #dce4ea;
-  --sidebar-ring: #167d8d;
+  --sidebar-accent: #e2f5eb;
+  --sidebar-accent-foreground: #102e28;
+  --sidebar-border: #dbe4df;
+  --sidebar-ring: #086a52;
 }
 
 @layer base {
@@ -118,9 +127,6 @@
   }
   body {
     @apply bg-background text-foreground font-sans antialiased;
-    background-image: radial-gradient(circle at top left, rgba(22, 125, 141, 0.08), transparent 28%),
-      radial-gradient(circle at top right, rgba(23, 50, 77, 0.04), transparent 26%),
-      linear-gradient(180deg, #f6f4f1 0%, #f2f6f7 100%);
     text-rendering: optimizeLegibility;
   }
   h1,
@@ -129,8 +135,11 @@
   h4 {
     @apply text-ink tracking-tight;
   }
+  button:not(:disabled), select:not(:disabled), [role="button"]:not([aria-disabled="true"]) {
+    cursor: pointer;
+  }
   ::selection {
-    background: rgba(22, 125, 141, 0.18);
+    background: rgba(93, 199, 151, 0.32);
   }
   :focus-visible {
     outline: 2px solid var(--color-teal);

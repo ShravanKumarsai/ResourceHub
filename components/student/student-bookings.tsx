@@ -7,9 +7,10 @@ import { toast } from 'sonner'
 import { cancelBookingRequest, cancelWaitingListRequest } from '@/app/bookings/actions'
 import { BookingList } from '@/components/app/booking-list'
 import { EmptyState, PageHeader, SectionCard } from '@/components/page-header'
-import { Button, buttonVariants } from '@/components/ui/button'
+import { ConfirmAction } from '@/components/app/confirm-action'
+import { buttonVariants, Button } from '@/components/ui/button'
 import { NativeSelect } from '@/components/ui/native-select'
-import { BOOKING_STATUS_LABEL, getTodayIso } from '@/lib/format'
+import { BOOKING_STATUS_LABEL, formatDate } from '@/lib/format'
 import { createClient } from '@/lib/supabase/client'
 import type { Booking, BookingStatus, WaitingListEntry } from '@/lib/types'
 
@@ -42,7 +43,7 @@ async function loadStudentBookingData() {
   const supabase = createClient()
   const { data: userData } = await supabase.auth.getUser()
   if (!userData.user) {
-    return { bookings: [], waitingList: [], resourceNames: {} as Record<string, string>, waitingListError: null }
+    throw new Error('Sign in again to view your bookings.')
   }
 
   const { data: bookingsData, error: bookingsError } = await supabase
@@ -109,7 +110,7 @@ async function loadStudentBookingData() {
   } else {
     waitingRows = (waitingResult.data ?? []).map((entry) => ({
       ...entry,
-      status: 'waiting',
+      status: 'status' in entry && entry.status === 'offered' ? 'offered' : 'waiting',
     }))
   }
 
@@ -203,7 +204,16 @@ export function StudentBookings() {
   const [waitingListError, setWaitingListError] = useState<string | null>(null)
   const [cancelingId, setCancelingId] = useState<string | null>(null)
   const [refreshKey, setRefreshKey] = useState(0)
-  const today = getTodayIso()
+  const [now, setNow] = useState(Date.now)
+  const today = new Date(now).toISOString().slice(0, 10)
+  const queued = waitingList.filter((entry) =>
+    ['waiting', 'offered'].includes(entry.status) && Date.parse(`${entry.date}T${entry.start}:00Z`) > now,
+  )
+
+  useEffect(() => {
+    const tick = window.setInterval(() => setNow(Date.now()), 15000)
+    return () => window.clearInterval(tick)
+  }, [])
 
   useEffect(() => {
     let active = true
@@ -267,7 +277,8 @@ export function StudentBookings() {
   async function handleCancel(bookingId: string) {
     setCancelingId(bookingId)
     try {
-      await cancelBookingRequest(bookingId)
+      const result = await cancelBookingRequest(bookingId)
+      if (result.error !== undefined) throw new Error(result.error)
       setBookings((current) => current.map((booking) => booking.id === bookingId ? { ...booking, status: 'cancelled' } : booking))
       toast.success('Booking cancelled')
     } catch (cancelError) {
@@ -280,7 +291,8 @@ export function StudentBookings() {
   async function handleWaitingListCancel(entryId: string) {
     setCancelingId(entryId)
     try {
-      await cancelWaitingListRequest(entryId)
+      const result = await cancelWaitingListRequest(entryId)
+      if (result.error !== undefined) throw new Error(result.error)
       setWaitingList((current) => current.filter((entry) => entry.id !== entryId))
       setRefreshKey((current) => current + 1)
       toast.success('Removed from the waiting list')
@@ -326,7 +338,7 @@ export function StudentBookings() {
             ))}
           </div>
           <div className="min-w-[180px] xl:max-w-[220px]">
-            <NativeSelect value={dateFilter} onChange={(event) => setDateFilter(event.target.value as (typeof DATE_FILTERS)[number]['value'])}>
+            <NativeSelect aria-label="Filter by date" value={dateFilter} onChange={(event) => setDateFilter(event.target.value as (typeof DATE_FILTERS)[number]['value'])}>
               {DATE_FILTERS.map((option) => (
                 <option key={option.value} value={option.value}>
                   {option.label}
@@ -343,6 +355,7 @@ export function StudentBookings() {
         ) : error ? (
           <div role="alert" className="rounded-lg border border-red-200 bg-red-50 p-4 text-sm text-red-700">
             {error}
+            <Button type="button" variant="link" onClick={() => setRefreshKey((current) => current + 1)}>Try again</Button>
           </div>
         ) : shown.length ? (
           <BookingList
@@ -350,21 +363,22 @@ export function StudentBookings() {
             role="student"
             resourceNameMap={resourceNames}
             renderActions={(b) => {
-              const cancellable = (b.status === 'pending' || b.status === 'approved') && b.date >= today
+              const cancellable = (b.status === 'pending' || b.status === 'approved') && Date.parse(`${b.date}T${b.start}:00Z`) > now
               return (
                 <>
                   {b.decisionNote ? (
                     <p className="text-ink-muted max-w-xs text-xs sm:text-right">Owner note: {b.decisionNote}</p>
                   ) : null}
                   {cancellable ? (
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      disabled={cancelingId === b.id}
-                      onClick={() => handleCancel(b.id)}
+                    <ConfirmAction
+                      title="Cancel this booking?"
+                      description={`${resourceNames[b.resourceId] ?? 'Resource'} · ${formatDate(b.date)}, ${b.start}–${b.end} UTC. Cancelling releases your request and cannot be undone.`}
+                      action="cancel booking"
+                      disabled={cancelingId !== null}
+                      onConfirm={() => void handleCancel(b.id)}
                     >
-                      {cancelingId === b.id ? 'Cancelling…' : 'Cancel'}
-                    </Button>
+                      {cancelingId === b.id ? 'Cancelling…' : 'Cancel booking'}
+                    </ConfirmAction>
                   ) : null}
                 </>
               )
@@ -384,41 +398,51 @@ export function StudentBookings() {
         )}
       </SectionCard>
 
-      <SectionCard title={`Waiting list (${waitingList.filter((entry) => entry.status === 'waiting').length})`} description="Slots you are waiting to become available.">
+      <SectionCard title={`Waiting list (${queued.length})`} description="When a slot opens, submit a booking request. An offer does not reserve the slot.">
         {waitingListError ? (
           <p role="status" className="mb-3 rounded-lg bg-status-pending-bg p-3 text-sm text-status-pending">
             {waitingListError}
           </p>
         ) : null}
-        {waitingList.filter((entry) => entry.status === 'waiting').length ? (
+        {loading ? <p role="status" className="text-ink-muted text-sm">Loading waiting list…</p> : error ? null : queued.length ? (
           <div className="divide-line-muted divide-y">
-            {waitingList.filter((entry) => entry.status === 'waiting').map((entry) => (
+            {queued.map((entry) => (
               <div key={entry.id} className="flex flex-wrap items-center justify-between gap-3 py-3">
                 <div>
                   <p className="text-sm font-medium">{resourceNames[entry.resourceId] ?? 'Resource'}</p>
-                  <p className="text-ink-muted mt-1 text-xs">{entry.date} · {entry.start}–{entry.end}</p>
+                  <p className="text-ink-muted mt-1 text-xs">{formatDate(entry.date)} · {entry.start}–{entry.end} UTC</p>
                 </div>
-                <div className="flex items-center gap-2">
-                  <span className="bg-status-pending-bg text-status-pending rounded-full px-3 py-1 text-xs font-medium">
-                    {entry.position === null ? 'Position unavailable' : `Position ${entry.position}`}
-                  </span>
+                <div className="flex flex-wrap items-center gap-2">
+                  {entry.status === 'offered' ? (
+                    <Link
+                      href={`/student/explore/${entry.resourceId}?${new URLSearchParams({ date: entry.date, start: entry.start, end: entry.end })}#booking`}
+                      className={buttonVariants({ size: 'sm' })}
+                    >
+                      Request slot
+                    </Link>
+                  ) : (
+                    <span className="bg-status-pending-bg text-status-pending rounded-full px-3 py-1 text-xs font-medium">
+                      {entry.position === null ? 'Position unavailable' : `Position ${entry.position}`}
+                    </span>
+                  )}
                   {!waitingListError ? (
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      disabled={cancelingId === entry.id}
-                      onClick={() => handleWaitingListCancel(entry.id)}
+                    <ConfirmAction
+                      title="Leave the waiting list?"
+                      description={`You will give up your place for ${resourceNames[entry.resourceId] ?? 'this resource'} on ${formatDate(entry.date)} at ${entry.start} UTC.`}
+                      action="leave"
+                      disabled={cancelingId !== null}
+                      onConfirm={() => void handleWaitingListCancel(entry.id)}
                     >
                       {cancelingId === entry.id ? 'Leaving…' : 'Leave'}
-                    </Button>
+                    </ConfirmAction>
                   ) : null}
                 </div>
               </div>
             ))}
           </div>
-        ) : (
+        ) : !waitingListError ? (
           <p className="text-ink-muted text-sm">You are not on any waiting lists.</p>
-        )}
+        ) : null}
       </SectionCard>
     </div>
   )

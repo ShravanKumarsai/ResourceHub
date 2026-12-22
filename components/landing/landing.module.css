@@ -1,0 +1,159 @@
+.hero {
+  position: relative;
+  isolation: isolate;
+  color: white;
+  background: #001712;
+}
+.lens {
+  z-index: -2;
+  object-fit: cover;
+  object-position: 60% 80%;
+}
+.shade {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: linear-gradient(90deg, #021b17b0 0%, #02181070 36%, transparent 68%),
+              linear-gradient(0deg, #000c0b66, transparent 18%);
+}
+.copy {
+  padding-block: clamp(60px, 5.1vw, 94px) clamp(60px, 5.4vw, 100px);
+  animation: arrive .55s cubic-bezier(.22,.86,.3,1);
+}
+.kicker {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  font-weight: 550;
+  letter-spacing: .135em;
+  text-transform: uppercase;
+  font-size: 11px;
+  color: #b6f6dd;
+}
+.kicker span {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #73efb6;
+  box-shadow: 0 0 0 5px #53d8a51a;
+  margin-inline-start: 4px;
+}
+.headline {
+  margin: 20px 0 0;
+  font-size: clamp(64px, 6vw, 92px);
+  letter-spacing: -.062em;
+  font-weight: 500;
+  line-height: 1.02;
+  color: white;
+}
+.headline em {
+  font-family: 'Instrument Serif', Georgia, serif;
+  font-weight: 400;
+  font-size: 1.13em;
+  line-height: .9;
+  color: #9bf4ca;
+  letter-spacing: -.035em;
+}
+.search {
+  display: flex;
+  align-items: center;
+  background: white;
+  color: var(--color-ink);
+  border-radius: 99px;
+  padding: 7px 7px 7px 22px;
+  max-width: 598px;
+  box-shadow: 0 6px 30px #00191129;
+  transition: box-shadow .2s;
+}
+.search:focus-within { box-shadow: 0 0 0 4px #7ff9c54f, 0 8px 30px #0002; }
+.category {
+  position: relative;
+  display: flex;
+  align-items: center;
+  height: 26px;
+  width: 144px;
+  padding-left: 18px;
+  margin: 0 19px 0 10px;
+  border-left: 1px solid var(--color-line);
+}
+.submit {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  justify-content: center;
+  border-radius: 999px;
+  height: 48px;
+  padding: 0 22px;
+  font-size: 15px;
+  font-weight: 550;
+  background: #82edb8;
+  transition: background .2s, scale .25s;
+}
+.submit:hover { background: #a1ffcf; }
+.submit:active, .examples a:active { scale: .95; }
+.submit svg, .spotlight svg:last-child { transition: translate .25s; }
+.submit:hover svg { translate: 3px 0; }
+.examples {
+  font-size: 13px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 18px;
+  color: #ffffffba;
+}
+.examples span { margin-right: 4px; }
+.examples a, .spotlight {
+  border-radius: 30px;
+  border: 1px solid #ffffff38;
+  background: #ffffff0d;
+  padding: 5px 13px;
+  color: #ffffffed;
+  transition: background .25s, border-color .25s, scale .25s;
+}
+.examples a:hover, .spotlight:hover { background: #ffffff21; border-color: #ffffff65; }
+.spotlight {
+  position: absolute;
+  display: flex;
+  gap: 9px;
+  align-items: center;
+  bottom: 36px;
+  right: 32px;
+  color: white;
+  background: #0326208a;
+  padding: 10px 15px;
+  backdrop-filter: blur(16px);
+  font-size: 13px;
+}
+.spotlight svg:first-child { color: #9bf4ca; }
+.spotlight:hover svg:last-child { translate: 2px -2px; }
+.hero a:focus-visible { outline-color: #9bf4ca; }
+@media (width < 1024px) {
+  .shade { background: linear-gradient(90deg, #001711 0%, #001911b0 45%, transparent 100%); }
+  .lens { object-position: 51% 50%; }
+  .spotlight { display: none; }
+}
+@media (width < 768px) {
+  .copy { padding-block: 60px; }
+  .headline { font-size: clamp(44px, 11.6vw, 68px); }
+  .kicker { font-size: 10px; }
+  .copy > p:not(.kicker) { max-width: 82%; }
+  .shade { background: linear-gradient(90deg, #001912ee, #001911a3 61%, #00191121), linear-gradient(0deg, #001911b5, transparent 65%); }
+}
+@media (width < 640px) {
+  .lens { object-position: 68% 50%; }
+  .copy { padding-block: 48px 40px; }
+  .search { padding: 6px 6px 6px 16px; }
+  .submit { width: 44px; height: 44px; padding: 0; }
+  .category { width: 30px; margin: 0 10px 0 3px; padding: 0; }
+  .category select { position: absolute; inset: 0; opacity: 0; }
+  .category:focus-within { outline: 2px solid var(--color-teal); }
+  .examples { gap: 5px; font-size: 12px; }
+  .examples a { padding: 5px 10px; }
+}
+@media (width < 370px) {
+  .examples span { display: none; }
+  .copy > p:not(.kicker) { max-width: 92%; }
+}
+@keyframes arrive {
+  from { transform: translateY(10px); opacity: .25; }
+}

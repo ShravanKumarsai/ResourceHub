@@ -3,35 +3,37 @@ import { NextResponse, type NextRequest } from 'next/server'
 import { getOptionalSupabaseConfig } from './lib/supabase/config'
 
 export async function proxy(request: NextRequest) {
-  let supabaseResponse = NextResponse.next({ request })
+  const nonce = Buffer.from(crypto.randomUUID()).toString("base64")
+  const policy = `script-src 'self' 'nonce-${nonce}' 'strict-dynamic' ${process.env.NODE_ENV === "development" ? "'unsafe-eval'" : ""}; object-src 'none'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'`
+  request.headers.set("Content-Security-Policy", policy)
+  const headers = new Headers({ "Content-Security-Policy": policy })
   const config = getOptionalSupabaseConfig()
+  if (!config) return NextResponse.next({ request, headers })
 
-  if (!config) {
-    return supabaseResponse
-  }
-
-  const { url, publishableKey } = config
-  const supabase = createServerClient(url, publishableKey, {
+  // Supabase sends cache directives only on the first write. Preserve them
+  // and all cookie chunks if a refresh triggers more than one setAll call.
+  const writes = new NextResponse()
+  const supabase = createServerClient(config.url, config.publishableKey, {
     cookies: {
       getAll() {
         return request.cookies.getAll()
       },
-      setAll(cookiesToSet) {
-        cookiesToSet.forEach(({ name, value }) => {
+      setAll(cookiesToSet, cacheHeaders) {
+        for (const { name, value, options } of cookiesToSet) {
           request.cookies.set(name, value)
-        })
-
-        supabaseResponse = NextResponse.next({ request })
-        cookiesToSet.forEach(({ name, value, options }) => {
-          supabaseResponse.cookies.set(name, value, options)
-        })
+          writes.cookies.set(name, value, options)
+        }
+        for (const [name, value] of Object.entries(cacheHeaders)) {
+          headers.set(name, value)
+        }
       },
     },
   })
 
   await supabase.auth.getClaims()
-
-  return supabaseResponse
+  const response = NextResponse.next({ request, headers })
+  for (const cookie of writes.cookies.getAll()) response.cookies.set(cookie)
+  return response
 }
 
 export const config = {

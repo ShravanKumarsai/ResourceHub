@@ -2,10 +2,8 @@
 
 import { useActionState, useEffect, useState } from 'react'
 import { toast } from 'sonner'
-import { Button } from '@/components/ui/button'
+import { ProgressButton } from '@/components/app/action-progress'
 import { NativeSelect } from '@/components/ui/native-select'
-import { createClient } from '@/lib/supabase/client'
-import { logSupabaseError } from '@/lib/supabase/dev-error'
 import {
   submitMembershipRequestAction,
   type MembershipRequestState,
@@ -16,12 +14,9 @@ interface InstitutionOption {
   name: string
 }
 
-export function MembershipRequestForm() {
-  const [institutions, setInstitutions] = useState<InstitutionOption[]>([])
-  const [institutionId, setInstitutionId] = useState('')
+export function MembershipRequestForm({ institutions }: { institutions: InstitutionOption[] }) {
+  const [institutionId, setInstitutionId] = useState(institutions.length === 1 ? institutions[0].id : '')
   const [requestedRole, setRequestedRole] = useState<'student' | 'resource_owner'>('student')
-  const [isLoading, setIsLoading] = useState(true)
-  const [loadErrorMessage, setLoadErrorMessage] = useState('')
   const initialState: MembershipRequestState = { status: 'idle', message: '' }
   const [state, formAction, isSubmitting] = useActionState(
     submitMembershipRequestAction,
@@ -32,54 +27,6 @@ export function MembershipRequestForm() {
     if (state.status === 'success') toast.success(state.message)
   }, [state])
 
-  useEffect(() => {
-    let active = true
-
-    async function loadInstitutions() {
-      try {
-        const supabase = createClient()
-        const { data, error } = await supabase
-          .from('institutions')
-          .select('id, name')
-          .eq('is_active', true)
-          .order('name')
-
-        if (error) throw error
-        if (active) {
-          const options = (data ?? []) as InstitutionOption[]
-          setInstitutions(options)
-          setInstitutionId((current) => current || options[0]?.id || '')
-        }
-      } catch (error) {
-        logSupabaseError('Loading active institutions failed', {
-          message: error instanceof Error ? error.message : 'Unexpected error',
-        })
-        if (active) {
-          setLoadErrorMessage('Active institutions could not be loaded. Please try again later.')
-        }
-      } finally {
-        if (active) setIsLoading(false)
-      }
-    }
-
-    void loadInstitutions()
-    return () => {
-      active = false
-    }
-  }, [])
-
-  if (isLoading) {
-    return <p className="text-ink-muted text-sm">Loading active institutions…</p>
-  }
-
-  if (institutions.length === 0) {
-    return (
-      <p role={loadErrorMessage ? 'alert' : 'status'} className="text-ink-muted text-sm">
-        {loadErrorMessage || 'No active institutions are available yet. Contact a ResourceHub administrator.'}
-      </p>
-    )
-  }
-
   return (
     <form action={formAction} className="space-y-3">
       <label htmlFor="membership-institution" className="block text-[13px] font-medium">
@@ -88,10 +35,12 @@ export function MembershipRequestForm() {
       <NativeSelect
         id="membership-institution"
         name="institution_id"
-        value={institutionId}
+        value={institutions.some((item) => item.id === institutionId) ? institutionId : ''}
+        required
         onChange={(event) => setInstitutionId(event.target.value)}
         disabled={isSubmitting}
       >
+        <option value="" disabled>Choose an institution</option>
         {institutions.map((institution) => (
           <option key={institution.id} value={institution.id}>
             {institution.name}
@@ -123,9 +72,9 @@ export function MembershipRequestForm() {
           {state.message}
         </p>
       ) : null}
-      <Button type="submit" disabled={isSubmitting || !institutionId}>
-        {isSubmitting ? 'Submitting…' : 'Request membership'}
-      </Button>
+      <ProgressButton type="submit" pending={isSubmitting} pendingLabel="Submitting…" disabled={!institutionId}>
+        Request membership
+      </ProgressButton>
     </form>
   )
 }

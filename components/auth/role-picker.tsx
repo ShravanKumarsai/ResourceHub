@@ -1,97 +1,55 @@
 'use client'
 
-import {
-  Building2,
-  BriefcaseBusiness,
-  GraduationCap,
-  type LucideIcon,
-} from 'lucide-react'
+import { BriefcaseBusiness, Building2, GraduationCap } from 'lucide-react'
+import type { WorkspaceId } from '@/lib/auth/access'
 import { cn } from '@/lib/utils'
 
-export type LoginWorkspace = 'student' | 'resource_manager' | 'institution_admin'
-
-const OPTIONS: {
-  value: LoginWorkspace
-  label: string
-  hint: string
-  icon: LucideIcon
-}[] = [
-  {
-    value: 'student',
-    label: 'Student / Researcher',
-    hint: 'Access is granted only with an active student membership in an active institution.',
-    icon: GraduationCap,
-  },
-  {
-    value: 'resource_manager',
-    label: 'Resource Manager',
-    hint: 'Access is granted only with an active resource-owner membership in an active institution.',
-    icon: BriefcaseBusiness,
-  },
-  {
-    value: 'institution_admin',
-    label: 'Institution Administrator',
-    hint: 'Access is granted only with an active institution administrator membership.',
-    icon: Building2,
-  },
-]
+const OPTIONS = [
+  { value: 'student', label: 'Student', hint: 'Students and researchers', icon: GraduationCap },
+  { value: 'resource_manager', label: 'Manager', hint: 'Resource managers', icon: BriefcaseBusiness },
+  { value: 'institution_admin', label: 'Admin', hint: 'Institution administrators', icon: Building2 },
+] as const
 
 export function RolePicker({
   value,
   onChange,
+  disabled,
 }: {
-  value: LoginWorkspace | null
-  onChange: (workspace: LoginWorkspace) => void
+  value: WorkspaceId
+  onChange: (workspace: WorkspaceId) => void
+  disabled?: boolean
 }) {
   return (
-    <fieldset>
-      <legend className="mb-3 text-sm font-semibold">Choose a workspace</legend>
-      <div className="grid gap-3 md:grid-cols-3">
-        {OPTIONS.map(({ value: option, label, hint, icon: Icon }) => {
-          const selected = value === option
-
-          return (
-            <label
-              key={option}
-              className={cn(
-                'flex min-h-36 cursor-pointer items-start gap-3 rounded-2xl border p-4 transition-all duration-200',
-                'has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-teal has-[:focus-visible]:ring-offset-2',
-                selected
-                  ? 'border-teal bg-teal-soft shadow-[0_16px_30px_-24px_rgba(22,125,141,0.9)]'
-                  : 'border-line bg-white hover:border-ink-muted/50 hover:bg-canvas hover:shadow-[0_12px_24px_-26px_rgba(15,33,51,0.6)]',
-              )}
-            >
-              <input
-                type="radio"
-                name="workspace"
-                value={option}
-                checked={selected}
-                onChange={() => onChange(option)}
-                className="sr-only"
-              />
-              <span
-                className={cn(
-                  'flex size-10 shrink-0 items-center justify-center rounded-xl',
-                  selected ? 'bg-white text-teal' : 'bg-surface text-navy',
-                )}
-              >
-                <Icon className="size-5" aria-hidden="true" />
-              </span>
-              <span className="min-w-0">
-                <span className="block text-sm font-semibold leading-5">{label}</span>
-                <span className="text-ink-muted mt-1.5 block text-xs leading-5">{hint}</span>
-                {selected ? (
-                  <span className="mt-2 block text-[11px] font-semibold text-teal">
-                    Selected workspace
-                  </span>
-                ) : null}
-              </span>
-            </label>
-          )
-        })}
+    <fieldset disabled={disabled}>
+      <legend className="mb-2 text-sm font-medium">Workspace</legend>
+      <div className="grid grid-cols-3 gap-1 rounded-2xl bg-surface p-1">
+        {OPTIONS.map(({ value: option, label, hint, icon: Icon }) => (
+          <label
+            key={option}
+            className={cn(
+              'flex cursor-pointer flex-col items-center justify-center gap-1.5 rounded-xl border py-3 text-[13px] font-medium transition duration-200',
+              'has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-teal motion-safe:active:scale-95',
+              value === option
+                ? 'border-line bg-card text-teal shadow-sm'
+                : 'border-transparent text-ink-muted hover:text-ink',
+            )}
+            title={hint}
+          >
+            <input
+              type="radio"
+              name="workspace"
+              value={option}
+              checked={value === option}
+              onChange={() => onChange(option)}
+              className="sr-only"
+            />
+            <Icon className="size-5" aria-hidden="true" />
+            {label}
+          </label>
+        ))}
       </div>
-      <p className="text-ink-muted mt-3 text-xs leading-5">
-        This selection only chooses where to continue. Access is determined by your active database membership.
+      <p className="text-ink-muted mt-2 text-xs" aria-live="polite">
+        {OPTIONS.find((option) => option.value === value)?.hint} with an approved membership
       </p>
     </fieldset>
   )

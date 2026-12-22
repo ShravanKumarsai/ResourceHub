@@ -6,6 +6,7 @@ import { useState } from 'react'
 import { Archive, ArchiveRestore, Layers, Pencil, Plus } from 'lucide-react'
 import { toast } from 'sonner'
 import { EmptyState, PageHeader } from '@/components/page-header'
+import { ConfirmAction } from '@/components/app/confirm-action'
 import { ResourceImage } from '@/components/resource/resource-image'
 import { AvailabilityBadge } from '@/components/status-badge'
 import { Button, buttonVariants } from '@/components/ui/button'
@@ -35,33 +36,17 @@ export function OwnerResources({ resources }: { resources: Resource[] }) {
     }
   }
 
-  async function toggleListing(resource: Resource) {
-    if (resource.listed) {
-      const confirmed = window.confirm(`Unlist "${resource.name}" from public browsing? This does not remove the resource record or its booking history.`)
-      if (!confirmed) return
-    }
-    await update(resource.id, { listed: !resource.listed })
-  }
-
   async function changeArchiveState(resource: Resource) {
     const restoring = Boolean(resource.archivedAt)
-    if (
-      !restoring &&
-      !window.confirm(
-        `Archive "${resource.name}"? It will be removed from discovery and new bookings. Its booking and activity history will be preserved.`,
-      )
-    ) {
-      return
-    }
-
     setUpdating(resource.id)
     try {
       if (restoring) {
         await restoreResource(resource.id)
         toast.success('Resource restored as a draft')
       } else {
-        await archiveResource(resource.id)
-        toast.success('Resource archived; its history was preserved')
+        const result = await archiveResource(resource.id)
+        if (result.error !== undefined) throw new Error(result.error)
+        toast.success('Resource archived with its history')
       }
       router.refresh()
     } catch (error) {
@@ -124,7 +109,7 @@ export function OwnerResources({ resources }: { resources: Resource[] }) {
                   <NativeSelect
                     id={`avail-${r.id}`}
                     value={r.availability}
-                    disabled={updating === r.id || Boolean(r.archivedAt)}
+                    disabled={updating !== null || Boolean(r.archivedAt)}
                     onChange={(e) => update(r.id, { availability: e.target.value as Availability })}
                     className="sm:flex-1"
                   >
@@ -136,14 +121,28 @@ export function OwnerResources({ resources }: { resources: Resource[] }) {
                   </NativeSelect>
 
                   <div className="flex gap-2 sm:w-[220px]">
-                    <Button
-                      variant="outline"
-                      className="flex-1"
-                      disabled={updating === r.id || Boolean(r.archivedAt)}
-                      onClick={() => void toggleListing(r)}
-                    >
-                      {r.listed ? 'Unlist' : 'Publish'}
-                    </Button>
+                    {r.listed ? (
+                      <ConfirmAction
+                        title={`Unlist ${r.name}?`}
+                        description="Students will no longer find the resource in search. Existing bookings and history are preserved."
+                        action="unlist"
+                        size="default"
+                        className="flex-1"
+                        disabled={updating !== null || Boolean(r.archivedAt)}
+                        onConfirm={() => void update(r.id, { listed: false })}
+                      >
+                        Unlist
+                      </ConfirmAction>
+                    ) : (
+                      <Button
+                        variant="outline"
+                        className="flex-1"
+                        disabled={updating !== null || Boolean(r.archivedAt)}
+                        onClick={() => void update(r.id, { listed: true })}
+                      >
+                        Publish
+                      </Button>
+                    )}
                     <Link
                       href={`/owner/resources/${r.id}`}
                       className={buttonVariants({ variant: 'outline' })}
@@ -154,15 +153,28 @@ export function OwnerResources({ resources }: { resources: Resource[] }) {
                     </Link>
                   </div>
                 </div>
-                <Button
-                  variant="outline"
-                  size="sm"
-                  disabled={updating === r.id}
-                  onClick={() => void changeArchiveState(r)}
-                >
-                  {r.archivedAt ? <ArchiveRestore /> : <Archive />}
-                  {r.archivedAt ? 'Restore as draft' : 'Archive resource'}
-                </Button>
+                {r.archivedAt ? (
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    disabled={updating !== null}
+                    onClick={() => void changeArchiveState(r)}
+                  >
+                    <ArchiveRestore />
+                    Restore as draft
+                  </Button>
+                ) : (
+                  <ConfirmAction
+                    title={`Archive ${r.name}?`}
+                    description="This removes the listing from search and stops new bookings. You can restore it as a draft with its history intact."
+                    action="archive"
+                    disabled={updating !== null}
+                    onConfirm={() => void changeArchiveState(r)}
+                  >
+                    <Archive />
+                    Archive resource
+                  </ConfirmAction>
+                )}
               </div>
             </article>
           ))}

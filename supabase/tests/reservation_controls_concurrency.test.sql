@@ -21,14 +21,15 @@ VALUES
   ('00000000-0000-4000-8000-000000009405', 'authenticated', 'authenticated',
     'reservation-concurrency-resource-a@example.invalid', '', now(), '{}', '{}', now(), now()),
   ('00000000-0000-4000-8000-000000009406', 'authenticated', 'authenticated',
-    'reservation-concurrency-resource-b@example.invalid', '', now(), '{}', '{}', now(), now());
+    'reservation-concurrency-resource-b@example.invalid', '', now(), '{}', '{}', now(), now())
+ON CONFLICT (id) DO NOTHING;
 
 INSERT INTO public.institutions (id, name, slug)
 VALUES (
   '00000000-0000-4000-8000-000000009411',
   'Reservation Concurrency Test',
   'reservation-concurrency-test'
-);
+) ON CONFLICT (id) DO NOTHING;
 
 INSERT INTO public.institution_memberships (
   id, institution_id, user_id, status, requested_role, reviewed_at, verified_at
@@ -51,16 +52,19 @@ VALUES
     '00000000-0000-4000-8000-000000009405', 'active', NULL, now(), now()),
   ('00000000-0000-4000-8000-000000009426',
     '00000000-0000-4000-8000-000000009411',
-    '00000000-0000-4000-8000-000000009406', 'active', NULL, now(), now());
+    '00000000-0000-4000-8000-000000009406', 'active', NULL, now(), now())
+ON CONFLICT (id) DO NOTHING;
 
 INSERT INTO public.institution_membership_roles (membership_id, role)
 VALUES
+  ('00000000-0000-4000-8000-000000009421', 'institution_admin'),
   ('00000000-0000-4000-8000-000000009421', 'resource_owner'),
   ('00000000-0000-4000-8000-000000009422', 'student'),
   ('00000000-0000-4000-8000-000000009423', 'student'),
   ('00000000-0000-4000-8000-000000009424', 'student'),
   ('00000000-0000-4000-8000-000000009425', 'student'),
-  ('00000000-0000-4000-8000-000000009426', 'student');
+  ('00000000-0000-4000-8000-000000009426', 'student')
+ON CONFLICT DO NOTHING;
 
 INSERT INTO public.resources (
   id, institution_id, owner_membership_id, owner_user_id, name, category,
@@ -444,12 +448,6 @@ DELETE FROM public.bookings
 WHERE institution_id = '00000000-0000-4000-8000-000000009411';
 DELETE FROM public.resources
 WHERE institution_id = '00000000-0000-4000-8000-000000009411';
-DELETE FROM public.institution_membership_roles
-WHERE membership_id BETWEEN
-  '00000000-0000-4000-8000-000000009421'::uuid
-  AND '00000000-0000-4000-8000-000000009426'::uuid;
-DELETE FROM public.institution_memberships
-WHERE institution_id = '00000000-0000-4000-8000-000000009411';
 DELETE FROM resourcehub_private.institution_reservation_limits
 WHERE institution_id = '00000000-0000-4000-8000-000000009411';
 DELETE FROM resourcehub_private.booking_request_rate_limits
@@ -458,11 +456,7 @@ WHERE requester_user_id IN (
   '00000000-0000-4000-8000-000000009403',
   '00000000-0000-4000-8000-000000009404'
 );
-DELETE FROM public.institutions
-WHERE id = '00000000-0000-4000-8000-000000009411';
-DELETE FROM auth.users
-WHERE id BETWEEN
-  '00000000-0000-4000-8000-000000009401'::uuid
-  AND '00000000-0000-4000-8000-000000009406'::uuid;
+-- Multiple sessions need committed identities. Retention rules protect
+-- these records, so reuse them until the disposable local database is reset.
 
 SELECT * FROM finish();

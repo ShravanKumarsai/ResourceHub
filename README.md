@@ -6,7 +6,7 @@ Auth, and PostgreSQL with row-level security.
 
 ## Run locally
 
-Requirements: Node.js 20+ and Corepack (included with Node.js).
+Requirements: Node.js 24+ and Corepack (included with Node.js).
 
 ```powershell
 corepack pnpm install --frozen-lockfile
@@ -104,7 +104,7 @@ adds user-owned saved-resource rows with RLS. The notification migration adds
 opt-in channel preferences, push subscriptions, a bounded/retryable delivery
 queue, deduplicated booking reminders, and waiting-list offer notifications.
 Email uses Resend; web push uses VAPID. The scheduled endpoint is configured
-for Vercel every five minutes and rejects requests without a sufficiently long
+for Vercel daily as a fallback and rejects requests without a sufficiently long
 `CRON_SECRET`.
 
 Run SQL migration tests only against a disposable local or staging database:
@@ -133,3 +133,5 @@ The optional server-side configuration is listed, without values, in
 Keep all secret values in the hosting provider's secret manager or an
 untracked `.env.local`; never commit them. Configure browser push only over
 HTTPS and verify delivery in a non-production environment first.
+
+See the [security and rollout notes](docs/SECURITY_REVIEW.md) and [product review](docs/PRODUCT_REVIEW.md). Run `pnpm test` with Node 24.

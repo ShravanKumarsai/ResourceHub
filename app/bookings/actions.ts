@@ -1,21 +1,12 @@
 'use server'
 
 import { revalidatePath } from 'next/cache'
-import { requireAuthenticatedUser } from '@/lib/auth/server'
+import { parseUtcDate, sessionPhase } from './schedule'
 import { requireWorkspaceRole } from '@/lib/auth/workspace'
 
 const INVALID_TIME_MESSAGE = 'Choose a valid future time range before submitting.'
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i
-const UTC_ISO_PATTERN = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,3})?Z$/
 const reservationControlsEnabled = process.env.RESERVATION_CONTROLS_ENABLED === 'true'
-
-function parseDate(iso: string) {
-  const value = new Date(iso)
-  if (Number.isNaN(value.getTime())) {
-    throw new Error(INVALID_TIME_MESSAGE)
-  }
-  return value
-}
 
 function toRpcErrorMessage(error: { message?: string; code?: string }) {
   const message = error?.message ?? ''
@@ -38,37 +29,12 @@ function toRpcErrorMessage(error: { message?: string; code?: string }) {
   if (message.toLowerCase().includes('requested time is not blocked by a confirmed booking')) return 'This time is no longer blocked by a confirmed booking, so a waiting-list entry is not needed.'
   if (message.toLowerCase().includes('waiting-list entry not found')) return 'This waiting-list entry could not be found.'
   if (message.toLowerCase().includes('only active waiting-list entries can be cancelled')) return 'This waiting-list entry is no longer active.'
+  if (error.code === '23P01') return 'This time is already reserved. Choose a different slot.'
+  if (message.toLowerCase().includes('duration exceeds')) return 'The requested duration exceeds the session limit.'
   if (message.toLowerCase().includes('already')) return 'A matching booking already exists for this request.'
   if (message.toLowerCase().includes('overlap') || message.toLowerCase().includes('conflict')) return 'This time overlaps with an existing approved booking.'
   if (message.toLowerCase().includes('not found')) return 'This booking could not be found.'
-  return message || 'The booking action could not be completed. Please try again.'
-}
-
-function parseUtcDate(value: unknown) {
-  if (typeof value !== 'string' || !UTC_ISO_PATTERN.test(value)) {
-    throw new Error(INVALID_TIME_MESSAGE)
-  }
-  const parsed = new Date(value)
-  if (
-    Number.isNaN(parsed.getTime()) ||
-    parsed.toISOString().slice(0, 19) !== value.slice(0, 19)
-  ) {
-    throw new Error(INVALID_TIME_MESSAGE)
-  }
-  return parsed
-}
-
-async function hasActiveStudentMembership(supabase: Awaited<ReturnType<typeof requireWorkspaceRole>>['supabase'], institutionId: string) {
-  const { data, error } = await supabase
-    .from('institution_memberships')
-    .select('id')
-    .eq('institution_id', institutionId)
-    .eq('user_id', (await requireWorkspaceRole('student')).user.id)
-    .eq('status', 'active')
-    .maybeSingle()
-
-  if (error) throw error
-  return !!data
+  return 'The booking action could not be completed. Please try again.'
 }
 
 export async function submitBookingRequest(input: {
@@ -80,23 +46,23 @@ export async function submitBookingRequest(input: {
 }) {
   const { supabase, user } = await requireWorkspaceRole('student')
 
-  if (!input.resourceId || !UUID_PATTERN.test(input.resourceId)) {
+  if (!input || typeof input.resourceId !== 'string' || !UUID_PATTERN.test(input.resourceId)) {
     throw new Error('The selected resource is invalid.')
   }
-  if (!UUID_PATTERN.test(input.idempotencyKey)) {
+  if (typeof input.idempotencyKey !== 'string' || !UUID_PATTERN.test(input.idempotencyKey)) {
     throw new Error('This booking request could not be verified. Please try again.')
   }
 
-  const startsAt = parseDate(input.startsAt)
-  const endsAt = parseDate(input.endsAt)
-  const purpose = input.purpose.trim()
+  const startsAt = parseUtcDate(input.startsAt)
+  const endsAt = parseUtcDate(input.endsAt)
+  const purpose = typeof input.purpose === 'string' ? input.purpose.trim() : ''
 
   if (!purpose || purpose.length < 15 || purpose.length > 5000) {
     throw new Error('Describe the purpose of your booking in at least 15 characters.')
   }
 
   if (
-    endsAt <= startsAt ||
+    !startsAt || !endsAt || endsAt <= startsAt ||
     (!reservationControlsEnabled && startsAt <= new Date())
   ) {
     throw new Error(INVALID_TIME_MESSAGE)
@@ -136,7 +102,7 @@ export async function submitBookingRequest(input: {
     })
 
     if (hasOverlap) {
-      throw new Error('You already have an overlapping booking request for this resource.')
+      return { error: 'You already have an overlapping booking request for this resource.' }
     }
   }
 
@@ -154,14 +120,23 @@ export async function submitBookingRequest(input: {
   )
 
   if (error) {
-    throw new Error(toRpcErrorMessage(error))
+    return { error: toRpcErrorMessage(error) }
   }
 
+  if (!data) return { error: 'No reference returned. Check My bookings before trying again.' }
   revalidatePath('/student/bookings')
   revalidatePath('/student/dashboard')
   revalidatePath('/student/explore')
-  if (!data) throw new Error('The booking request did not return a booking reference.')
-  return { bookingId: data }
+  revalidatePath('/owner/requests')
+  revalidatePath('/owner/dashboard')
+  // The manager may have changed approval mode since the detail page loaded.
+  const { data: booking } = await supabase
+    .from('bookings')
+    .select('status')
+    .eq('id', data)
+    .eq('requester_user_id', user.id)
+    .maybeSingle()
+  return { bookingId: data, status: booking?.status ?? null }
 }
 
 export async function getBookingAvailability(input: {
@@ -172,6 +147,7 @@ export async function getBookingAvailability(input: {
   if (
     !input ||
     typeof input !== 'object' ||
+    typeof input.resourceId !== 'string' ||
     !UUID_PATTERN.test(input.resourceId) ||
     typeof input.startsAt !== 'string' ||
     typeof input.endsAt !== 'string'
@@ -181,8 +157,8 @@ export async function getBookingAvailability(input: {
 
   const startsAt = parseUtcDate(input.startsAt)
   const endsAt = parseUtcDate(input.endsAt)
-  if (endsAt <= startsAt || startsAt <= new Date()) {
-    throw new Error(INVALID_TIME_MESSAGE)
+  if (!startsAt || !endsAt || endsAt <= startsAt || startsAt <= new Date()) {
+    return { error: INVALID_TIME_MESSAGE }
   }
 
   const { supabase } = await requireWorkspaceRole('student')
@@ -193,12 +169,12 @@ export async function getBookingAvailability(input: {
   })
 
   if (error) {
-    throw new Error(toRpcErrorMessage(error))
+    return { error: toRpcErrorMessage(error) }
   }
 
   const result = data?.[0]
   if (!result) {
-    throw new Error('Availability could not be confirmed by the database.')
+    return { error: 'Availability could not be confirmed by the database.' }
   }
 
   return {
@@ -217,7 +193,11 @@ export async function reviewBookingRequest(input: {
 }) {
   const { supabase, user } = await requireWorkspaceRole('resource_manager')
 
-  if (!UUID_PATTERN.test(input.bookingId)) {
+  if (
+    !input || typeof input.bookingId !== 'string' || !UUID_PATTERN.test(input.bookingId) ||
+    !['approved', 'rejected'].includes(input.decision) ||
+    (input.note !== undefined && (typeof input.note !== 'string' || input.note.length > 2000))
+  ) {
     throw new Error('This booking request is invalid.')
   }
 
@@ -258,7 +238,7 @@ export async function reviewBookingRequest(input: {
   })
 
   if (error) {
-    throw new Error(toRpcErrorMessage(error))
+    return { error: toRpcErrorMessage(error) }
   }
 
   revalidatePath('/owner/requests')
@@ -270,13 +250,13 @@ export async function reviewBookingRequest(input: {
 export async function cancelBookingRequest(bookingId: string) {
   const { supabase, user } = await requireWorkspaceRole('student')
 
-  if (!UUID_PATTERN.test(bookingId)) {
+  if (typeof bookingId !== 'string' || !UUID_PATTERN.test(bookingId)) {
     throw new Error('This booking is invalid.')
   }
 
   const { data: booking, error: bookingError } = await supabase
     .from('bookings')
-    .select('id, requester_user_id, status')
+    .select('id, requester_user_id, status, starts_at')
     .eq('id', bookingId)
     .maybeSingle()
 
@@ -285,13 +265,13 @@ export async function cancelBookingRequest(bookingId: string) {
     throw new Error('You can only cancel your own bookings.')
   }
 
-  if (!['pending', 'approved'].includes(booking.status)) {
-    throw new Error('This booking cannot be cancelled from its current state.')
+  if (!['pending', 'approved'].includes(booking.status) || Date.parse(booking.starts_at) <= Date.now()) {
+    return { error: 'Only upcoming requests and approved bookings can be cancelled.' }
   }
 
   const { error } = await supabase.rpc('cancel_resource_booking', { p_booking_id: bookingId })
   if (error) {
-    throw new Error(toRpcErrorMessage(error))
+    return { error: toRpcErrorMessage(error) }
   }
 
   revalidatePath('/student/bookings')
@@ -310,9 +290,9 @@ export async function recordBookingCondition(input: {
   if (!input || typeof input !== 'object') {
     throw new Error('The handover report is invalid.')
   }
-  const { supabase, user } = await requireAuthenticatedUser()
+  const { supabase, user } = await requireWorkspaceRole('student')
 
-  if (!UUID_PATTERN.test(input.bookingId)) {
+  if (typeof input.bookingId !== 'string' || !UUID_PATTERN.test(input.bookingId)) {
     throw new Error('This booking is invalid.')
   }
   if (
@@ -320,6 +300,7 @@ export async function recordBookingCondition(input: {
     !['excellent', 'good', 'minor_wear', 'damaged'].includes(input.rating) ||
     typeof input.notes !== 'string' ||
     input.notes.length > 2000 ||
+    (input.rating === 'damaged' && input.notes.trim().length < 10) ||
     (input.evidencePaths !== undefined &&
       (!Array.isArray(input.evidencePaths) ||
         input.evidencePaths.length > 8 ||
@@ -334,7 +315,7 @@ export async function recordBookingCondition(input: {
 
   const { data: booking, error: bookingError } = await supabase
     .from('bookings')
-    .select('id, requester_user_id, resource_id, status, institution_id, starts_at')
+    .select('id, requester_user_id, status, institution_id, starts_at, ends_at')
     .eq('id', input.bookingId)
     .maybeSingle()
 
@@ -358,7 +339,7 @@ export async function recordBookingCondition(input: {
         .from('institution_membership_roles')
         .select('role')
         .in('membership_id', membershipIds)
-        .in('role', ['student', 'resource_owner'])
+        .eq('role', 'student')
     : { data: [], error: null }
 
   if (roleError) throw roleError
@@ -370,12 +351,15 @@ export async function recordBookingCondition(input: {
     throw new Error('Only the student who owns this booking can record its handover.')
   }
   const evidencePrefix = `${booking.institution_id}/${booking.id}/${input.phase}/${user.id}/`
-  if ((input.evidencePaths ?? []).some((path) => !path.startsWith(evidencePrefix))) {
+  if (input.evidencePaths?.some((path) =>
+    !path.startsWith(evidencePrefix) ||
+    !/^[0-9a-f-]{36}\.(jpg|png|webp|pdf)$/.test(path.slice(evidencePrefix.length))
+  )) {
     throw new Error('The handover evidence does not belong to this booking.')
   }
 
-  if (input.phase === 'check_out' && (booking.status !== 'approved' || new Date(booking.starts_at) > new Date())) {
-    throw new Error('Only a due, approved booking can be checked out.')
+  if (input.phase === 'check_out' && (booking.status !== 'approved' || sessionPhase(booking.starts_at, booking.ends_at, Date.now()) !== 'due')) {
+    return { error: 'Check-out is only available during your approved session.' }
   }
   if (input.phase === 'check_in' && booking.status !== 'in_use') {
     throw new Error('Only an in-use booking can be checked in.')
@@ -391,10 +375,12 @@ export async function recordBookingCondition(input: {
   })
 
   if (error) {
-    throw new Error(toRpcErrorMessage(error))
+    return { error: toRpcErrorMessage(error) }
   }
 
   revalidatePath('/student/bookings')
+  revalidatePath('/student/dashboard')
+  revalidatePath('/owner/dashboard')
   revalidatePath('/student/handover')
   revalidatePath('/owner/handover')
   revalidatePath('/owner/requests')
@@ -423,8 +409,8 @@ export async function joinWaitingListRequest(input: {
 
   const startsAt = parseUtcDate(input.startsAt)
   const endsAt = parseUtcDate(input.endsAt)
-  if (endsAt <= startsAt || startsAt <= new Date()) {
-    throw new Error(INVALID_TIME_MESSAGE)
+  if (!startsAt || !endsAt || endsAt <= startsAt || startsAt <= new Date()) {
+    return { error: INVALID_TIME_MESSAGE }
   }
 
   const { data: resource, error: resourceError } = await supabase
@@ -447,9 +433,9 @@ export async function joinWaitingListRequest(input: {
 
   if (error) {
     if (error.code === '23505' || error.message.toLowerCase().includes('already joined this waiting list')) {
-      throw new Error('You are already on the waiting list for this time slot.')
+      return { error: 'You are already on the waiting list for this time slot.' }
     }
-    throw new Error(toRpcErrorMessage(error))
+    return { error: toRpcErrorMessage(error) }
   }
 
   revalidatePath('/student/bookings')
@@ -461,7 +447,7 @@ export async function joinWaitingListRequest(input: {
 export async function cancelWaitingListRequest(entryId: string) {
   const { supabase } = await requireWorkspaceRole('student')
 
-  if (!UUID_PATTERN.test(entryId)) {
+  if (typeof entryId !== 'string' || !UUID_PATTERN.test(entryId)) {
     throw new Error('This waiting-list entry is invalid.')
   }
 
@@ -470,7 +456,7 @@ export async function cancelWaitingListRequest(entryId: string) {
   })
 
   if (error) {
-    throw new Error(toRpcErrorMessage(error))
+    return { error: toRpcErrorMessage(error) }
   }
 
   revalidatePath('/student/bookings')

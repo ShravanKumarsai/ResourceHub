@@ -1,12 +1,9 @@
 import Link from 'next/link'
 import {
   ArrowRight,
-  CalendarCheck,
   ClipboardCheck,
-  Search,
   ShieldCheck,
   Siren,
-  UserCheck,
   History,
 } from 'lucide-react'
 import { ResourceCard } from '@/components/resource-card'
@@ -40,7 +37,7 @@ function SectionHeading({
 export async function LiveResourceShowcase() {
   let resources: Resource[]
   try {
-    resources = await listListedResources()
+    resources = await listListedResources(3)
   } catch {
     return (
       <section className="container-page py-16 lg:py-20" aria-labelledby="resource-error-heading">
@@ -62,12 +59,12 @@ export async function LiveResourceShowcase() {
 
   const featured = resources.slice(0, 3)
   return (
-    <section className="bg-canvas border-line border-y py-16 lg:py-20">
+    <section className="py-16">
       <div className="container-page">
         <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
           <SectionHeading
             eyebrow="Featured resources"
-            title="Well-used equipment, ready to book"
+            title="Recently listed equipment"
             description="Every listing shows specifications, eligibility, training, and approval rules before you request time."
           />
           <Link href="/explore" className={buttonVariants({ variant: 'outline' })}>
@@ -81,7 +78,7 @@ export async function LiveResourceShowcase() {
               <ResourceCard
                 key={resource.id}
                 resource={resource}
-                showInstitution={false}
+                href={`/resources/${resource.id}`}
               />
             ))}
           </div>
@@ -98,55 +95,7 @@ export async function LiveResourceShowcase() {
 export function ResourceShowcaseLoading() {
   return (
     <section className="container-page py-16 lg:py-20" aria-busy="true">
-      <p className="text-ink-muted text-sm">Loading resource listings…</p>
-    </section>
-  )
-}
-
-const STEPS = [
-  {
-    icon: Search,
-    title: 'Find a resource',
-    body: 'Search by category, institution, or availability and compare specifications side by side.',
-  },
-  {
-    icon: CalendarCheck,
-    title: 'Request a time slot',
-    body: 'Choose a date and time, explain your purpose, and see conflicts before you submit.',
-  },
-  {
-    icon: UserCheck,
-    title: 'Owner reviews',
-    body: 'Laboratory managers approve or decline with a note, keeping access accountable.',
-  },
-  {
-    icon: ClipboardCheck,
-    title: 'Check out and return',
-    body: 'Inspect, record condition, and confirm handover so every loan has a clear record.',
-  },
-]
-
-export function HowItWorks() {
-  return (
-    <section id="how-it-works" className="container-page scroll-mt-20 py-16 lg:py-20">
-      <SectionHeading
-        eyebrow="How it works"
-        title="From request to return in four accountable steps"
-      />
-      <ol className="mt-10 grid gap-6 md:grid-cols-2 lg:grid-cols-4">
-        {STEPS.map((step, i) => (
-          <li key={step.title} className="border-line relative rounded-xl border bg-white p-5">
-            <div className="flex items-center justify-between">
-              <span className="bg-navy flex size-10 items-center justify-center rounded-lg text-white">
-                <step.icon className="size-5" aria-hidden="true" />
-              </span>
-              <span className="text-ink-muted/60 text-sm font-semibold tabular-nums">0{i + 1}</span>
-            </div>
-            <h3 className="mt-4 text-base font-semibold">{step.title}</h3>
-            <p className="text-ink-muted mt-1.5 text-sm leading-6">{step.body}</p>
-          </li>
-        ))}
-      </ol>
+      <div className="grid gap-5 md:grid-cols-3" aria-label="Loading listings">{[1,2,3].map(i => <div key={i} className="h-72 animate-pulse rounded-xl bg-surface" />)}</div>
     </section>
   )
 }
@@ -154,7 +103,7 @@ export function HowItWorks() {
 const GOVERNANCE = [
   {
     icon: ShieldCheck,
-    title: 'Eligibility and training enforced',
+    title: 'Eligibility and training requirements',
     body: 'Each resource states who can book and which inductions are required before approval.',
   },
   {

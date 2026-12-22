@@ -1,12 +1,7 @@
 import type { Metadata } from 'next'
 import { Suspense } from 'react'
-import { ResourceCatalogue } from '@/components/explore/resource-catalogue'
-import { PageHeader } from '@/components/page-header'
-import {
-  listActiveInstitutionNames,
-  listListedResources,
-  listMyFavoriteResourceIds,
-} from '@/lib/resources/queries'
+import { CatalogueResults } from '@/components/explore/catalogue-results'
+import { CatalogueSkeleton } from '@/components/explore/catalogue-skeleton'
 
 export const dynamic = 'force-dynamic'
 
@@ -16,28 +11,16 @@ export const metadata: Metadata = {
     'Search laboratory equipment, workshops, and computing resources shared across participating institutions.',
 }
 
-export default async function ExplorePage() {
-  const [resources, institutions, savedResourceIds] = await Promise.all([
-    listListedResources(),
-    listActiveInstitutionNames(),
-    listMyFavoriteResourceIds(),
-  ])
+export default function ExplorePage() {
   return (
-    <div className="container-page py-10 lg:py-14">
-      <PageHeader
-        title="Explore resources"
-        description="Search shared equipment and spaces across participating institutions. Filter by category, institution, availability, and cost."
-      />
-      <div className="mt-8">
-        <Suspense fallback={<div className="text-ink-muted text-sm">Loading resources…</div>}>
-          <ResourceCatalogue
-            basePath="/resources"
-            resources={resources}
-            institutions={institutions}
-            savedResourceIds={savedResourceIds}
-          />
-        </Suspense>
-      </div>
+    <div className="container-page space-y-7 py-8 lg:py-12">
+      <header>
+        <h1 className="text-3xl font-semibold tracking-tight sm:text-4xl">Explore resources</h1>
+        <p className="text-ink-muted mt-2 text-[15px]">Find equipment and spaces across participating institutions.</p>
+      </header>
+      <Suspense fallback={<CatalogueSkeleton />}>
+        <CatalogueResults />
+      </Suspense>
     </div>
   )
 }

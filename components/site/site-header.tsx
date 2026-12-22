@@ -2,7 +2,7 @@
 
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
-import { Menu } from 'lucide-react'
+import { Menu, ArrowUpRight } from 'lucide-react'
 import { BrandLogo } from '@/components/brand-logo'
 import { buttonVariants } from '@/components/ui/button'
 import {
@@ -28,7 +28,7 @@ export function SiteHeader() {
 
   return (
     <header className="border-line sticky top-0 z-40 border-b bg-white/95 backdrop-blur supports-[backdrop-filter]:bg-white/85">
-      <div className="container-page flex h-16 items-center justify-between gap-6">
+      <div className="container-page flex h-[76px] items-center justify-between gap-6">
         <BrandLogo />
 
         <nav aria-label="Primary" className="hidden items-center gap-1 lg:flex">
@@ -54,8 +54,8 @@ export function SiteHeader() {
           <Link href="/login" className={buttonVariants({ variant: 'ghost' })}>
             Log in
           </Link>
-          <Link href="/register" className={buttonVariants({ variant: 'default' })}>
-            Create account
+          <Link href="/register" className={cn(buttonVariants(), 'rounded-full px-5')}>
+            Get started <ArrowUpRight />
           </Link>
         </div>
 
@@ -92,7 +92,7 @@ export function SiteHeader() {
                 Log in
               </Link>
               <Link href="/register" className={buttonVariants({ size: 'lg' })}>
-                Create account
+                Get started <ArrowUpRight />
               </Link>
             </div>
           </SheetContent>

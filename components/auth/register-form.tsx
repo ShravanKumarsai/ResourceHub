@@ -1,10 +1,10 @@
 'use client'
 
 import Link from 'next/link'
-import { useRouter } from 'next/navigation'
 import { useEffect, useState } from 'react'
 import { toast } from 'sonner'
-import { Button } from '@/components/ui/button'
+import { ProgressButton } from '@/components/app/action-progress'
+import { completeRegistration } from '@/lib/auth/registration'
 import { Input } from '@/components/ui/input'
 import { NativeSelect } from '@/components/ui/native-select'
 import { createClient } from '@/lib/supabase/client'
@@ -16,7 +16,6 @@ interface InstitutionOption {
 }
 
 export function RegisterForm() {
-  const router = useRouter()
   const [name, setName] = useState('')
   const [email, setEmail] = useState('')
   const [institutionId, setInstitutionId] = useState('')
@@ -26,6 +25,7 @@ export function RegisterForm() {
   const [errors, setErrors] = useState<Record<string, string>>({})
   const [formError, setFormError] = useState('')
   const [success, setSuccess] = useState('')
+  const [reload, setReload] = useState(0)
   const [isLoadingInstitutions, setIsLoadingInstitutions] = useState(true)
   const [isSubmitting, setIsSubmitting] = useState(false)
 
@@ -45,7 +45,7 @@ export function RegisterForm() {
         if (active) {
           const options = (data ?? []) as InstitutionOption[]
           setInstitutions(options)
-          setInstitutionId(options[0]?.id ?? '')
+          if (options.length === 1) setInstitutionId(options[0].id)
         }
       } catch {
         if (active) setFormError('Active institutions could not be loaded. Please try again later.')
@@ -58,15 +58,16 @@ export function RegisterForm() {
     return () => {
       active = false
     }
-  }, [])
+  }, [reload])
 
   async function onSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault()
     setFormError('')
     setSuccess('')
     const next: Record<string, string> = {}
-    if (name.trim().length < 2) next.name = 'Enter your full name.'
-    if (!/^\S+@\S+\.\S+$/.test(email)) next.email = 'Enter a valid institutional email address.'
+    if (name.trim().length < 2 || name.length > 120) next.name = 'Use 2 to 120 characters for your name.'
+    const emailField = e.currentTarget.elements.namedItem('email') as HTMLInputElement
+    if (!emailField.validity.valid || email.length > 254) next.email = 'Enter a valid institutional email address.'
     if (password.length < 8) next.password = 'Use at least 8 characters.'
     if (!institutionId) next.institution = 'Choose an active institution.'
     setErrors(next)
@@ -76,15 +77,15 @@ export function RegisterForm() {
     try {
       const supabase = createClient()
       const redirectTo = new URL('/auth/callback', window.location.origin)
-      redirectTo.searchParams.set('institution_id', institutionId)
-      redirectTo.searchParams.set('requested_role', requestedRole)
-      const cleanedName = name.trim().slice(0, 120)
+      const cleanedName = name.trim()
       const { data, error } = await supabase.auth.signUp({
         email: email.trim(),
         password,
         options: {
           emailRedirectTo: redirectTo.toString(),
           data: {
+            institution_id: institutionId,
+            requested_role: requestedRole,
             display_name: cleanedName,
             full_name: cleanedName,
             name: cleanedName,
@@ -94,45 +95,22 @@ export function RegisterForm() {
 
       if (error) {
         logSupabaseError('Account registration failed', error)
-        setFormError(error.message)
+        setFormError(error.status === 429
+          ? 'Too many requests. Wait a few minutes and try again.'
+          : error.code === 'weak_password'
+            ? 'Choose a longer, less predictable password.'
+            : 'Could not create your account. Check your details or try logging in.')
         return
       }
 
       if (data.session && data.user) {
-        const { error: profileError } = await supabase
-          .from('profiles')
-          .upsert(
-            { id: data.user.id, display_name: cleanedName },
-            { onConflict: 'id' },
-          )
-
-        if (profileError) {
-          router.replace('/auth/status?setup_error=profile')
-          router.refresh()
-          return
-        }
-
-        const { error: membershipError } = await supabase
-          .from('institution_memberships')
-          .insert({
-            institution_id: institutionId,
-            user_id: data.user.id,
-            requested_role: requestedRole,
-          })
-
-        if (membershipError && membershipError.code !== '23505') {
-          logSupabaseError('Registration membership insert failed', membershipError)
-          router.replace('/auth/status?setup_error=membership')
-          router.refresh()
-          return
-        }
-
-        router.replace('/auth/status?setup=requested')
-        router.refresh()
+        const destination = await completeRegistration(supabase, data.user)
+        window.location.replace(destination)
         return
       }
 
-      setSuccess('Check your email to confirm your account. Your pending institution request will be created after confirmation.')
+      setPassword('')
+      setSuccess('Open the confirmation link in this browser to finish requesting membership. If you already have an account, log in instead.')
       toast.success('Confirmation email sent.')
     } catch (error) {
       logSupabaseError('Registration submission failed', {
@@ -144,6 +122,12 @@ export function RegisterForm() {
     }
   }
 
+  function retry() {
+    setFormError('')
+    setIsLoadingInstitutions(true)
+    setReload((current) => current + 1)
+  }
+
   const fieldError = (key: string) =>
     errors[key] ? (
       <p id={`reg-${key}-error`} role="alert" className="text-status-rejected mt-1.5 text-[13px]">
@@ -152,10 +136,10 @@ export function RegisterForm() {
     ) : null
 
   return (
-    <div className="w-full max-w-xl overflow-hidden rounded-[28px] border border-line bg-white/90 p-6 shadow-[0_28px_60px_-36px_rgba(15,33,51,0.55)] backdrop-blur-sm sm:p-8">
+    <div className="w-full max-w-xl overflow-hidden rounded-3xl border border-line bg-card p-6 shadow-sm sm:p-8">
       <h1 className="text-3xl font-semibold tracking-tight">Create your account</h1>
       <p className="text-ink-muted mt-2 text-sm leading-6 sm:text-[15px]">
-        Create an account and request a role at an active institution. An institution administrator must approve your request before workspace access is enabled.
+        Choose your institution and role. An administrator will review your membership request.
       </p>
 
       <form onSubmit={onSubmit} noValidate className="mt-6 space-y-5">
@@ -165,6 +149,8 @@ export function RegisterForm() {
           </label>
           <Input
             id="reg-name"
+            maxLength={120}
+            className="h-11"
             autoComplete="name"
             required
             value={name}
@@ -180,6 +166,9 @@ export function RegisterForm() {
           </label>
           <Input
             id="reg-email"
+            name="email"
+            maxLength={254}
+            className="h-11"
             type="email"
             autoComplete="email"
             required
@@ -235,6 +224,9 @@ export function RegisterForm() {
           </label>
           <Input
             id="reg-password"
+            minLength={8}
+            className="h-11"
+            placeholder="At least 8 characters"
             type="password"
             autoComplete="new-password"
             required
@@ -257,12 +249,13 @@ export function RegisterForm() {
         ) : null}
         {institutions.length === 0 && !isLoadingInstitutions ? (
           <p role="status" className="text-ink-muted text-[13px]">
-            Registration is unavailable until an administrator provisions an active institution.
+            {formError ? null : 'No institutions are accepting new members. '}
+            <button type="button" className="font-medium text-teal hover:underline" onClick={retry}>Retry loading institutions</button>
           </p>
         ) : null}
-        <Button type="submit" size="lg" className="w-full" disabled={isSubmitting || isLoadingInstitutions || institutions.length === 0}>
-          {isSubmitting ? 'Creating account…' : 'Create account'}
-        </Button>
+        <ProgressButton type="submit" size="lg" className="w-full" pending={isSubmitting} pendingLabel="Creating account…" disabled={isLoadingInstitutions || institutions.length === 0}>
+          Create account
+        </ProgressButton>
       </form>
 
       <p className="text-ink-muted mt-6 text-center text-sm">

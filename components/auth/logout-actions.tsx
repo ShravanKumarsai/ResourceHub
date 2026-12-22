@@ -2,14 +2,12 @@
 
 import { useState } from 'react'
 import { LogOut } from 'lucide-react'
-import { useRouter } from 'next/navigation'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { DropdownMenuItem } from '@/components/ui/dropdown-menu'
 import { createClient } from '@/lib/supabase/client'
 
 function useLogout() {
-  const router = useRouter()
   const [isSigningOut, setIsSigningOut] = useState(false)
 
   async function signOut() {
@@ -23,8 +21,7 @@ function useLogout() {
         return
       }
 
-      router.replace('/login')
-      router.refresh()
+      window.location.replace('/login')
     } catch {
       toast.error('Could not sign out. Please try again.')
     } finally {

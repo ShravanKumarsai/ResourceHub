@@ -2,10 +2,12 @@
 
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
-import { useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { ImagePlus, UploadCloud, X } from 'lucide-react'
 import { toast } from 'sonner'
 import { removeResourceImage, saveResource, setResourceImagePath } from '@/app/owner/resources/actions'
+import { ConfirmAction } from '@/components/app/confirm-action'
+import { ProgressButton } from '@/components/app/action-progress'
 import { PageHeader, SectionCard } from '@/components/page-header'
 import { Button, buttonVariants } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -101,8 +103,22 @@ export function ResourceForm({
   const [useCases, setUseCases] = useState(resource?.useCases.join('\n') ?? '')
   const [instructions, setInstructions] = useState(resource?.instructions.join('\n') ?? '')
   const [selectedFile, setSelectedFile] = useState<File | null>(null)
-  const [imagePreview, setImagePreview] = useState(resource?.image ?? '')
+  const [imagePreview, setImagePreview] = useState('')
   const [uploading, setUploading] = useState(false)
+  const [validatingImage, setValidatingImage] = useState(false)
+  const [savedId, setSavedId] = useState(resource?.id)
+  const [uploadFailed, setUploadFailed] = useState(false)
+  const busy = uploading || validatingImage
+
+  useEffect(() => {
+    if (!selectedFile) {
+      setImagePreview(resource?.image ?? '')
+      return
+    }
+    const url = URL.createObjectURL(selectedFile)
+    setImagePreview(url)
+    return () => URL.revokeObjectURL(url)
+  }, [selectedFile, resource?.image])
   const [errors, setErrors] = useState<Record<string, string>>({})
   const [fileError, setFileError] = useState<string | null>(null)
   const fileInputRef = useRef<HTMLInputElement>(null)
@@ -140,26 +156,30 @@ export function ResourceForm({
       return
     }
 
+    setValidatingImage(true)
     try {
       const header = new Uint8Array(await file.slice(0, 12).arrayBuffer())
       if (!hasValidImageSignature(header, mime) || header.length === 0) {
         throw new Error('Invalid image content.')
       }
 
-      await createImageBitmap(file)
+      const bitmap = await createImageBitmap(file)
+      bitmap.close()
     } catch {
       setSelectedFile(null)
       setFileError('The selected file is not a valid PNG, JPEG, or WebP image.')
       if (fileInputRef.current) fileInputRef.current.value = ''
       return
+    } finally {
+      setValidatingImage(false)
     }
 
     setSelectedFile(file)
     setFileError(null)
-    setImagePreview(URL.createObjectURL(file))
   }
 
   async function submit(listed: boolean) {
+    if (busy) return
     const next: Record<string, string> = {}
     const normalizedCategory = normalizeCategoryValue(category)
     if (!membershipId) next.membership = 'Choose an active resource-owner membership.'
@@ -169,8 +189,9 @@ export function ResourceForm({
     if (description.trim().length < 20) next.description = 'Add a description of at least 20 characters.'
     const hourlyRate = Number(rate)
     const maximumHours = Number(maxHours)
-    if (!Number.isFinite(hourlyRate) || hourlyRate < 0) next.rate = 'Enter a finite rate of 0 or more.'
-    if (!Number.isSafeInteger(maximumHours) || maximumHours < 1) next.maxHours = 'Enter a whole number of hours (at least 1).'
+    if (!rate.trim() || !Number.isFinite(hourlyRate) || hourlyRate < 0 || hourlyRate > 99999999.99 ||
+        Number(hourlyRate.toFixed(2)) !== hourlyRate) next.rate = 'Enter 0 to 99,999,999.99 with up to two decimal places.'
+    if (!Number.isSafeInteger(maximumHours) || maximumHours < 1 || maximumHours > 168) next.maxHours = 'Enter a whole number of hours from 1 to 168.'
     setErrors(next)
     if (Object.keys(next).length) {
       toast.error('Check the required fields before saving.', {
@@ -180,9 +201,11 @@ export function ResourceForm({
     }
 
     setUploading(true)
+    setUploadFailed(false)
+    let detailsSaved = false
     try {
       const saved = await saveResource({
-        id: resource?.id,
+        id: savedId,
         ownerMembershipId: membershipId,
         name: name.trim(),
         category: normalizedCategory as Category,
@@ -206,55 +229,40 @@ export function ResourceForm({
         hasNewImage: !!selectedFile,
       })
 
-      let finalImagePath: string | null = resource?.image ? null : null
+      // A storage failure leaves the saved resource in place. Retry against its ID.
+      setSavedId(saved.id)
+      detailsSaved = true
       if (selectedFile) {
         const supabase = createClient()
-        const extension = selectedFile.name.split('.').pop()?.toLowerCase() || 'png'
+        const extension = selectedFile.type === 'image/jpeg' ? 'jpg' : selectedFile.type === 'image/png' ? 'png' : 'webp'
         const safeName = `${crypto.randomUUID()}.${extension}`
         const uploadPath = `${saved.id}/${safeName}`
         const { error: uploadError } = await supabase.storage.from('resource-images').upload(uploadPath, selectedFile, {
           cacheControl: '3600',
-          upsert: true,
+          upsert: false,
           contentType: selectedFile.type || 'image/png',
         })
 
-        if (uploadError) {
-          console.error('ResourceHub image upload failed:', {
-            message: uploadError.message,
-            name: uploadError.name,
-            statusCode: uploadError.statusCode,
-            uploadPath,
-            fileName: selectedFile.name,
-            fileType: selectedFile.type,
-            fileSize: selectedFile.size,
-          })
-
-          throw new Error(
-            `Image upload failed: ${uploadError.message}`
-          )
-        }
-
-        finalImagePath = uploadPath
+        if (uploadError) throw new Error('Image upload failed. Please try again.')
         try {
           await setResourceImagePath(saved.id, uploadPath, listed)
-          if (saved.previousImagePath && saved.previousImagePath !== uploadPath) {
-            const { error: removeError } = await supabase.storage.from('resource-images').remove([saved.previousImagePath])
-            if (removeError) {
-              toast.warning('The new image was saved, but the old image could not be removed automatically. Please review the image cleanup.')
-            }
-          }
         } catch (error) {
           await supabase.storage.from('resource-images').remove([uploadPath])
           throw error
         }
+        if (saved.previousImagePath && saved.previousImagePath !== uploadPath) {
+          const { error: removeError } = await supabase.storage.from('resource-images').remove([saved.previousImagePath])
+          if (removeError) toast.warning('The image was saved, but the previous file could not be removed.')
+        }
       }
 
       toast.success(listed ? 'Resource saved' : 'Draft saved', {
-        description: finalImagePath ? 'The resource and image are now connected.' : 'The resource record was saved successfully.',
+        description: selectedFile ? 'The resource and image are now connected.' : 'The resource record was saved successfully.',
       })
       router.push('/owner/resources')
     } catch (error) {
-      const message = error instanceof Error ? error.message : 'The resource could not be saved.'
+      setUploadFailed(detailsSaved)
+      const message = detailsSaved ? 'Details saved. Retry saving the image.' : 'The resource could not be saved. Check your details and try again.'
       toast.error(message)
     } finally {
       setUploading(false)
@@ -262,7 +270,7 @@ export function ResourceForm({
   }
 
   async function handleRemoveImage() {
-    if (resource?.imagePath) {
+    if (resource?.imagePath && !selectedFile) {
       setUploading(true)
       try {
         await removeResourceImage(resource.id)
@@ -279,7 +287,7 @@ export function ResourceForm({
 
     setSelectedFile(null)
     setFileError(null)
-    setImagePreview(resource?.image ?? '')
+    setUploadFailed(false)
     if (fileInputRef.current) fileInputRef.current.value = ''
   }
 
@@ -294,14 +302,14 @@ export function ResourceForm({
     <form
       onSubmit={(event) => {
         event.preventDefault()
-        void submit(true)
+        void submit(!resource?.archivedAt)
       }}
       className="space-y-6"
       noValidate
     >
       <PageHeader
         title={resource ? 'Edit resource' : 'Add a resource'}
-        description="Create and maintain resource listings using the authenticated institution ownership model."
+        description="Set the listing details, booking rules and safety requirements students will see."
       />
 
       <SectionCard title="Basic information" description="Set the core details that will define the resource for students and owners.">
@@ -309,7 +317,7 @@ export function ResourceForm({
           {memberships.length > 1 ? (
             <div className="md:col-span-2">
               <Field id="rf-membership" label="Institution membership">
-                <NativeSelect id="rf-membership" value={membershipId} onChange={(e) => setMembershipId(e.target.value)}>
+                <NativeSelect id="rf-membership" disabled={!!savedId} value={membershipId} onChange={(e) => setMembershipId(e.target.value)}>
                   {memberships.map((member) => (
                     <option key={member.id} value={member.id}>
                       {member.institutionName}
@@ -321,7 +329,7 @@ export function ResourceForm({
           ) : null}
 
           <Field id="rf-name" label="Resource name">
-            <Input id="rf-name" value={name} onChange={(e) => setName(e.target.value)} aria-invalid={!!errors.name} />
+            <Input id="rf-name" maxLength={200} value={name} onChange={(e) => setName(e.target.value)} aria-invalid={!!errors.name} />
             {err('name')}
           </Field>
 
@@ -329,8 +337,9 @@ export function ResourceForm({
             <Input
               id="rf-category"
               list="resource-categories"
+              maxLength={120}
               value={category}
-              onChange={(e) => setCategory(normalizeCategoryValue(e.target.value) as Category)}
+              onChange={(e) => setCategory(e.target.value)}
               aria-invalid={!!errors.category}
             />
             <datalist id="resource-categories">
@@ -342,7 +351,7 @@ export function ResourceForm({
           </Field>
 
           <Field id="rf-location" label="Location" hint="Building, suite and room details.">
-            <Input id="rf-location" value={location} onChange={(e) => setLocation(e.target.value)} aria-invalid={!!errors.location} />
+            <Input id="rf-location" maxLength={240} value={location} onChange={(e) => setLocation(e.target.value)} aria-invalid={!!errors.location} />
             {err('location')}
           </Field>
 
@@ -360,6 +369,7 @@ export function ResourceForm({
             <Field id="rf-description" label="Description">
               <Textarea
                 id="rf-description"
+                maxLength={10000}
                 rows={4}
                 value={description}
                 onChange={(e) => setDescription(e.target.value)}
@@ -379,10 +389,11 @@ export function ResourceForm({
               type="file"
               accept="image/png,image/jpeg,image/webp"
               onChange={(event) => void validateImage(event.target.files?.[0] ?? null)}
-              className="hidden"
+              disabled={busy}
+              className="peer sr-only"
               id="resource-image-upload"
             />
-            <label htmlFor="resource-image-upload" className="flex cursor-pointer flex-col items-center justify-center gap-3 rounded-lg border border-line bg-white px-4 py-8 text-center">
+            <label htmlFor="resource-image-upload" className="peer-focus-visible:ring-2 peer-focus-visible:ring-teal flex cursor-pointer flex-col items-center justify-center gap-3 rounded-lg border border-line bg-white px-4 py-8 text-center">
               <span className="flex size-12 items-center justify-center rounded-full bg-teal-soft text-teal">
                 <ImagePlus className="size-5" />
               </span>
@@ -393,15 +404,21 @@ export function ResourceForm({
             {(selectedFile || resource?.imagePath) ? (
               <div className="mt-3 flex items-center justify-between gap-3 rounded-lg border border-line bg-white px-3 py-2 text-sm">
                 <span className="truncate">{selectedFile ? selectedFile.name : 'Current image'}</span>
-                <button
-                  type="button"
-                  className="ml-2 inline-flex items-center gap-1 text-ink-muted hover:text-ink"
-                  onClick={() => void handleRemoveImage()}
-                  disabled={uploading}
-                >
-                  <X className="size-4" />
-                  Remove
-                </button>
+                {selectedFile ? (
+                  <Button type="button" variant="ghost" size="sm" onClick={() => void handleRemoveImage()} disabled={busy}>
+                    <X /> Remove
+                  </Button>
+                ) : (
+                  <ConfirmAction
+                    title="Remove this image?"
+                    description="This immediately deletes the saved image from the resource."
+                    action="remove"
+                    disabled={busy}
+                    onConfirm={() => void handleRemoveImage()}
+                  >
+                    <X /> Remove
+                  </ConfirmAction>
+                )}
               </div>
             ) : null}
           </div>
@@ -422,11 +439,11 @@ export function ResourceForm({
       <SectionCard title="Booking rules">
         <div className="grid gap-5 md:grid-cols-3">
           <Field id="rf-rate" label="Hourly rate (£)" hint="Enter 0 for no charge.">
-            <Input id="rf-rate" type="number" min={0} step="1" value={rate} onChange={(e) => setRate(e.target.value)} />
+            <Input id="rf-rate" type="number" min={0} max="99999999.99" step="0.01" value={rate} onChange={(e) => setRate(e.target.value)} />
             {err('rate')}
           </Field>
           <Field id="rf-max" label="Maximum session (hours)">
-            <Input id="rf-max" type="number" min={1} step="1" value={maxHours} onChange={(e) => setMaxHours(e.target.value)} />
+            <Input id="rf-max" type="number" min={1} max={168} step="1" value={maxHours} onChange={(e) => setMaxHours(e.target.value)} />
             {err('maxHours')}
           </Field>
           <Field id="rf-approval" label="Approval">
@@ -466,16 +483,23 @@ export function ResourceForm({
         </div>
       </SectionCard>
 
+      {uploadFailed ? (
+        <p role="alert" className="rounded-lg bg-status-pending-bg p-3 text-sm text-status-pending">
+          Your details were saved. The image could not be attached. Try saving again or remove the selected image.
+        </p>
+      ) : null}
       <div className="flex flex-wrap items-center justify-end gap-3">
         <Link href="/owner/resources" className={buttonVariants({ variant: 'ghost' })}>
           Cancel
         </Link>
-        <Button type="button" variant="outline" onClick={() => void submit(false)} disabled={uploading}>
-          {uploading ? 'Saving…' : 'Save as draft'}
-        </Button>
-        <Button type="submit" disabled={uploading}>
-          {uploading ? 'Saving…' : resource ? 'Save changes' : 'Publish resource'}
-        </Button>
+        {!resource?.archivedAt ? (
+          <Button type="button" variant="outline" onClick={() => void submit(false)} disabled={busy}>
+            Save as draft
+          </Button>
+        ) : null}
+        <ProgressButton type="submit" disabled={busy} pending={uploading} pendingLabel="Saving…">
+          {resource?.archivedAt || resource?.listed ? 'Save changes' : 'Publish resource'}
+        </ProgressButton>
       </div>
     </form>
   )

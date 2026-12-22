@@ -1,22 +1,24 @@
 'use client'
 
 import Link from 'next/link'
-import { usePathname } from 'next/navigation'
+import { usePathname, useRouter } from 'next/navigation'
 import { useEffect, useState } from 'react'
 import {
   Bell,
   ChevronRight,
   Command,
   LayoutDashboard,
-  LogOut,
+
   Repeat,
   Search,
   UserRound,
 } from 'lucide-react'
 
-import { BrandLogo, LogoMark } from '@/components/brand-logo'
+import { BrandLogo } from '@/components/brand-logo'
 import { Avatar } from '@/components/app/avatar'
-import { LogoutButton } from '@/components/auth/logout-actions'
+import { Command as Palette, CommandInput, CommandList, CommandItem } from '@/components/ui/command'
+import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog'
+import { LogoutButton, LogoutMenuItem } from '@/components/auth/logout-actions'
 import { Button } from '@/components/ui/button'
 import {
   DropdownMenu,
@@ -63,19 +65,13 @@ function humanizeRouteSegment(segment: string) {
 }
 
 function BrandHeader() {
-  const { state } = useSidebar()
-  const collapsed = state === 'collapsed'
+  const { state, isMobile } = useSidebar()
+  const collapsed = !isMobile && state === 'collapsed'
 
   return (
-    <div className="flex h-full items-center justify-between gap-2">
-      {collapsed ? (
-        <Link href="/" aria-label="ResourceHub home" className="flex size-9 items-center justify-center rounded-md hover:bg-surface">
-          <LogoMark className="size-7" />
-        </Link>
-      ) : (
-        <BrandLogo className="min-w-0" />
-      )}
-      <SidebarTrigger className="hidden md:inline-flex" aria-label="Collapse sidebar" />
+    <div className="flex h-full items-center justify-between gap-2 text-sm">
+      {!collapsed && <BrandLogo className="min-w-0" />}
+      <SidebarTrigger className="hidden md:inline-flex" aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'} />
     </div>
   )
 }
@@ -83,11 +79,11 @@ function BrandHeader() {
 function SidebarNav({ role }: { role: Role }) {
   const pathname = usePathname()
   const { state, isMobile, setOpenMobile } = useSidebar()
-  const collapsed = state === 'collapsed'
+  const collapsed = !isMobile && state === 'collapsed'
   const allHrefs = NAV[role].flatMap((group) => group.items.map((item) => item.href))
 
   return (
-    <nav aria-label="Main" className="flex-1 overflow-y-auto px-3 py-4">
+    <nav aria-label="Main" className="flex-1 overflow-y-auto px-1 py-4">
       {NAV[role].map((group) => (
         <div key={group.heading} className="mb-5 last:mb-0">
           {!collapsed && (
@@ -103,7 +99,7 @@ function SidebarNav({ role }: { role: Role }) {
                   <Link
                     href={item.href}
                     aria-current={active ? 'page' : undefined}
-                    title={collapsed ? item.label : undefined}
+                    aria-label={item.label} title={collapsed ? item.label : undefined}
                     onClick={() => {
                       if (isMobile) setOpenMobile(false)
                     }}
@@ -184,6 +180,24 @@ export function AppShell({
   identity: AccountIdentity
   children: React.ReactNode
 }) {
+  const [palette, setPalette] = useState(false)
+  const [query, setQuery] = useState('')
+  const router = useRouter()
+  function navigate(href: string) {
+    setPalette(false)
+    setQuery('')
+    router.push(href)
+  }
+  useEffect(() => {
+    function shortcut(event: KeyboardEvent) {
+      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') {
+        event.preventDefault()
+        setPalette(true)
+      }
+    }
+    window.addEventListener('keydown', shortcut)
+    return () => window.removeEventListener('keydown', shortcut)
+  }, [])
   const user = identity
   const other: Role = role === 'student' ? 'owner' : role === 'owner' ? 'student' : 'student'
   const [unreadCount, setUnreadCount] = useState(0)
@@ -234,6 +248,22 @@ export function AppShell({
 
   return (
     <SidebarProvider open={sidebarOpen} onOpenChange={setSidebarOpen} className="bg-canvas">
+      <Dialog open={palette} onOpenChange={open => { setPalette(open); if (!open) setQuery('') }}>
+        <DialogContent className="sm:max-w-lg">
+          <DialogTitle>Search workspace</DialogTitle>
+          <Palette shouldFilter={false}>
+            <CommandInput autoFocus value={query} onValueChange={setQuery} placeholder="Find pages or search equipment" />
+            <CommandList>
+              {NAV[role].flatMap(group => group.items)
+                .filter(item => item.label.toLowerCase().includes(query.trim().toLowerCase()))
+                .map(item => <CommandItem key={item.href} onSelect={() => navigate(item.href)}><item.icon />{item.label}</CommandItem>)}
+              <CommandItem onSelect={() => navigate((role === 'student' ? '/student/explore' : '/explore') + '?q=' + encodeURIComponent(query.trim()))}>
+                <Search /> Search equipment {query.trim()}
+              </CommandItem>
+            </CommandList>
+          </Palette>
+        </DialogContent>
+      </Dialog>
       <Sidebar collapsible="icon" variant="sidebar" className="border-r border-line bg-white/90 backdrop-blur-xl">
         <SidebarHeader className="border-b border-line-muted h-16 px-3 py-0">
           <BrandHeader />
@@ -243,7 +273,7 @@ export function AppShell({
           <SidebarNav role={role} />
         </SidebarContent>
 
-        <SidebarFooter className="border-t border-line-muted p-3">
+        <SidebarFooter className="border-t border-line-muted p-3 group-data-[collapsible=icon]:hidden">
           <div className="flex items-center gap-3 rounded-xl border border-line bg-surface/70 p-2">
             <Avatar initials={user.initials} />
             <div className="min-w-0 flex-1">
@@ -269,7 +299,7 @@ export function AppShell({
             <Breadcrumbs role={role} />
 
             <div className="ml-auto flex items-center gap-2">
-              <Button type="button" variant="outline" size="sm" className="hidden gap-2 sm:inline-flex">
+              <Button type="button" variant="outline" size="sm" aria-label="Search workspace" onClick={() => setPalette(true)} className="gap-2 [&_span]:max-sm:hidden">
                 <Search className="size-4" aria-hidden="true" />
                 <span>Search</span>
                 <span className="rounded border border-line bg-white/70 px-1 text-[10px] font-semibold text-ink-muted">⌘K</span>
@@ -318,10 +348,11 @@ export function AppShell({
                     </DropdownMenuItem>
                   ) : null}
                   <DropdownMenuSeparator />
-                  <DropdownMenuItem onClick={() => undefined} className="text-ink-muted">
+                  <DropdownMenuItem onClick={() => setPalette(true)} className="text-ink-muted">
                     <Command className="size-4" />
                     Command palette
                   </DropdownMenuItem>
+                  <LogoutMenuItem />
                 </DropdownMenuContent>
               </DropdownMenu>
             </div>

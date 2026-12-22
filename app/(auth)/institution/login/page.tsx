@@ -4,5 +4,5 @@ import { redirect } from 'next/navigation'
 export const metadata: Metadata = { title: 'Log in' }
 
 export default function InstitutionalLoginPage() {
-  redirect('/login')
+  redirect('/login?workspace=institution_admin')
 }

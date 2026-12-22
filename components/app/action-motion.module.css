@@ -1,0 +1,46 @@
+.progress,
+.fill {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background-color: currentColor;
+  opacity: 0.16;
+}
+
+.progress {
+  animation: sweep 1.25s ease-in-out infinite;
+}
+
+.fill {
+  transform-origin: left;
+  transform: scaleX(0);
+  transition: transform 140ms ease-out;
+}
+
+.hold {
+  touch-action: manipulation;
+  -webkit-touch-callout: none;
+  transition: transform 180ms ease-out, border-radius 180ms ease-out;
+}
+
+.hold[data-holding] {
+  transform: scale(0.97, 0.94);
+  border-radius: 999px;
+}
+
+.hold[data-holding] .fill {
+  transform: scaleX(1);
+  transition: transform var(--hold-duration) linear;
+}
+
+@keyframes sweep {
+  from { transform: translateX(-100%) scaleX(.45); }
+  to { transform: translateX(100%) scaleX(.75); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .progress { animation: none; }
+  .hold, .hold[data-holding] { transform: none; transition: none; }
+  .fill, .hold[data-holding] .fill { display: none; }
+}
