@@ -71,18 +71,10 @@ In-app notifications remain separate from outbound delivery.
 
 ## Database migrations
 
-The migrations below are prepared locally; this work has not applied them to
-any database. Before deployment, inspect the target project's migration
-history and compare every file with the exact target. Apply only migrations
-that are actually pending, in timestamp order, after confirming their
-dependencies:
-
-1. `20261101000000_update_institution_name.sql`
-2. `20261101010000_membership_review_notifications.sql`
-3. `20261101020000_reservation_controls.sql`
-4. `20261101030000_availability_waiting_list.sql`
-5. `20261101040000_resource_archive_favorites.sql`
-6. `20261101050000_notification_delivery.sql`
+The ResourceHUB deployment includes the 18 migrations through
+`20261222124837_waiting_list_offers.sql`. See the [rollout verification](docs/SECURITY_REVIEW.md).
+For other environments, compare migration history and schema before applying
+pending migrations in timestamp order.
 
 Do not replay already-applied migrations or apply these blindly to production.
 The reservation-control migration keeps the confirmed-booking exclusion

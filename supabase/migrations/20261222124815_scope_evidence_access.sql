@@ -14,17 +14,9 @@ grant execute on function resourcehub_private.is_institution_admin(uuid) to auth
 
 alter table resourcehub_private.notification_scheduled_events enable row level security;
 
--- A public image URL remains public. Only list linked images from visible
--- listings, plus the owner's unlinked uploads so they can manage drafts.
-alter policy "Resource images are publicly readable" on storage.objects
-using (
-  bucket_id = 'resource-images'
-  and exists (
-    select 1 from public.resources as resource
-    where resource.listed and resource.archived_at is null
-      and resource.image_path = storage.objects.name
-  )
-);
+-- Public image downloads use the bucket URL and do not require metadata
+-- listing. Some deployments have already removed the broad SELECT policy.
+drop policy if exists "Resource images are publicly readable" on storage.objects;
 create policy "Owners can inspect their own resource uploads"
 on storage.objects for select to authenticated
 using (

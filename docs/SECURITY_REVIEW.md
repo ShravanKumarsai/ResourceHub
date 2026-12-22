@@ -1,11 +1,27 @@
 # ResourceHub security and rollout
 
-The connected Codeverse-Hackathon project matches the repository reference. Its history includes the original 16 migrations through accountability_workflow. A read-only public statistics call succeeded. The new SQL changes are staged in Git. Review the live policies, scheduled jobs and function definitions against the migration baseline before deployment. Test on a staging copy, take a backup and apply only missing migrations in order.
+Codeverse-Hackathon → ResourceHUB records all 18 migrations, including
+`20261222124815_scope_evidence_access` and `20261222124837_waiting_list_offers`.
+The two migrations passed the 291 database assertions both with and without
+the original storage listing policy. The administrator concurrency test also passed.
 
-- **Evidence access** narrows visibility of staged files, ties manager reads to submitted records and checks active institutions. Verify that a manager can read a submitted file but cannot browse another user's staged upload.
-- **Waiting list** creates a trigger, replaces the list RPC to include status and serializes queue updates. Coordinate rollout with the app. Check cancellation, offers and acceptance with two different borrowers.
-- Supabase Security Advisor reported RLS without a policy and executable privileged functions for anonymous and authenticated roles. Keep private tables deny-by-default. Review grants individually against the required public statistics and role-checked RPCs. Re-run the advisor after deployment.
-- Enable leaked password protection in hosted Auth where supported. Require email verification. Allow the exact HTTPS site URL ending in /auth/callback. Local config does not update hosted settings. Configure the [notification scheduler](../supabase/operations/accountability-scheduler.md) for timely reminders. Vercel's daily job is a fallback.
+- Public image downloads still use bucket URLs. Anonymous clients do not need
+  permission to list storage metadata. Access to submitted handover and
+  incident evidence uses the stored object paths. Both evidence buckets are private.
+- The booking trigger is enabled. The waiting-list RPC includes status and is
+  executable by authenticated clients only among application users. The
+  private notification event ledger has RLS enabled.
+- All public tables have RLS. Security Advisor reports eleven tables with
+  no row policy, one anonymous privileged statistics function and 29
+  authenticated privileged function signatures. The policy-free tables deny
+  direct access by default. Review grants when changing these functions.
+- Hosted Auth requires email confirmation. Supabase [leaked password
+  protection](https://supabase.com/docs/guides/auth/password-security)
+  requires Pro or higher. The project uses Free. Check the redirect allowlist
+  for `https://resourcehub-delta.vercel.app/auth/callback` when changing Auth.
+- The [notification scheduler](../supabase/operations/accountability-scheduler.md)
+  was active at rollout. A successful scheduler response does not establish
+  successful delivery to a mailbox or browser.
 
 ## Screenshot checklist
 
