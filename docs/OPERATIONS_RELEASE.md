@@ -41,7 +41,7 @@ The schedule excludes borrower names, booking IDs, purposes and maintenance note
 
 ## Release checks and remaining work
 
-The isolated local staging stack used synthetic student, manager and administrator accounts. Checks covered sign-up, recovery, role boundaries, TOTP, account export, remote sign-out, booking and rescheduling, waiting-list redemption, equipment review, handover and incident evidence, draft import and reports. CI runs 40 application tests, eight Chromium tests and 348 database assertions plus a separate concurrent administrator test.
+The isolated local staging stack used synthetic student, manager and administrator accounts. Checks covered sign-up, recovery, role boundaries, TOTP, account export, remote sign-out, booking and rescheduling, waiting-list redemption, equipment review, handover and incident evidence, draft import and reports. CI runs 42 application tests, nine Chromium tests and 358 database assertions plus a separate concurrent administrator test.
 
 At rollout, seven of nine resources required mandatory training review, including both publicly listed machines. No upcoming approved bookings or open offers were found during the preflight check. Confirm instructions and training with the lab before processing requests.
 

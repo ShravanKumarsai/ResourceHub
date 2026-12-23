@@ -34,3 +34,20 @@ test('Private workspaces and downloads require sign-in', async ({request})=>{
     expect([303,307,308,401,403]).toContain(response.status())
   }
 })
+
+test('Discovery supports reduced motion, keyboard search and the booking guide', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await page.goto('/', { waitUntil: 'networkidle' })
+  const guide = page.locator('#how-it-works')
+  await guide.getByRole('button', { name: 'Return' }).press('Enter')
+  await expect(guide.getByRole('heading', { name: 'Complete your handover' })).toBeVisible()
+  const field = page.getByRole('textbox', { name: 'Search equipment and spaces' })
+  await field.fill('first term')
+  await field.press('Escape')
+  await expect(field).toHaveValue('')
+  await expect(field).toBeFocused()
+  await field.fill('test & measurement')
+  await field.press('Enter')
+  await expect(page.getByRole('textbox', { name: 'Search resources' })).toHaveValue('test & measurement')
+  expect(new URL(page.url()).searchParams.get('q')).toBe('test & measurement')
+})
