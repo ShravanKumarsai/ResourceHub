@@ -259,14 +259,14 @@ export async function recordBookingCondition(input: {
   notes: string
   checklist: string[]
   evidencePaths?: string[]
-}) {
+}): Promise<{ ok: true } | { error: string }> {
   if (!input || typeof input !== 'object') {
-    throw new Error('The handover report is invalid.')
+    return { error: 'The handover report is invalid.' }
   }
-  const { supabase, user } = await requireWorkspaceRole('student')
+  const { supabase, user, institutionIds } = await requireWorkspaceRole('student')
 
   if (typeof input.bookingId !== 'string' || !UUID_PATTERN.test(input.bookingId)) {
-    throw new Error('This booking is invalid.')
+    return { error: 'This booking is invalid.' }
   }
   if (
     !['check_out', 'check_in'].includes(input.phase) ||
@@ -283,7 +283,7 @@ export async function recordBookingCondition(input: {
     input.checklist.length > 100 ||
     input.checklist.some((item) => typeof item !== 'string' || item.trim().length === 0 || item.length > 500)
   ) {
-    throw new Error('The handover report is invalid. Review the condition and checklist.')
+    return { error: 'The handover report is invalid. Review the condition and checklist.' }
   }
 
   const { data: booking, error: bookingError } = await supabase
@@ -292,53 +292,26 @@ export async function recordBookingCondition(input: {
     .eq('id', input.bookingId)
     .maybeSingle()
 
-  if (bookingError) throw bookingError
-  if (!booking) {
-    throw new Error('This booking could not be found or you are not authorised to access it.')
-  }
-
-  const { data: memberships, error: membershipError } = await supabase
-    .from('institution_memberships')
-    .select('id')
-    .eq('institution_id', booking.institution_id)
-    .eq('user_id', user.id)
-    .eq('status', 'active')
-
-  if (membershipError) throw membershipError
-
-  const membershipIds = (memberships ?? []).map((membership) => membership.id)
-  const { data: roles, error: roleError } = membershipIds.length
-    ? await supabase
-        .from('institution_membership_roles')
-        .select('role')
-        .in('membership_id', membershipIds)
-        .eq('role', 'student')
-    : { data: [], error: null }
-
-  if (roleError) throw roleError
-
-  const roleNames = new Set((roles ?? []).map((membershipRole) => membershipRole.role))
-  const isEligibleStudent =
-    booking.requester_user_id === user.id && roleNames.has('student')
-  if (!isEligibleStudent) {
-    throw new Error('Only the student who owns this booking can record its handover.')
+  if (bookingError) return { error: 'Could not verify your booking. Please try again.' }
+  if (!booking || booking.requester_user_id !== user.id || !institutionIds.includes(booking.institution_id)) {
+    return { error: 'Only the student with an active membership who booked this resource can record its handover.' }
   }
   const evidencePrefix = `${booking.institution_id}/${booking.id}/${input.phase}/${user.id}/`
   if (input.evidencePaths?.some((path) =>
     !path.startsWith(evidencePrefix) ||
     !/^[0-9a-f-]{36}\.(jpg|png|webp|pdf)$/.test(path.slice(evidencePrefix.length))
   )) {
-    throw new Error('The handover evidence does not belong to this booking.')
+    return { error: 'The handover evidence does not belong to this booking.' }
   }
 
   if (input.phase === 'check_out' && (booking.status !== 'approved' || sessionPhase(booking.starts_at, booking.ends_at, Date.now()) !== 'due')) {
     return { error: 'Check-out is only available during your approved session.' }
   }
   if (input.phase === 'check_in' && booking.status !== 'in_use') {
-    throw new Error('Only an in-use booking can be checked in.')
+    return { error: 'This resource is no longer checked out. Refresh to see its current status.' }
   }
 
-  const { error } = await supabase.rpc('record_booking_condition_report', {
+  const { data: reportId, error } = await supabase.rpc('record_booking_condition_report', {
     p_booking_id: input.bookingId,
     p_phase: input.phase,
     p_rating: input.rating,
@@ -348,7 +321,20 @@ export async function recordBookingCondition(input: {
   })
 
   if (error) {
-    return { error: toRpcErrorMessage(error) }
+    if (error.code === '55000' || error.code === '23505') {
+      return { error: 'The booking has changed. Close this form and refresh to see its current status.' }
+    }
+    if (error.message === 'Safety clearance required.') {
+      return { error: 'Ask your resource manager to confirm safety clearance before checkout.' }
+    }
+    if (error.message === 'Condition evidence is invalid or unavailable.') {
+      return { error: 'The attachments could not be verified. Select the files again and retry.' }
+    }
+    if (error.code === '42501') return { error: 'You no longer have access to this handover. Contact your institution.' }
+    return { error: 'Could not save the condition report. Check the booking and try again.' }
+  }
+  if (!reportId) {
+    return { error: 'Save could not be confirmed. Refresh before trying again.' }
   }
 
   revalidatePath('/student/bookings')

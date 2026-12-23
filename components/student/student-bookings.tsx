@@ -5,6 +5,7 @@ import { CalendarActions } from './student-bookings-calendar'
 import { useEffect, useMemo, useState } from 'react'
 import { CalendarX } from 'lucide-react'
 import { toast } from 'sonner'
+import { handoverAction } from '@/app/bookings/schedule'
 import { cancelBookingRequest, cancelWaitingListRequest } from '@/app/bookings/actions'
 import { BookingList } from '@/components/app/booking-list'
 import { EmptyState, PageHeader, SectionCard } from '@/components/page-header'
@@ -339,12 +340,18 @@ export function StudentBookings() {
             resourceNameMap={resourceNames}
             renderActions={(b) => {
               const time = times[b.id]
-              const cancellable = (b.status === 'pending' || b.status === 'approved') && Date.parse(`${b.date}T${b.start}:00+05:30`) > now
+              const action = time && handoverAction(b.status, time.start, time.end, now)
+              const cancellable = time && (b.status === 'pending' || b.status === 'approved') && Date.parse(time.start) > now
               return (
                 <>
                   {b.decisionNote ? (
                     <p className="text-ink-muted max-w-xs text-xs sm:text-right">Owner note: {b.decisionNote}</p>
                   ) : null}
+                  {(action === 'checkout' || action === 'return') && (
+                    <Link className={buttonVariants({ size: 'sm' })} href={`/student/handover#booking-${b.id}`}>
+                      {action === 'return' ? 'Return resource' : 'Check out'}
+                    </Link>
+                  )}
                   {time && b.status === 'approved' && Date.parse(time.end) > now && (
                     <CalendarActions id={b.id} title={resourceNames[b.resourceId] ?? 'ResourceHub session'} {...time} />
                   )}

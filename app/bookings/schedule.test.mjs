@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { allowedEnds, initialSlot, parseUtcDate, sessionPhase } from './schedule.ts'
+import { handoverAction, allowedEnds, initialSlot, parseUtcDate, sessionPhase } from './schedule.ts'
 
 test('booking dates reject rollover, missing timezones and non-string values', () => {
   assert.equal(parseUtcDate('2028-02-29T08:00:00Z').toISOString(), '2028-02-29T08:00:00.000Z')
@@ -27,4 +27,21 @@ test('end time respects opening hours and resource duration, including offered s
   assert.equal(initialSlot(params, 1).date, '')
   params.set('date', '2028-02-30')
   assert.equal(initialSlot(params, 2).date, '')
+})
+
+test('only current approvals allow collection and overdue loans remain returnable', () => {
+  const start = '2026-12-23T15:00:00+05:30'
+  const end = '2026-12-23T16:00:00+05:30'
+  const open = Date.parse(start)
+  const close = Date.parse(end)
+  assert.equal(handoverAction('approved', start, end, open - 1), 'upcoming')
+  assert.equal(handoverAction('approved', start, end, open), 'checkout')
+  assert.equal(handoverAction('approved', start, end, close), null)
+  assert.equal(handoverAction('approved', '', end, open), null)
+  for (const status of ['in_use', 'in-use']) {
+    assert.equal(handoverAction(status, start, end, close + 86400000), 'return')
+  }
+  for (const status of ['pending', 'rejected', 'cancelled', 'completed']) {
+    assert.equal(handoverAction(status, start, end, open), null)
+  }
 })

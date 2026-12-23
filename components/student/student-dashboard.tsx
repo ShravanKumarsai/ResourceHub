@@ -1,3 +1,4 @@
+import { handoverAction } from '@/app/bookings/schedule'
 import { AvailabilityBadge } from '@/components/status-badge'
 import type { Availability } from '@/lib/types'
 import { RouteLink as Link } from '@/components/ui/route-link'
@@ -56,6 +57,7 @@ export async function StudentDashboard() {
     .filter((booking) => ['approved', 'pending', 'in_use'].includes(booking.status))
     .sort((a, b) => new Date(a.starts_at).getTime() - new Date(b.starts_at).getTime())
   const nextSession = upcoming.find(b => b.status === "in_use") ?? upcoming.find((booking) => booking.status === 'approved' || booking.status === 'in_use')
+  const action = nextSession && handoverAction(nextSession.status, nextSession.starts_at, nextSession.ends_at, now.getTime())
   const pendingCount = bookings.filter((booking) => booking.status === 'pending').length
   const activeCount = bookings.filter((booking) => booking.status === 'in_use').length
   const openIncidents = incidentsResult.count ?? 0
@@ -135,8 +137,8 @@ export async function StudentDashboard() {
               <p className="text-xs font-semibold tracking-[0.08em] text-white/70 uppercase">{nextSession.status === 'in_use' ? 'In use' : 'Next session'}</p>
               <h2 className="mt-2 text-lg font-semibold text-white">{(nextSession.resources as { name?: string } | null)?.name ?? 'Resource'}</h2>
               <p className="mt-1 text-sm text-white/80">{formatDateOnly(nextSession.starts_at)}, {indiaTime(nextSession.starts_at)}–{indiaTime(nextSession.ends_at)} IST</p>
-              <Link href={nextSession.status === "in_use" ? "/student/handover" : "/student/bookings"} className="mt-4 inline-flex h-9 items-center gap-2 rounded-lg bg-white px-3.5 text-sm font-medium text-navy hover:bg-white/90">
-                View booking
+              <Link href={action === 'return' || action === 'checkout' ? `/student/handover#booking-${nextSession.id}` : '/student/bookings'} className="mt-4 inline-flex h-9 items-center gap-2 rounded-lg bg-white px-3.5 text-sm font-medium text-navy hover:bg-white/90">
+                {action === 'return' ? 'Return resource' : action === 'checkout' ? 'Check out' : 'View booking'}
                 <ArrowRight className="size-4" aria-hidden="true" />
               </Link>
             </section>
@@ -145,7 +147,7 @@ export async function StudentDashboard() {
           <SectionCard title="Quick actions" bodyClassName="grid gap-2">
             {[
               { href: '/student/explore', label: 'Find a resource' },
-              { href: '/student/handover', label: 'Check in or check out' },
+              { href: '/student/handover', label: 'Collect & return' },
               { href: '/student/incidents', label: 'Report an incident' },
             ].map((item) => (
               <Link key={item.href} href={item.href} className="border-line hover:bg-surface flex h-11 items-center justify-between rounded-lg border px-4 text-sm font-medium">
