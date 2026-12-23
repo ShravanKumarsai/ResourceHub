@@ -1,4 +1,4 @@
-import Link from 'next/link'
+import { RouteLink as Link } from '@/components/ui/route-link'
 import { AlertTriangle, ArrowRight, CalendarClock, ClipboardList, Layers, ShieldAlert } from 'lucide-react'
 import { indiaDate } from '@/lib/format'
 import { EmptyState, PageHeader, SectionCard } from '@/components/page-header'
@@ -37,12 +37,14 @@ export async function OwnerDashboard() {
       ? await Promise.all([
           supabase
             .from('bookings')
-            .select('id, status, starts_at, ends_at, purpose, requester_user_id, resource_id, resources(name)')
+            .select('id, status, starts_at, purpose, resources(name)')
+            .in('status', ['approved', 'pending', 'in_use'])
             .in('resource_id', resourceIds)
             .order('starts_at', { ascending: true }),
           supabase
             .from('incidents')
-            .select('id, status, severity, title, resource_id, resources(name)')
+            .select('id, status, severity, title, resources(name)')
+            .neq('status', 'resolved')
             .in('resource_id', resourceIds)
             .order('created_at', { ascending: false }),
         ])

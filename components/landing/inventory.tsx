@@ -1,4 +1,4 @@
-import Link from 'next/link'
+import { RouteLink as Link } from '@/components/ui/route-link'
 import { ChevronDown } from 'lucide-react'
 import { getLandingInventory } from '@/lib/resources/queries'
 import { Categories } from './discovery'

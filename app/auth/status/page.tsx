@@ -1,5 +1,5 @@
 import type { Metadata } from 'next'
-import Link from 'next/link'
+import { RouteLink as Link } from '@/components/ui/route-link'
 import { isUuid, workspaceDestination } from '@/lib/auth/access'
 import { LogoutButton } from '@/components/auth/logout-actions'
 import { MembershipRequestForm } from '@/components/auth/membership-request-form'

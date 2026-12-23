@@ -1,4 +1,4 @@
-import Link from 'next/link'
+import { RouteLink as Link } from '@/components/ui/route-link'
 import { ArrowUpRight, BriefcaseBusiness, Building2, GraduationCap } from 'lucide-react'
 import { workspaceDestination, type WorkspaceId } from '@/lib/auth/access'
 import { LogoutButton } from './logout-actions'

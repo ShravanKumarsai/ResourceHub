@@ -1,6 +1,6 @@
 'use client'
 
-import Link from 'next/link'
+import { RouteLink as Link } from '@/components/ui/route-link'
 import { useSearchParams } from 'next/navigation'
 import { useSchedule } from './week-schedule'
 import { SlotCalendar, type Selection } from './booking-panel-calendar'
@@ -14,37 +14,6 @@ import { Button, buttonVariants } from '@/components/ui/button'
 import { Textarea } from '@/components/ui/textarea'
 import { formatINR, formatDate, formatPrice } from '@/lib/format'
 import type { Resource } from '@/lib/types'
-
-export function PublicBookingCard({ resource }: { resource: Resource }) {
-  return (
-    <div className="surface-panel p-5">
-      <h2 className="text-base font-semibold">Request time on this resource</h2>
-      <dl className="mt-4 space-y-3 text-sm">
-        <div className="flex justify-between gap-4">
-          <dt className="text-ink-muted">Cost</dt>
-          <dd className="font-medium">{formatPrice(resource.hourlyRate)}</dd>
-        </div>
-        <div className="flex justify-between gap-4">
-          <dt className="text-ink-muted">Approval</dt>
-          <dd className="font-medium">{resource.approval}</dd>
-        </div>
-        <div className="flex justify-between gap-4">
-          <dt className="text-ink-muted">Maximum session</dt>
-          <dd className="font-medium">{resource.maxDurationHours} hours</dd>
-        </div>
-      </dl>
-      <Link href={`/login?resource=${resource.id}`} className={`${buttonVariants({ size: 'lg' })} mt-5 w-full`}>
-        Log in to view times and book
-      </Link>
-      <p className="text-ink-muted mt-3 text-center text-[13px]">
-        New here?{' '}
-        <Link href={`/register?resource=${resource.id}`} className="text-teal font-medium hover:underline">
-          Create an account
-        </Link>
-      </p>
-    </div>
-  )
-}
 
 export function BookingPanel({ resource, bookingsHref }: { resource: Resource; bookingsHref: string }) {
   const { choice, setEnabled, refresh } = useSchedule()

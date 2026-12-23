@@ -1,5 +1,5 @@
 import Image from 'next/image'
-import Link from 'next/link'
+import { RouteLink as Link } from '@/components/ui/route-link'
 import {
   ArrowRight,
   ArrowUpRight,
@@ -94,7 +94,7 @@ export async function LiveResourceShowcase() {
 export function ResourceShowcaseLoading() {
   return (
     <section className="container-page py-16 lg:py-20" aria-busy="true">
-      <div className="grid gap-5 md:grid-cols-3" role="status" aria-label="Loading listings">{[1,2,3].map(i => <div key={i} className="h-72 animate-pulse rounded-xl bg-surface" />)}</div>
+      <div className="grid gap-5 md:grid-cols-3" role="status" aria-label="Loading listings">{[1,2,3].map(i => <div key={i} className="h-72 rounded-xl bg-surface max-md:not-first:hidden" />)}</div>
     </section>
   )
 }

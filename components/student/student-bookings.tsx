@@ -1,6 +1,6 @@
 'use client'
 
-import Link from 'next/link'
+import { RouteLink as Link } from '@/components/ui/route-link'
 import { CalendarActions } from './student-bookings-calendar'
 import { useEffect, useMemo, useState } from 'react'
 import { CalendarX } from 'lucide-react'
@@ -51,30 +51,17 @@ async function loadStudentBookingData() {
     throw new Error('Sign in again to view your bookings.')
   }
 
-  const { data: bookingsData, error: bookingsError } = await supabase
-    .from('bookings')
-    .select('*')
-    .eq('requester_user_id', userData.user.id)
-    .order('starts_at', { ascending: false })
-
-  if (bookingsError) throw bookingsError
-
-  const bookingIds = (bookingsData ?? []).map((booking) => booking.id)
-  const resourceIds = [...new Set((bookingsData ?? []).map((booking) => booking.resource_id))]
-  const requesterIds = [...new Set((bookingsData ?? []).map((booking) => booking.requester_user_id))]
-
-  const [profileResult, conditionResult, waitingResult] = await Promise.all([
-    requesterIds.length
-      ? supabase.from('profiles').select('id, display_name').in('id', requesterIds)
-      : Promise.resolve({ data: [], error: null }),
-    bookingIds.length
-      ? supabase.from('condition_reports').select('*').in('booking_id', bookingIds)
-      : Promise.resolve({ data: [], error: null }),
+  const [{ data: bookingsData, error: bookingsError }, waitingResult, profileResult] = await Promise.all([
+    supabase.from('bookings')
+      .select('id, resource_id, requester_user_id, starts_at, ends_at, status, purpose, created_at, decision_note')
+      .eq('requester_user_id', userData.user.id)
+      .order('starts_at', { ascending: false }),
     supabase.rpc('list_my_resource_waiting_list'),
+    supabase.from('profiles').select('display_name').eq('id', userData.user.id).maybeSingle(),
   ])
-
-  if (profileResult.error) throw profileResult.error
-  if (conditionResult.error) throw conditionResult.error
+  if (bookingsError) throw bookingsError
+  const displayName = profileResult.data?.display_name || 'Student'
+  const resourceIds = bookingsData.map(booking => booking.resource_id)
 
   let waitingListError: string | null = null
   let waitingRows: {
@@ -133,26 +120,14 @@ async function loadStudentBookingData() {
   if (resourceError) throw resourceError
 
   const resourceNames = Object.fromEntries((resourceRows ?? []).map((resource) => [resource.id, resource.name]))
-  const profileNames = Object.fromEntries(
-    (profileResult.data ?? []).map((profile) => [profile.id, profile.display_name || 'Student']),
-  )
-  const conditionsByBooking = new Map<string, { checkOut?: any; checkIn?: any }>()
-  ;(conditionResult.data ?? []).forEach((report) => {
-    const entry = conditionsByBooking.get(report.booking_id) ?? {}
-    if (report.phase === 'check_out') entry.checkOut = report
-    if (report.phase === 'check_in') entry.checkIn = report
-    conditionsByBooking.set(report.booking_id, entry)
-  })
-
   const bookings: Booking[] = (bookingsData ?? []).map((booking) => {
-    const conditionReport = conditionsByBooking.get(booking.id)
     const start = new Date(booking.starts_at)
     const end = new Date(booking.ends_at)
     const mapped: Booking = {
       id: booking.id,
       resourceId: booking.resource_id,
       requesterId: booking.requester_user_id,
-      requesterName: profileNames[booking.requester_user_id] ?? 'Student',
+      requesterName: displayName,
       requesterAffiliation: 'Institution',
       date: indiaDate(booking.starts_at),
       start: indiaTime(start),
@@ -163,26 +138,6 @@ async function loadStudentBookingData() {
       decisionNote: booking.decision_note ?? undefined,
     }
 
-    if (conditionReport?.checkOut) {
-      mapped.checkOut = {
-        rating: conditionReport.checkOut.rating,
-        notes: conditionReport.checkOut.notes,
-        checklist: conditionReport.checkOut.checklist,
-        recordedAt: conditionReport.checkOut.recorded_at,
-        recordedBy: profileNames[conditionReport.checkOut.recorded_by] ?? 'User',
-      }
-    }
-
-    if (conditionReport?.checkIn) {
-      mapped.checkIn = {
-        rating: conditionReport.checkIn.rating,
-        notes: conditionReport.checkIn.notes,
-        checklist: conditionReport.checkIn.checklist,
-        recordedAt: conditionReport.checkIn.recorded_at,
-        recordedBy: profileNames[conditionReport.checkIn.recorded_by] ?? 'User',
-      }
-    }
-
     return mapped
   })
 
@@ -190,7 +145,7 @@ async function loadStudentBookingData() {
     id: entry.entry_id,
     resourceId: entry.resource_id,
     userId: userData.user.id,
-    userName: profileNames[userData.user.id] ?? 'Student',
+    userName: displayName,
     date: indiaDate(entry.starts_at),
     start: indiaTime(entry.starts_at),
     end: indiaTime(entry.ends_at),
@@ -255,13 +210,19 @@ export function StudentBookings() {
     }
 
     void load()
+    // A tab switch usually emits both focus and visibilitychange.
+    let refreshTimer: number | undefined
     const refreshWhenVisible = () => {
-      if (document.visibilityState === 'visible') setRefreshKey((current) => current + 1)
+      window.clearTimeout(refreshTimer)
+      if (document.visibilityState === 'visible') {
+        refreshTimer = window.setTimeout(() => setRefreshKey(current => current + 1), 100)
+      }
     }
     window.addEventListener('focus', refreshWhenVisible)
     document.addEventListener('visibilitychange', refreshWhenVisible)
     return () => {
       active = false
+      window.clearTimeout(refreshTimer)
       window.removeEventListener('focus', refreshWhenVisible)
       document.removeEventListener('visibilitychange', refreshWhenVisible)
     }

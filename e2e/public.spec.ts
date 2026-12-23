@@ -51,3 +51,16 @@ test('Discovery supports reduced motion, keyboard search and the booking guide',
   await expect(page.getByRole('textbox', { name: 'Search resources' })).toHaveValue('test & measurement')
   expect(new URL(page.url()).searchParams.get('q')).toBe('test & measurement')
 })
+
+test('Desktop landing waits for intent before loading dynamic routes', async ({ page }) => {
+  await page.setViewportSize({ width: 1380, height: 870 })
+  const prefetched: string[] = []
+  page.on('request', request => {
+    if (request.headers()['next-router-prefetch']) prefetched.push(new URL(request.url()).pathname)
+  })
+  await page.goto('/', { waitUntil: 'networkidle' })
+  await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
+  expect(prefetched).toEqual([])
+  await page.getByRole('navigation', { name: 'Primary' }).getByRole('link', { name: 'Explore', exact: true }).click()
+  await expect(page.getByRole('textbox', { name: 'Search resources' })).toBeVisible()
+})

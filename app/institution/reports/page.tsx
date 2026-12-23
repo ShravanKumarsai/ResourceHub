@@ -1,6 +1,6 @@
 import { reportTimestamp } from '@/lib/institution/report'
 import type { Metadata } from 'next'
-import Link from 'next/link'
+import { RouteLink as Link } from '@/components/ui/route-link'
 import { ArrowLeft, Download } from 'lucide-react'
 import { institutionReport } from '@/lib/institution/report-queries'
 

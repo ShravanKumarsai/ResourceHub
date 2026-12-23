@@ -1,6 +1,6 @@
 import type { Metadata } from 'next'
 import { cookies } from 'next/headers'
-import Link from 'next/link'
+import { RouteLink as Link } from '@/components/ui/route-link'
 import { redirect } from 'next/navigation'
 import { LockKeyhole, ShieldAlert } from 'lucide-react'
 import { RolePicker } from '@/components/auth/role-picker'

@@ -20,17 +20,23 @@ export function isMissingAuthSession(error: unknown) {
 }
 
 // React's cache is request-scoped, never shared across users.
+export const getVerifiedViewer = cache(async () => {
+  const supabase = await createClient()
+  try {
+    const { data, error } = await supabase.auth.getUser()
+    if (error) throw error
+    return { supabase, user: data.user }
+  } catch (error) {
+    if (isMissingAuthSession(error)) return { supabase, user: null }
+    throw error
+  }
+})
+
 export const requireFirstFactor = cache(async () => {
   if (!getOptionalSupabaseConfig()) redirect('/login')
-  const supabase = await createClient()
-  const { data, error } = await supabase.auth.getUser().catch((error: unknown) => {
-    if (isMissingAuthSession(error)) redirect('/login')
-    throw error
-  })
-
-  if (error && !isMissingAuthSession(error)) throw error
-  if (error || !data.user) redirect('/login')
-  return { supabase, user: data.user }
+  const { supabase, user } = await getVerifiedViewer()
+  if (!user) redirect('/login')
+  return { supabase, user }
 })
 
 // Require a verified second factor for protected workspace pages and actions.

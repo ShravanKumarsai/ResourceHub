@@ -55,7 +55,7 @@ export function SlotCalendar({ resource, maxHours, onChange, choice }: {
   }
 
   useEffect(() => {
-    let current = true
+    const controller = new AbortController()
     setError('')
     setLoaded(false)
     onChange(null)
@@ -63,8 +63,8 @@ export function SlotCalendar({ resource, maxHours, onChange, choice }: {
       try {
         const response = await createClient().rpc('resource_day_slots', {
           p_resource_id: resource, ...(date ? { p_day: date } : {}),
-        })
-        if (!current) return
+        }).abortSignal(controller.signal)
+        if (controller.signal.aborted) return
         const rows = response.data
         if (response.error || !rows?.length) {
           setError(response.error?.code === '22023' ? 'Select a date between today and ten years from now.' : 'Could not load the schedule.')
@@ -85,13 +85,13 @@ export function SlotCalendar({ resource, maxHours, onChange, choice }: {
         setLast(valid ? end : -1)
         setDay(rows)
       } catch {
-        if (current) setError('Could not load the schedule.')
+        if (!controller.signal.aborted) setError('Could not load the schedule.')
       } finally {
-        if (current) setLoaded(true)
+        if (!controller.signal.aborted) setLoaded(true)
       }
     }
     void load()
-    return () => { current = false }
+    return () => controller.abort()
   }, [resource, date, attempt, initial, startHint, endHint, maxHours, onChange, choice])
 
   useEffect(() => {

@@ -1,4 +1,4 @@
-import Link from 'next/link'
+import { RouteLink as Link } from '@/components/ui/route-link'
 import { cn } from '@/lib/utils'
 
 export function LogoMark({ className }: { className?: string }) {

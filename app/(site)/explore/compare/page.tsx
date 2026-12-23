@@ -1,4 +1,4 @@
-import Link from 'next/link'
+import { RouteLink as Link } from '@/components/ui/route-link'
 import { ArrowLeft } from 'lucide-react'
 import { ProjectLists } from '@/components/explore/project-lists'
 import { ComparisonTable, ShareShortlist } from '@/components/explore/compare'

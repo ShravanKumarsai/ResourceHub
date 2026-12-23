@@ -1,6 +1,6 @@
 'use client'
 
-import Link from 'next/link'
+import { RouteLink as Link } from '@/components/ui/route-link'
 import { usePathname } from 'next/navigation'
 import { Menu, ArrowUpRight, Languages } from 'lucide-react'
 import { BrandLogo } from '@/components/brand-logo'
@@ -27,7 +27,7 @@ export function SiteHeader() {
   const pathname = usePathname()
 
   return (
-    <header className="border-line sticky top-0 z-40 border-b bg-white/95 backdrop-blur supports-[backdrop-filter]:bg-white/85">
+    <header className="border-line sticky top-0 z-40 border-b bg-white">
       <div className="container-page flex h-[74px] items-center justify-between gap-2">
         <BrandLogo />
 

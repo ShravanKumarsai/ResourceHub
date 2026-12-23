@@ -1,6 +1,6 @@
 'use client'
 
-import Link from 'next/link'
+import { RouteLink as Link } from '@/components/ui/route-link'
 import { useState } from 'react'
 import { ProgressButton } from '@/components/app/action-progress'
 import { Input } from '@/components/ui/input'

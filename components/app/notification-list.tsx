@@ -1,7 +1,7 @@
 'use client'
 
 import { useState } from 'react'
-import Link from 'next/link'
+import { RouteLink as Link } from '@/components/ui/route-link'
 import { Check, LoaderCircle } from 'lucide-react'
 import { ProgressButton } from '@/components/app/action-progress'
 import { toast } from 'sonner'

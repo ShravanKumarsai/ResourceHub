@@ -1,6 +1,6 @@
 'use client'
 
-import Link from 'next/link'
+import { RouteLink as Link } from '@/components/ui/route-link'
 import { CalendarClock } from 'lucide-react'
 import { BookingStatusBadge } from '@/components/status-badge'
 import { formatDate } from '@/lib/format'

@@ -1,13 +1,12 @@
 'use client'
 
-import Link from 'next/link'
-import { usePathname, useRouter } from 'next/navigation'
+import { RouteLink as Link } from '@/components/ui/route-link'
+import { usePathname } from 'next/navigation'
 import { useEffect, useState } from 'react'
 import {
   Bell,
   ChevronRight,
   Command,
-
   Repeat,
   Search,
   UserRound,
@@ -15,7 +14,7 @@ import {
 
 import { BrandLogo } from '@/components/brand-logo'
 import { Avatar } from '@/components/app/avatar'
-import { Command as Palette, CommandInput, CommandList, CommandItem } from '@/components/ui/command'
+import dynamic from 'next/dynamic'
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog'
 import { LogoutButton, LogoutMenuItem } from '@/components/auth/logout-actions'
 import { Button } from '@/components/ui/button'
@@ -43,6 +42,10 @@ import type { AccountIdentity } from '@/lib/identity'
 import type { Role } from '@/lib/types'
 import { cn } from '@/lib/utils'
 import { createClient } from '@/lib/supabase/client'
+
+const WorkspaceSearch = dynamic(() => import('./workspace-search'), {
+  loading: () => <div className="h-44 text-sm text-ink-muted" role="status">Loading search…</div>,
+})
 
 function isActive(pathname: string, href: string, all: string[]) {
   if (pathname === href) return true
@@ -103,7 +106,7 @@ function SidebarNav({ role }: { role: Role }) {
                       if (isMobile) setOpenMobile(false)
                     }}
                     className={cn(
-                      'relative flex h-11 items-center gap-3 rounded-xl px-3 text-sm font-medium transition-all duration-200 focus-visible:ring-2 focus-visible:ring-teal focus-visible:outline-none',
+                      'relative flex h-11 items-center gap-3 rounded-xl px-3 text-sm font-medium transition-colors duration-150 focus-visible:ring-2 focus-visible:ring-teal focus-visible:outline-none',
                       collapsed ? 'justify-center px-0' : 'justify-start',
                       active
                         ? 'bg-teal-soft text-navy shadow-[inset_0_0_0_1px_rgba(22,125,141,0.08)]'
@@ -174,21 +177,16 @@ export function AppShell({
   role,
   userId,
   identity,
+  initialSidebarOpen,
   children,
 }: {
   role: Role
   userId: string
+  initialSidebarOpen: boolean
   identity: AccountIdentity
   children: React.ReactNode
 }) {
   const [palette, setPalette] = useState(false)
-  const [query, setQuery] = useState('')
-  const router = useRouter()
-  function navigate(href: string) {
-    setPalette(false)
-    setQuery('')
-    router.push(href)
-  }
   useEffect(() => {
     function shortcut(event: KeyboardEvent) {
       if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') {
@@ -205,31 +203,28 @@ export function AppShell({
     document.cookie = `rh_workspace=${userId}:${workspace}; Path=/auth/workspace; Max-Age=2592000; SameSite=Lax${location.protocol === 'https:' ? '; Secure' : ''}`
   }, [role, userId])
   const [unreadCount, setUnreadCount] = useState(0)
-  const [sidebarOpen, setSidebarOpen] = useState(true)
-
-  useEffect(() => {
-    const cookie = document.cookie
-      .split('; ')
-      .find((entry) => entry.startsWith('sidebar_state='))
-    const open = cookie ? cookie.slice('sidebar_state='.length) !== 'false' : true
-
-    setSidebarOpen(open)
-    if (!cookie) {
-      document.cookie = 'sidebar_state=true; path=/; max-age=604800; samesite=lax'
-    }
-  }, [])
-
   useEffect(() => {
     let active = true
     const supabase = createClient()
 
+    let inFlight = false
+    let reload = false
     async function loadUnreadCount() {
+      if (!active || document.visibilityState === 'hidden') return
+      if (inFlight) { reload = true; return }
+      inFlight = true
       const { count, error } = await supabase
         .from('notifications')
         .select('id', { count: 'exact', head: true })
         .eq('recipient_id', userId)
         .is('read_at', null)
 
+      inFlight = false
+      if (reload) {
+        reload = false
+        void loadUnreadCount()
+        return
+      }
       if (error) {
         console.error('Could not load unread notifications.', error)
         return
@@ -251,27 +246,17 @@ export function AppShell({
   }, [userId])
 
   return (
-    <SidebarProvider open={sidebarOpen} onOpenChange={setSidebarOpen} className="bg-canvas">
+    <SidebarProvider defaultOpen={initialSidebarOpen} className="bg-canvas">
       <a className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:rounded-lg focus:bg-card focus:p-3" href="#main">
         Skip to main content
       </a>
-      <Dialog open={palette} onOpenChange={open => { setPalette(open); if (!open) setQuery('') }}>
+      <Dialog open={palette} onOpenChange={setPalette}>
         <DialogContent className="sm:max-w-lg">
           <DialogTitle>Search workspace</DialogTitle>
-          <Palette shouldFilter={false}>
-            <CommandInput autoFocus value={query} onValueChange={setQuery} placeholder="Find pages or search equipment" />
-            <CommandList>
-              {NAV[role].flatMap(group => group.items)
-                .filter(item => item.label.toLowerCase().includes(query.trim().toLowerCase()))
-                .map(item => <CommandItem key={item.href} onSelect={() => navigate(item.href)}><item.icon />{item.label}</CommandItem>)}
-              <CommandItem onSelect={() => navigate((role === 'student' ? '/student/explore' : '/explore') + '?q=' + encodeURIComponent(query.trim()))}>
-                <Search /> Search equipment {query.trim()}
-              </CommandItem>
-            </CommandList>
-          </Palette>
+          {palette && <WorkspaceSearch role={role} close={() => setPalette(false)} />}
         </DialogContent>
       </Dialog>
-      <Sidebar collapsible="icon" variant="sidebar" className="border-r border-line bg-white/90 backdrop-blur-xl">
+      <Sidebar collapsible="icon" variant="sidebar" className="border-r border-line bg-white">
         <SidebarHeader className="border-b border-line-muted h-16 px-3 py-0">
           <BrandHeader />
         </SidebarHeader>
@@ -405,7 +390,7 @@ function StudentMobileNavigation() {
   return (
     <nav
       aria-label="Student shortcuts"
-      className="fixed inset-x-0 bottom-0 z-20 grid grid-cols-5 border-t border-line bg-card/95 px-1 pb-[env(safe-area-inset-bottom)] shadow-[0_-3px_20px_#06282009] backdrop-blur-lg md:hidden"
+      className="fixed inset-x-0 bottom-0 z-20 grid grid-cols-5 border-t border-line bg-card px-1 pb-[env(safe-area-inset-bottom)] shadow-[0_-3px_20px_#06282009] md:hidden"
     >
       {NAV.student[0].items.map(({ href, icon: Icon, label }) => {
         const current = href === '/student/' + active

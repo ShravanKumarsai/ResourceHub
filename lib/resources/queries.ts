@@ -2,7 +2,7 @@ import 'server-only'
 import { cache } from 'react'
 import { interpretSearch, readFilters, type Filters, type SearchPage } from './catalogue'
 import { isResourceId, shortlistIds } from './resource-id'
-import { isMissingAuthSession, requireAuthenticatedUser } from '@/lib/auth/server'
+import { getVerifiedViewer, requireAuthenticatedUser } from '@/lib/auth/server'
 import { requireWorkspaceRole } from '@/lib/auth/workspace'
 import { createClient } from '@/lib/supabase/server'
 import type { Database } from '@/lib/supabase/database.types'
@@ -169,25 +169,16 @@ export async function listOwnedResources() {
   const { supabase, user } = await requireWorkspaceRole('resource_manager')
   const { data, error } = await supabase
     .from('resources')
-    .select('*')
+    .select('*, institutions(name)')
     .eq('owner_user_id', user.id)
     .order('created_at', { ascending: false })
+    .overrideTypes<ResourceListingRow[], { merge: false }>()
 
   if (error) throw error
   return mapResources(data ?? [], supabase)
 }
 
-export async function getResourceViewer() {
-  const supabase = await createClient()
-  try {
-    const { data, error } = await supabase.auth.getUser()
-    if (error) throw error
-    return { supabase, user: data.user }
-  } catch (error) {
-    if (isMissingAuthSession(error)) return { supabase, user: null }
-    throw error
-  }
-}
+export const getResourceViewer = getVerifiedViewer
 
 export async function listMyFavoriteResourceIds(ids?: string[]) {
   if (ids && !ids.length) return []
@@ -260,10 +251,11 @@ export async function getOwnedResource(id: string) {
   if (!isResourceId(id)) return null
   const { data, error } = await supabase
     .from('resources')
-    .select('*')
+    .select('*, institutions(name)')
     .eq('id', id)
     .eq('owner_user_id', user.id)
     .maybeSingle()
+    .overrideTypes<ResourceListingRow | null, { merge: false }>()
 
   if (error) throw error
   if (!data) return null
@@ -272,45 +264,20 @@ export async function getOwnedResource(id: string) {
 
 export async function listResourceOwnerMemberships(): Promise<ResourceOwnerMembership[]> {
   const { supabase, user } = await requireWorkspaceRole('resource_manager')
-  const membershipsResult = await supabase
+  const { data, error } = await supabase
     .from('institution_memberships')
-    .select('id, institution_id')
+    .select('id, institution_id, institutions!inner(name), institution_membership_roles!inner(role)')
     .eq('user_id', user.id)
     .eq('status', 'active')
-
-  if (membershipsResult.error) throw membershipsResult.error
-  const memberships = membershipsResult.data ?? []
-  if (!memberships.length) return []
-
-  const rolesResult = await supabase
-    .from('institution_membership_roles')
-    .select('membership_id')
-    .in('membership_id', memberships.map((membership) => membership.id))
-    .eq('role', 'resource_owner')
-
-  if (rolesResult.error) throw rolesResult.error
-  const ownerMembershipIds = new Set((rolesResult.data ?? []).map((role) => role.membership_id))
-  const ownerMemberships = memberships.filter((membership) => ownerMembershipIds.has(membership.id))
-  const institutionIds = [...new Set(ownerMemberships.map((membership) => membership.institution_id))]
-  if (!institutionIds.length) return []
-
-  const institutionsResult = await supabase
-    .from('institutions')
-    .select('id, name')
-    .in('id', institutionIds)
-    .eq('is_active', true)
-
-  if (institutionsResult.error) throw institutionsResult.error
-  const institutionNames = new Map(
-    (institutionsResult.data ?? []).map((institution) => [institution.id, institution.name]),
-  )
-
-  return ownerMemberships.flatMap((membership) => {
-    const institutionName = institutionNames.get(membership.institution_id)
-    return institutionName
-      ? [{ id: membership.id, institutionId: membership.institution_id, institutionName }]
-      : []
-  })
+    .eq('institutions.is_active', true)
+    .eq('institution_membership_roles.role', 'resource_owner')
+    .overrideTypes<{ id: string; institution_id: string; institutions: { name: string } }[], { merge: false }>()
+  if (error) throw error
+  return data.map(row => ({
+    id: row.id,
+    institutionId: row.institution_id,
+    institutionName: row.institutions.name,
+  }))
 }
 
 export async function listResourceCategories(): Promise<string[]> {

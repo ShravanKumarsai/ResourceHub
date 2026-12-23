@@ -1,21 +1,54 @@
+import { Suspense } from 'react'
+import type { Resource } from '@/lib/types'
 import { ScheduleProvider, WeekSchedule } from './week-schedule'
 import { RecordVisit } from '@/components/explore/recent'
 import { AssetOperations } from '@/components/resource/asset-operations'
 import { readEquipment } from '@/lib/asset-operations'
 import { notFound } from 'next/navigation'
-import Link from 'next/link'
+import { RouteLink as Link } from '@/components/ui/route-link'
 import { ArrowLeft, ChevronRight, MapPin, ShieldAlert, UserRound } from 'lucide-react'
 import { EmptyState, SectionCard } from '@/components/page-header'
 import { ResourceImage } from '@/components/resource/resource-image'
 import { AvailabilityBadge } from '@/components/status-badge'
 import { buttonVariants } from '@/components/ui/button'
 import { FavoriteButton } from '@/components/resource/favorite-button'
-import { BookingPanel, PublicBookingCard } from '@/components/resource/booking-panel'
+import { BookingPanel } from '@/components/resource/booking-panel'
 import { formatPrice } from '@/lib/format'
 import { CATEGORY_ICON } from '@/lib/categories'
 import { catalogueHref } from '@/lib/resources/catalogue'
-import { getListedResource, resourceAccess } from '@/lib/resources/queries'
+import { getListedResource, getResourceViewer, resourceAccess } from '@/lib/resources/queries'
 import { PackageSearch } from 'lucide-react'
+
+function PublicBookingCard({ resource }: { resource: Resource }) {
+  return (
+    <div className="surface-panel p-5">
+      <h2 className="text-base font-semibold">Request time on this resource</h2>
+      <dl className="mt-4 space-y-3 text-sm">
+        <div className="flex justify-between gap-4">
+          <dt className="text-ink-muted">Cost</dt>
+          <dd className="font-medium">{formatPrice(resource.hourlyRate)}</dd>
+        </div>
+        <div className="flex justify-between gap-4">
+          <dt className="text-ink-muted">Approval</dt>
+          <dd className="font-medium">{resource.approval}</dd>
+        </div>
+        <div className="flex justify-between gap-4">
+          <dt className="text-ink-muted">Maximum session</dt>
+          <dd className="font-medium">{resource.maxDurationHours} hours</dd>
+        </div>
+      </dl>
+      <Link href={`/login?resource=${resource.id}`} className={`${buttonVariants({ size: 'lg' })} mt-5 w-full`}>
+        Log in to view times and book
+      </Link>
+      <p className="text-ink-muted mt-3 text-center text-[13px]">
+        New here?{' '}
+        <Link href={`/register?resource=${resource.id}`} className="text-teal font-medium hover:underline">
+          Create an account
+        </Link>
+      </p>
+    </div>
+  )
+}
 
 function BulletList({ items }: { items: string[] }) {
   if (!items.length) return <p className="text-ink-muted text-sm">Not specified by the owner.</p>
@@ -56,11 +89,13 @@ export async function ResourceDetail({
   from?: string | string[]
   embedded?: boolean
 }) {
-  const resource = await getListedResource(id)
+  const [resource] = await Promise.all([
+    getListedResource(id),
+    getResourceViewer().catch(() => null),
+  ])
   if (!resource) notFound()
 
   const access = await resourceAccess(resource).catch(() => null)
-  const rules = access?.canBook ? await readEquipment(resource.id).catch(() => null) : null
   const catalogue = embedded ? '/student/explore' : '/explore'
   const listHref = catalogueHref(catalogue, from)
   const CategoryIcon = Object.hasOwn(CATEGORY_ICON, resource.category) ? CATEGORY_ICON[resource.category] : null
@@ -78,7 +113,7 @@ export async function ResourceDetail({
         </span>
       </nav>
 
-      <ScheduleProvider key={resource.id} className="grid grid-cols-1 gap-6 wrap-anywhere motion-safe:animate-in motion-safe:fade-in motion-safe:duration-300 lg:grid-cols-[minmax(0,1fr)_360px] lg:gap-x-8">
+      <ScheduleProvider key={resource.id} className="grid grid-cols-1 gap-6 wrap-anywhere lg:grid-cols-[minmax(0,1fr)_360px] lg:gap-x-8">
         <div className="min-w-0 space-y-6">
           <div>
             <Link
@@ -119,7 +154,13 @@ export async function ResourceDetail({
               className="object-cover"
             />
           </div>
-          {access?.canBook && <WeekSchedule resource={resource.id} unavailable={resource.availability === 'unavailable'} />}
+          {access?.canBook && (
+            <div id="schedule" className="scroll-mt-24">
+              <Suspense fallback={<div role="status" className="surface-panel min-h-80 p-5">Loading weekly schedule…</div>}>
+                <InitialSchedule resource={resource} />
+              </Suspense>
+            </div>
+          )}
         </div>
 
         <aside className="min-w-0 self-start lg:sticky lg:top-24 lg:col-start-2 lg:row-span-2 lg:row-start-1" aria-label="Booking">
@@ -130,12 +171,9 @@ export async function ResourceDetail({
           ) : !access.signedIn ? (
             <PublicBookingCard resource={resource} />
           ) : access.canBook ? (
-            !rules ? <p role="alert">Unable to verify equipment rules. Reload before booking.</p> :
-              <div className="space-y-3">
-                {rules.required && <AssetOperations id={resource.id} initial={rules}/>}
-                {(!rules.required || resource.approval==='Owner approval' || (rules.ready && rules.status==='verified')) &&
-                  <BookingPanel resource={resource} bookingsHref="/student/bookings" />}
-              </div>
+            <Suspense fallback={<div role="status" className="surface-panel p-5 text-sm text-ink-muted">Checking equipment requirements…</div>}>
+              <BookingControls resource={resource} />
+            </Suspense>
           ) : (
             <SectionCard title="Student membership required">
               <p className="text-ink-muted text-sm leading-6">
@@ -214,6 +252,31 @@ export async function ResourceDetail({
           </div>
         </div>
       </ScheduleProvider>
+    </div>
+  )
+}
+
+// Start the first week on the app server next to Supabase, using the
+// verified student's own session. Refresh and week navigation stay interactive.
+async function InitialSchedule({ resource }: { resource: Resource }) {
+  const { supabase } = await getResourceViewer()
+  const { data, error } = await supabase.rpc('resource_week_schedule', { p_resource_id: resource.id })
+  return (
+    <WeekSchedule resource={resource.id} unavailable={resource.availability === 'unavailable'}
+      initialWeek={error ? [] : data ?? []} />
+  )
+}
+
+// The weekly schedule can start loading while equipment checks run.
+// No booking form is rendered until those checks succeed.
+async function BookingControls({ resource }: { resource: Resource }) {
+  const rules = await readEquipment(resource.id).catch(() => null)
+  if (!rules) return <p role="alert">Unable to verify equipment rules. Reload before booking.</p>
+  return (
+    <div className="space-y-3">
+      {rules.required && <AssetOperations id={resource.id} initial={rules} />}
+      {(!rules.required || resource.approval === 'Owner approval' || (rules.ready && rules.status === 'verified')) &&
+        <BookingPanel resource={resource} bookingsHref="/student/bookings" />}
     </div>
   )
 }
