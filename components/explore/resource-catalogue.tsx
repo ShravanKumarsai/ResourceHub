@@ -170,11 +170,34 @@ export function ResourceCatalogue({
 
   const saved = useMemo(() => new Set(savedResourceIds), [savedResourceIds])
   const resources = result?.resources
-  const visible = resources ?? []
   const total = result?.total ?? 0
   const page = result?.page ?? 1
   const pageCount = Math.max(1, Math.ceil(total / PAGE_SIZE))
   const query = catalogueQuery({ ...initialFilters, page })
+  // Search keystrokes change the draft filters. Keep the current card grid
+  // intact until new results arrive or the comparison selection changes.
+  const cards = useMemo(() => !resources?.length ? null : (
+    <div className={resources.length === 1 ? 'mt-5' : 'mt-5 grid gap-5 sm:grid-cols-2 xl:grid-cols-3'}>
+      {resources.map((r) => (
+        <ResourceCard
+          key={r.id}
+          wide={resources.length === 1}
+          resource={r}
+          href={`${basePath}/${r.id}${query ? `?from=${encodeURIComponent(query)}` : ''}`}
+          showFavorite={savedResourceIds !== null}
+          initialSaved={saved.has(r.id)}
+          compare={{
+            selected: compare.some(item => item.id === r.id),
+            disabled: compare.length === MAX_SHORTLIST && !compare.some(item => item.id === r.id),
+            toggle: () => setCompare(items => items.some(item => item.id === r.id)
+              ? items.filter(item => item.id !== r.id) : [...items, r].slice(0,MAX_SHORTLIST)),
+          }}
+          className="motion-safe:animate-in motion-safe:fade-in motion-safe:slide-in-from-bottom-1 motion-safe:duration-150"
+        />
+      ))}
+    </div>
+  ), [resources, basePath, query, saved, savedResourceIds, compare])
+
   const isFiltered = Boolean(initialFilters.q || initialFilters.categories.length ||
     initialFilters.institutions.length || initialFilters.availability.length || initialFilters.cost !== 'any')
   const counts = {
@@ -344,25 +367,7 @@ export function ResourceCatalogue({
           </div>
         ) : (
           <>
-            <div className={visible.length === 1 ? 'mt-5' : 'mt-5 grid gap-5 sm:grid-cols-2 xl:grid-cols-3'}>
-              {visible.map((r) => (
-                <ResourceCard
-                  key={r.id}
-                  wide={visible.length === 1}
-                  resource={r}
-                  href={`${basePath}/${r.id}${query ? `?from=${encodeURIComponent(query)}` : ''}`}
-                  showFavorite={savedResourceIds !== null}
-                  initialSaved={saved.has(r.id)}
-                  compare={{
-                    selected: compare.some(item => item.id === r.id),
-                    disabled: compare.length === MAX_SHORTLIST && !compare.some(item => item.id === r.id),
-                    toggle: () => setCompare(items => items.some(item => item.id === r.id)
-                      ? items.filter(item => item.id !== r.id) : [...items, r].slice(0,MAX_SHORTLIST)),
-                  }}
-                  className="motion-safe:animate-in motion-safe:fade-in motion-safe:slide-in-from-bottom-1 motion-safe:duration-300"
-                />
-              ))}
-            </div>
+            {cards}
             {pageCount > 1 ? (
               <nav aria-label="Catalogue pages" className="mt-7 flex items-center justify-center gap-3 sm:gap-6">
                 <Button size="sm" variant="outline" disabled={page === 1} onClick={() => changePage(page - 1)}>

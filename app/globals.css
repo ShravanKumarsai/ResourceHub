@@ -191,3 +191,14 @@
   body:has(.print-label a) .print-label * { visibility: visible; }
   body:has(.print-label a) .print-label { position: absolute; inset: 0 auto auto 0; width: 80mm; }
 }
+
+@media (prefers-reduced-motion: no-preference) {
+  .route-progress {
+    transform-origin: left;
+    animation: route-progress 2.8s cubic-bezier(.15,.8,.3,1) 100ms both;
+  }
+  @keyframes route-progress {
+    from { transform: scaleX(0); }
+    to { transform: scaleX(.92); }
+  }
+}

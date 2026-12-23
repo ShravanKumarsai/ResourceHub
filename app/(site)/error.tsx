@@ -1,7 +1,7 @@
 'use client'
 
 import { useEffect } from 'react'
-import Link from 'next/link'
+import { RouteLink as Link } from '@/components/ui/route-link'
 import { AlertTriangle, RefreshCw } from 'lucide-react'
 import { buttonVariants } from '@/components/ui/button'
 import { BrandLogo } from '@/components/brand-logo'

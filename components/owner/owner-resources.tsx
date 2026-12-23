@@ -1,6 +1,6 @@
 'use client'
 
-import Link from 'next/link'
+import { RouteLink as Link } from '@/components/ui/route-link'
 import { useRouter } from 'next/navigation'
 import { useState } from 'react'
 import { Archive, ArchiveRestore, Copy, FileUp, Layers, Pencil, Plus, Search, Trash2 } from 'lucide-react'

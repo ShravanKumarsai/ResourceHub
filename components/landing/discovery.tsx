@@ -1,7 +1,7 @@
 'use client'
 
 import Image from 'next/image'
-import Link from 'next/link'
+import { RouteLink as Link } from '@/components/ui/route-link'
 import { useState } from 'react'
 import { ArrowUpRight, ArrowRight, ChevronDown, Layers } from 'lucide-react'
 import { CATEGORIES } from '@/lib/types'

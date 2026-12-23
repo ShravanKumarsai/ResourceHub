@@ -1,5 +1,5 @@
 import { ResourceCatalogue } from '@/components/explore/resource-catalogue'
-import { getCataloguePage, listMyFavoriteResourceIds } from '@/lib/resources/queries'
+import { getCataloguePage, getResourceViewer, listMyFavoriteResourceIds } from '@/lib/resources/queries'
 import { readFilters } from '@/lib/resources/catalogue'
 import { getOptionalSupabaseConfig } from '@/lib/supabase/config'
 
@@ -13,7 +13,12 @@ export async function CatalogueResults({ student = false, searchParams }: Catalo
     for (const token of Array.isArray(value) ? value : [value]) if (token) params.append(key, token)
   }
   const filters = readFilters(params)
-  const result = getOptionalSupabaseConfig() ? await getCataloguePage(filters).catch(() => null) : null
+  // Start verification alongside search. The favourites query reuses this
+  // request's verified viewer and remains limited to the current page.
+  const [result] = getOptionalSupabaseConfig() ? await Promise.all([
+    getCataloguePage(filters).catch(() => null),
+    getResourceViewer().catch(() => null),
+  ]) : [null]
   const savedResourceIds = result
     ? await listMyFavoriteResourceIds(result.resources.map(r => r.id)).catch(() => null) : null
   return (

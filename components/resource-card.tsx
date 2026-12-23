@@ -1,4 +1,4 @@
-import Link from 'next/link'
+import { ResourceLink as Link } from '@/components/ui/route-link'
 import { ArrowUpRight, MapPin } from 'lucide-react'
 import { AvailabilityBadge } from '@/components/status-badge'
 import { ResourceImage } from '@/components/resource/resource-image'

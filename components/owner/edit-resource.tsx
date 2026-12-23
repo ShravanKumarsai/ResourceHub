@@ -1,6 +1,6 @@
 import { AssetOperations, EquipmentLabel } from '@/components/resource/asset-operations'
 import { readEquipment } from '@/lib/asset-operations'
-import Link from 'next/link'
+import { RouteLink as Link } from '@/components/ui/route-link'
 import { SearchX } from 'lucide-react'
 import { ResourceForm } from '@/components/owner/resource-form'
 import { EmptyState } from '@/components/page-header'

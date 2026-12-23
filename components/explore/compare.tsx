@@ -3,7 +3,7 @@
 import { useState } from 'react'
 import { Copy, Share2, FolderOpen } from 'lucide-react'
 import { MAX_SHORTLIST, shortlistHref } from '@/lib/resources/resource-id'
-import Link from 'next/link'
+import { RouteLink as Link } from '@/components/ui/route-link'
 import type { Resource } from '@/lib/types'
 import { AVAILABILITY_LABEL, formatPrice } from '@/lib/format'
 import { Button } from '@/components/ui/button'

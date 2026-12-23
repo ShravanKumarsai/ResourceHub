@@ -1,7 +1,7 @@
 'use client'
 
 import { validateUpload } from '@/lib/uploads/validate'
-import Link from 'next/link'
+import { RouteLink as Link } from '@/components/ui/route-link'
 import { useRouter } from 'next/navigation'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { ImagePlus, UploadCloud, X } from 'lucide-react'

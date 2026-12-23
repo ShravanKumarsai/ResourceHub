@@ -7,6 +7,13 @@ export async function proxy(request: NextRequest) {
   const policy = `script-src 'self' 'nonce-${nonce}' 'strict-dynamic' ${process.env.NODE_ENV === "development" ? "'unsafe-eval'" : ""}; worker-src 'self'; object-src 'none'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'`
   request.headers.set("Content-Security-Policy", policy)
   const headers = new Headers({ "Content-Security-Policy": policy })
+  // Static PWA metadata never renders a user session. Preserve security
+  // headers without initializing Auth or competing with page refreshes.
+  if (request.nextUrl.pathname === '/manifest.webmanifest' ||
+      request.nextUrl.pathname === '/service-worker.js' ||
+      !request.cookies.getAll().some(cookie => cookie.name.startsWith('sb-'))) {
+    return NextResponse.next({ request, headers })
+  }
   const config = getOptionalSupabaseConfig()
   if (!config) return NextResponse.next({ request, headers })
 

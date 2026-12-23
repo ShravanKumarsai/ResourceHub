@@ -4,7 +4,7 @@ import { EmptyState } from '@/components/page-header'
 import { Building2 } from 'lucide-react'
 import { listResourceCategories, listResourceOwnerMemberships } from '@/lib/resources/queries'
 import { buttonVariants } from '@/components/ui/button'
-import Link from 'next/link'
+import { RouteLink as Link } from '@/components/ui/route-link'
 
 export const metadata: Metadata = { title: 'Add a resource' }
 

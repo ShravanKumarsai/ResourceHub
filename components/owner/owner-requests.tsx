@@ -61,7 +61,7 @@ async function loadOwnerBookingData() {
 
   const { data: ownedResources, error: resourceError } = await supabase
     .from('resources')
-    .select('id, name, owner_user_id, institution_id')
+    .select('id, name')
     .eq('owner_user_id', userData.user.id)
 
   if (resourceError) throw resourceError
@@ -72,32 +72,23 @@ async function loadOwnerBookingData() {
 
   const { data: bookingsData, error: bookingsError } = await supabase
     .from('bookings')
-    .select('*')
+    .select('id, resource_id, requester_user_id, starts_at, ends_at, status, purpose, created_at, decision_note')
     .in('resource_id', resourceIds)
     .order('starts_at', { ascending: false })
 
   if (bookingsError) throw bookingsError
 
-  const bookingIds = (bookingsData ?? []).map((booking) => booking.id)
   const requesterIds = [...new Set((bookingsData ?? []).map((booking) => booking.requester_user_id))]
-  const [profileResult, conditionResult] = await Promise.all([
+  const [profileResult, requesterIdentityResult] = await Promise.all([
     requesterIds.length
       ? supabase.from('profiles').select('id, display_name').in('id', requesterIds)
       : Promise.resolve({ data: [], error: null }),
-    bookingIds.length
-      ? supabase.from('condition_reports').select('*').in('booking_id', bookingIds)
+    requesterIds.length
+      ? supabase.rpc('list_owned_booking_requesters', { p_requester_user_ids: requesterIds })
       : Promise.resolve({ data: [], error: null }),
   ])
 
   if (profileResult.error) throw profileResult.error
-  if (conditionResult.error) throw conditionResult.error
-
-  const requesterIdentityResult = requesterIds.length
-    ? await supabase.rpc('list_owned_booking_requesters', {
-        p_requester_user_ids: requesterIds,
-      })
-    : { data: [], error: null }
-
   if (requesterIdentityResult.error) throw requesterIdentityResult.error
 
   const resourceNames = Object.fromEntries((ownedResources ?? []).map((resource) => [resource.id, resource.name]))
@@ -110,16 +101,7 @@ async function loadOwnerBookingData() {
   const requesterNames = Object.fromEntries(
     (profileResult.data ?? []).map((profile) => [profile.id, profile.display_name || 'User']),
   )
-  const conditionsByBooking = new Map<string, { checkOut?: any; checkIn?: any }>()
-  ;(conditionResult.data ?? []).forEach((report) => {
-    const entry = conditionsByBooking.get(report.booking_id) ?? {}
-    if (report.phase === 'check_out') entry.checkOut = report
-    if (report.phase === 'check_in') entry.checkIn = report
-    conditionsByBooking.set(report.booking_id, entry)
-  })
-
   const bookings: Booking[] = (bookingsData ?? []).map((booking) => {
-    const conditionReport = conditionsByBooking.get(booking.id)
     const start = new Date(booking.starts_at)
     const end = new Date(booking.ends_at)
     const mapped: Booking = {
@@ -137,26 +119,6 @@ async function loadOwnerBookingData() {
       status: normalizeBookingStatus(booking.status),
       createdAt: booking.created_at,
       decisionNote: booking.decision_note ?? undefined,
-    }
-
-    if (conditionReport?.checkOut) {
-      mapped.checkOut = {
-        rating: conditionReport.checkOut.rating,
-        notes: conditionReport.checkOut.notes,
-        checklist: conditionReport.checkOut.checklist,
-        recordedAt: conditionReport.checkOut.recorded_at,
-        recordedBy: requesterNames[conditionReport.checkOut.recorded_by] ?? 'User',
-      }
-    }
-
-    if (conditionReport?.checkIn) {
-      mapped.checkIn = {
-        rating: conditionReport.checkIn.rating,
-        notes: conditionReport.checkIn.notes,
-        checklist: conditionReport.checkIn.checklist,
-        recordedAt: conditionReport.checkIn.recorded_at,
-        recordedBy: requesterNames[conditionReport.checkIn.recorded_by] ?? 'User',
-      }
     }
 
     return mapped

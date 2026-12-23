@@ -1,4 +1,4 @@
-import Link from 'next/link'
+import { RouteLink as Link } from '@/components/ui/route-link'
 import { ArrowLeft, Mail, UsersRound } from 'lucide-react'
 
 export interface InstitutionMembershipDirectoryEntry {

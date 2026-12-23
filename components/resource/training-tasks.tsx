@@ -1,4 +1,4 @@
-import Link from 'next/link'
+import { RouteLink as Link } from '@/components/ui/route-link'
 import { ShieldAlert } from 'lucide-react'
 import { requireWorkspaceRole } from '@/lib/auth/workspace'
 

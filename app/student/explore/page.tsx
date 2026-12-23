@@ -1,5 +1,5 @@
 import type { Metadata } from 'next'
-import Link from 'next/link'
+import { RouteLink as Link } from '@/components/ui/route-link'
 import { Bookmark } from 'lucide-react'
 import { Suspense } from 'react'
 import { CatalogueResults, type CatalogueProps } from '@/components/explore/catalogue-results'

@@ -1,5 +1,5 @@
 import type { Metadata } from 'next'
-import Link from 'next/link'
+import { RouteLink as Link } from '@/components/ui/route-link'
 import { ArrowLeft } from 'lucide-react'
 import { listResourceOwnerMemberships } from '@/lib/resources/queries'
 import { DraftImport } from '@/components/owner/draft-import'

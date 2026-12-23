@@ -1,12 +1,12 @@
 'use client'
 
-import { createContext, useContext, useEffect, useState, type ReactNode } from 'react'
+import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react'
 import { ArrowLeft, ArrowRight, CalendarDays, RefreshCw } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { createClient } from '@/lib/supabase/client'
 import type { Database } from '@/lib/supabase/database.types'
-import { dayAfter, formatPeriod } from '@/lib/resources/schedule'
+import { dayAfter, formatPeriod, scheduleDay } from '@/lib/resources/schedule'
 
 type Week = Database['public']['Functions']['resource_week_schedule']['Returns']
 type Choice = { day: string; start: string; id: number }
@@ -39,15 +39,15 @@ const tones = {
   Held: 'bg-surface text-ink-muted',
   'Your offer': 'bg-status-info-bg text-status-info',
 }
-const dayName = new Intl.DateTimeFormat('en-GB', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' })
 
-export function WeekSchedule({ resource, unavailable }: { resource: string; unavailable: boolean }) {
+export function WeekSchedule({ resource, unavailable, initialWeek }: { resource: string; unavailable: boolean; initialWeek: Week }) {
   const { choose, enabled, revision, refresh } = useSchedule()
   const [start, setStart] = useState('')
-  const [week, setWeek] = useState<Week>([])
-  const [loading, setLoading] = useState(true)
+  const [week, setWeek] = useState(initialWeek)
+  const showingInitial = useRef(initialWeek.length > 0)
+  const [loading, setLoading] = useState(!initialWeek.length)
   const [error, setError] = useState(false)
-  const [today, setToday] = useState('')
+  const [today, setToday] = useState(initialWeek[0]?.today ?? '')
   const first = start || today
   const limit = today && dayAfter(today, 3650)
   const previous = first && dayAfter(first, -7)
@@ -55,6 +55,9 @@ export function WeekSchedule({ resource, unavailable }: { resource: string; unav
   const zone = week[0]?.zone
 
   useEffect(() => {
+    // Returning to the first week must refetch, just like a manual refresh.
+    if (showingInitial.current && !start && !revision) return
+    showingInitial.current = false
     const controller = new AbortController()
     setLoading(true)
     setError(false)
@@ -86,7 +89,7 @@ export function WeekSchedule({ resource, unavailable }: { resource: string; unav
 
   const confirmed = week.some(row => row.periods.some(p => p.state === 'Confirmed'))
   return (
-    <section id="schedule" aria-labelledby="schedule-heading" className="surface-panel scroll-mt-24 p-4 sm:p-5">
+    <section aria-labelledby="schedule-heading" className="surface-panel p-4 sm:p-5">
       <div className="flex items-center justify-between gap-2">
         <h2 id="schedule-heading" className="flex items-center gap-2 text-lg font-semibold">
           <CalendarDays className="text-teal size-5 shrink-0" aria-hidden /> Weekly schedule
@@ -112,7 +115,7 @@ export function WeekSchedule({ resource, unavailable }: { resource: string; unav
       <div className="mb-2 flex min-h-8 items-center justify-between gap-1">
         <p role="status" className="text-ink-muted text-[13px]">
           {!loading && !error && <>
-            {dayName.formatRange(new Date(week[0].day), new Date(week[week.length - 1].day))}
+            {scheduleDay(week[0].day)} – {scheduleDay(week[week.length - 1].day)}
             {!confirmed && ' · No confirmed bookings'}
           </>}
         </p>
@@ -124,7 +127,7 @@ export function WeekSchedule({ resource, unavailable }: { resource: string; unav
         : <>
           <ol className="divide-line-muted border-line-muted divide-y border-y">
             {week.map(row => {
-              const label = dayName.format(new Date(row.day))
+              const label = scheduleDay(row.day)
               return (
                 <li key={row.day} className="flex flex-col gap-2 py-3 sm:flex-row sm:items-start">
                   <time dateTime={row.day} className="shrink-0 text-sm font-semibold sm:w-28 sm:pt-2.5">

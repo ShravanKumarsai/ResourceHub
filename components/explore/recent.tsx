@@ -1,6 +1,6 @@
 'use client'
 
-import Link from 'next/link'
+import { RouteLink as Link } from '@/components/ui/route-link'
 import { useEffect, useState } from 'react'
 import { ArrowUpRight } from 'lucide-react'
 import { isResourceId } from '@/lib/resources/resource-id'

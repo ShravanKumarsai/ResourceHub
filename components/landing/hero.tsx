@@ -1,5 +1,5 @@
 import Image from 'next/image'
-import Link from 'next/link'
+import { RouteLink as Link } from '@/components/ui/route-link'
 import { Suspense } from 'react'
 import { ArrowDownRight, Plus } from 'lucide-react'
 import { CategorySelector, Suggestions } from './inventory'
@@ -15,14 +15,14 @@ export function Hero() {
           <h1 id="discovery" className={styles.headline}>Find and book<br />lab equipment<span>.</span></h1>
           <p className={styles.intro}>Search labs, workshops and specialist equipment across institutions. Choose a time and request access.</p>
           <HeroSearch
-            categoryInput={<Suspense fallback={null}><CategorySelector /></Suspense>}
-            suggestions={<Suspense fallback={null}><Suggestions /></Suspense>}
+            categoryInput={<Suspense fallback={<span className={styles.category} aria-hidden />}><CategorySelector /></Suspense>}
+            suggestions={<Suspense fallback={<div className={styles.examples} aria-hidden><span className="h-5" /></div>}><Suggestions /></Suspense>}
           />
         </div>
         <figure className={styles.figure}>
           <Plus className={styles.cross} aria-hidden />
           <Plus className={styles.cross} aria-hidden />
-          <Image className={styles.arm} src="/images/arm.webp" alt="Industrial robot with a two-finger gripper" fill sizes="(max-width: 700px) 88vw, 46vw" preload />
+          <Image className={styles.arm} src="/images/arm.webp" alt="Industrial robot with a two-finger gripper" fill sizes="(max-width: 700px) 88vw, (min-width: 1280px) 540px, 46vw" preload />
           <figcaption>
             <Link href="#categories" className={styles.caption}>
               <ArrowDownRight size={17} aria-hidden />

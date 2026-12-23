@@ -1,6 +1,6 @@
 import { AvailabilityBadge } from '@/components/status-badge'
 import type { Availability } from '@/lib/types'
-import Link from 'next/link'
+import { RouteLink as Link } from '@/components/ui/route-link'
 import { ArrowRight, CalendarCheck, Clock, FlaskConical, Search, ShieldAlert } from 'lucide-react'
 import { indiaTime } from '@/lib/format'
 import { EmptyState, PageHeader, SectionCard } from '@/components/page-header'
@@ -26,14 +26,15 @@ export async function StudentDashboard() {
     supabase.from('profiles').select('display_name').eq('id', user.id).maybeSingle(),
     supabase
       .from('bookings')
-      .select('id, status, starts_at, ends_at, purpose, resource_id, resources(name, location)')
+      .select('id, status, starts_at, ends_at, resources(name, location)')
       .eq('requester_user_id', user.id)
+      .in('status', ['approved', 'pending', 'in_use'])
       .order('starts_at', { ascending: true }),
     supabase
       .from('incidents')
-      .select('id, status, title, created_at')
+      .select('id', { count: 'exact', head: true })
       .eq('reporter_user_id', user.id)
-      .order('created_at', { ascending: false }),
+      .neq('status', 'resolved'),
     supabase
       .from('resources')
       .select('id, name, category, location, availability, listed')
@@ -49,7 +50,6 @@ export async function StudentDashboard() {
 
   const profileName = profileResult.data?.display_name?.trim() || user.email?.split('@')[0] || 'Student'
   const bookings = bookingsResult.data ?? []
-  const incidents = incidentsResult.data ?? []
   const now = new Date()
   const upcoming = bookings
     .filter((booking) => booking.status === "in_use" || new Date(booking.ends_at) > now)
@@ -58,7 +58,7 @@ export async function StudentDashboard() {
   const nextSession = upcoming.find(b => b.status === "in_use") ?? upcoming.find((booking) => booking.status === 'approved' || booking.status === 'in_use')
   const pendingCount = bookings.filter((booking) => booking.status === 'pending').length
   const activeCount = bookings.filter((booking) => booking.status === 'in_use').length
-  const openIncidents = incidents.filter((incident) => incident.status !== 'resolved').length
+  const openIncidents = incidentsResult.count ?? 0
 
   const statCards = [
     { label: 'Upcoming sessions', value: bookingsResult.error ? '—' : upcoming.length, detail: bookingsResult.error ? 'Booking data is unavailable.' : 'Approved and pending', tone: 'bg-navy text-white' },
