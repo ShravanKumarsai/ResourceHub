@@ -31,3 +31,11 @@ export function initialSlot(params: Pick<URLSearchParams, 'get'>, maxHours: numb
   }
   return { date: '', start: '09:00', end: allowedEnds('09:00', maxHours)[0] ?? '09:30' }
 }
+
+// An overdue loan still needs a return report. Only collection has a time window.
+export function handoverAction(status: string, start: string, end: string, now: number) {
+  if (status === 'in_use' || status === 'in-use') return 'return'
+  if (status !== 'approved' || !(Date.parse(start) < Date.parse(end))) return null
+  const phase = sessionPhase(start, end, now)
+  return phase === 'past' ? null : phase === 'due' ? 'checkout' : 'upcoming'
+}

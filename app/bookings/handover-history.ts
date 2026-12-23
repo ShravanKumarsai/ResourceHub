@@ -26,6 +26,7 @@ export type HandoverCondition = {
   notes: string
   checklist: string[]
   recordedAt: string
+  unavailableEvidence: number
   evidence: Array<{ path: string; url: string }>
 }
 
@@ -230,15 +231,14 @@ export async function loadManagedHandoverHistory(
   const evidencePaths = [...new Set(
     (reportsResult.data ?? []).flatMap((report) => report.evidence_paths),
   )]
-  const signedUrlResults = await Promise.all(
-    evidencePaths.map((path) =>
-      supabase.storage.from('handover-evidence').createSignedUrl(path, 60 * 60),
-    ),
-  )
-  signedUrlResults.forEach(({ data, error }, index) => {
-    if (error) throw error
-    evidenceUrls.set(evidencePaths[index], data.signedUrl)
-  })
+  // A missing or inaccessible attachment must not hide the entire history.
+  // Only sign paths from reports the current manager could read under RLS.
+  if (evidencePaths.length) {
+    const { data } = await supabase.storage.from('handover-evidence').createSignedUrls(evidencePaths, 3600)
+    for (const file of data ?? []) {
+      if (file.path && file.signedUrl && !file.error) evidenceUrls.set(file.path, file.signedUrl)
+    }
+  }
 
   function mapCondition(report: ConditionReportRow | undefined): HandoverCondition | null {
     if (!report) return null
@@ -247,6 +247,7 @@ export async function loadManagedHandoverHistory(
       notes: report.notes,
       checklist: report.checklist,
       recordedAt: report.recorded_at,
+      unavailableEvidence: report.evidence_paths.filter(path => !evidenceUrls.has(path)).length,
       evidence: report.evidence_paths.flatMap((path) => {
         const url = evidenceUrls.get(path)
         return url ? [{ path, url }] : []

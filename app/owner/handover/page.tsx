@@ -1,8 +1,8 @@
 import type { Metadata } from 'next'
-import { HandoverView } from '@/components/app/handover-view'
+import { ManagerHandoverHistory } from '@/components/app/manager-handover-history'
 
-export const metadata: Metadata = { title: 'Check-in / Check-out' }
+export const metadata: Metadata = { title: 'Handover history' }
 
 export default function Page() {
-  return <HandoverView role="owner" />
+  return <ManagerHandoverHistory />
 }

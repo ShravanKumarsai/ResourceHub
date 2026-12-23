@@ -1,300 +1,171 @@
 'use client'
 
-import { useEffect, useState } from 'react'
-import { ArrowLeftRight, CheckCircle2 } from 'lucide-react'
+import { useEffect, useState, useTransition } from 'react'
+import { useRouter } from 'next/navigation'
+import { ArrowLeftRight, RefreshCw } from 'lucide-react'
 import { toast } from 'sonner'
 import { recordBookingCondition } from '@/app/bookings/actions'
-import { BookingList } from '@/components/app/booking-list'
-import { ConditionDialog } from '@/components/app/condition-dialog'
-import { ManagerHandoverHistory } from '@/components/app/manager-handover-history'
+import { handoverAction } from '@/app/bookings/schedule'
+import { ConditionDialog, type ReportInput } from '@/components/app/condition-dialog'
 import { EmptyState, PageHeader, SectionCard } from '@/components/page-header'
-import { Button } from '@/components/ui/button'
-import { CONDITION_LABEL, formatDateTime, getTodayIso, indiaDate, indiaTime } from '@/lib/format'
+import { Button, buttonVariants } from '@/components/ui/button'
+import { RouteLink } from '@/components/ui/route-link'
+import { formatDateTime } from '@/lib/format'
 import { createClient } from '@/lib/supabase/client'
-import type { Booking, ConditionRating, Role } from '@/lib/types'
 
-function normalizeBookingStatus(value: string) {
-  return value === 'in_use' ? 'in-use' : value
+export type Session = {
+  id: string
+  requester_user_id: string
+  institution_id: string
+  starts_at: string
+  ends_at: string
+  status: 'approved' | 'in_use'
+  resources: { name: string } | null
+  loan: { checked_out_at: string; check_in_deadline: string } | null
 }
 
-async function loadHandoverData(role: Role) {
-  const supabase = createClient()
-  const { data: userData } = await supabase.auth.getUser()
-  if (!userData.user) {
-    return { bookings: [], resourceNames: {} as Record<string, string> }
-  }
-
-  const bookingsResult = await supabase
-      .from('bookings')
-      .select('*')
-      .eq('requester_user_id', userData.user.id)
-      .in('status', ['approved', 'in_use', 'completed'])
-      .order('starts_at', { ascending: false })
-
-  if (bookingsResult.error) throw bookingsResult.error
-  const bookingIds = (bookingsResult.data ?? []).map((booking) => booking.id)
-  const resourceMap: Record<string, string> = {}
-
-  const [resourceResult, conditionResult] = await Promise.all([
-    (bookingsResult.data ?? []).length
-      ? supabase
-          .from('resources')
-          .select('id, name')
-          .in('id', [...new Set((bookingsResult.data ?? []).map((booking) => booking.resource_id))])
-      : Promise.resolve({ data: [], error: null }),
-    bookingIds.length
-      ? supabase.from('condition_reports').select('*').in('booking_id', bookingIds)
-      : Promise.resolve({ data: [], error: null }),
-  ])
-
-  if (resourceResult.error) throw resourceResult.error
-  if (conditionResult.error) throw conditionResult.error
-
-  ;(resourceResult.data ?? []).forEach((resource) => {
-    resourceMap[resource.id] = resource.name
-  })
-
-  const conditionsByBooking = new Map<string, { checkOut?: any; checkIn?: any }>()
-  ;(conditionResult.data ?? []).forEach((report) => {
-    const entry = conditionsByBooking.get(report.booking_id) ?? {}
-    if (report.phase === 'check_out') entry.checkOut = report
-    if (report.phase === 'check_in') entry.checkIn = report
-    conditionsByBooking.set(report.booking_id, entry)
-  })
-
-  const bookings: Booking[] = (bookingsResult.data ?? []).map((booking) => {
-    const start = new Date(booking.starts_at)
-    const end = new Date(booking.ends_at)
-    const mapped: Booking = {
-      id: booking.id,
-      resourceId: booking.resource_id,
-      institutionId: booking.institution_id,
-      requesterId: booking.requester_user_id,
-      requesterName: 'Requester',
-      requesterAffiliation: 'Institution',
-      date: indiaDate(booking.starts_at),
-      start: indiaTime(start),
-      end: indiaTime(end),
-      purpose: booking.purpose,
-      status: normalizeBookingStatus(booking.status) as Booking['status'],
-      createdAt: booking.created_at,
-      decisionNote: booking.decision_note ?? undefined,
-    }
-
-    const conditionReport = conditionsByBooking.get(booking.id)
-    if (conditionReport?.checkOut) {
-      mapped.checkOut = {
-        rating: conditionReport.checkOut.rating,
-        notes: conditionReport.checkOut.notes,
-        checklist: conditionReport.checkOut.checklist,
-        evidencePaths: conditionReport.checkOut.evidence_paths,
-        recordedAt: conditionReport.checkOut.recorded_at,
-        recordedBy: 'Recorder',
-      }
-    }
-    if (conditionReport?.checkIn) {
-      mapped.checkIn = {
-        rating: conditionReport.checkIn.rating,
-        notes: conditionReport.checkIn.notes,
-        checklist: conditionReport.checkIn.checklist,
-        evidencePaths: conditionReport.checkIn.evidence_paths,
-        recordedAt: conditionReport.checkIn.recorded_at,
-        recordedBy: 'Recorder',
-      }
-    }
-    return mapped
-  })
-
-  return { bookings, resourceNames: resourceMap }
+function sessionTime(row: Session) {
+  return `${formatDateTime(row.starts_at)} – ${formatDateTime(row.ends_at)}`
 }
 
-export function HandoverView({ role }: { role: Role }) {
-  return role === 'owner' ? <ManagerHandoverHistory /> : <StudentHandoverView />
-}
-
-function StudentHandoverView() {
-  const [bookings, setBookings] = useState<Booking[]>([])
-  const [resourceNames, setResourceNames] = useState<Record<string, string>>({})
-  const [loading, setLoading] = useState(true)
-  const [error, setError] = useState<string | null>(null)
-  const [dialog, setDialog] = useState<{ booking: Booking; mode: 'out' | 'in' } | null>(null)
-  const today = getTodayIso()
-
-  async function refresh() {
-    try {
-      setLoading(true)
-      const result = await loadHandoverData('student')
-      setBookings(result.bookings)
-      setResourceNames(result.resourceNames)
-      setError(null)
-    } catch (loadError) {
-      setError(loadError instanceof Error ? loadError.message : 'Handover records could not be loaded.')
-    } finally {
-      setLoading(false)
-    }
-  }
+export function HandoverView({ sessions, initialTime }: { sessions: Session[] | null; initialTime: number }) {
+  const router = useRouter()
+  const [refreshing, startRefresh] = useTransition()
+  const [now, setNow] = useState(initialTime)
+  const [dialog, setDialog] = useState<Session | null>(null)
 
   useEffect(() => {
-    void refresh()
-  }, [])
-
-  const ready = bookings.filter((booking) => booking.status === 'approved' && booking.date <= today)
-  const inUse = bookings.filter((booking) => booking.status === 'in-use')
-  const upcoming = bookings.filter((booking) => booking.status === 'approved' && booking.date > today)
-  const done = bookings.filter((booking) => booking.status === 'completed' && booking.checkIn).slice(0, 5)
-
-  async function handleConditionReport(report: {
-    rating: ConditionRating
-    notes: string
-    checklist: string[]
-    recordedAt: string
-    recordedBy: string
-    evidenceFiles: File[]
-  }) {
-    if (!dialog) return false
-
-    const phase = dialog.mode === 'out' ? 'check_out' : 'check_in'
-    const institutionId = dialog.booking.institutionId
-    if (!institutionId) {
-      toast.error('The institution for this booking could not be resolved.')
-      return false
+    // Update at the next start, end or deadline without polling Supabase.
+    let timer: number
+    function tick() {
+      window.clearTimeout(timer)
+      const time = Date.now()
+      setNow(time)
+      let delay = 60_000
+      for (const row of sessions ?? []) {
+        for (const date of [row.starts_at, row.ends_at, row.loan?.check_in_deadline]) {
+          if (!date) continue
+          const remaining = Date.parse(date) - time
+          if (remaining >= 0) delay = Math.min(delay, remaining + 1)
+        }
+      }
+      timer = window.setTimeout(tick, delay)
     }
+    function resume() {
+      if (document.visibilityState !== 'visible') return
+      tick()
+      if (!dialog) startRefresh(() => router.refresh())
+    }
+    tick()
+    document.addEventListener('visibilitychange', resume)
+    return () => {
+      window.clearTimeout(timer)
+      document.removeEventListener('visibilitychange', resume)
+    }
+  }, [sessions, dialog, router])
 
-    const supabase = createClient()
+  async function save(report: ReportInput) {
+    if (!dialog) throw new Error('Reopen the handover and try again.')
+    const phase = dialog.status === 'in_use' ? 'check_in' : 'check_out'
+    if (phase === 'check_out' && handoverAction(dialog.status, dialog.starts_at, dialog.ends_at, Date.now()) !== 'checkout') {
+      throw new Error('Checkout is available only during your approved session.')
+    }
+    const bucket = createClient().storage.from('handover-evidence')
     const evidencePaths: string[] = []
+    let submitted = false
     try {
       for (const file of report.evidenceFiles) {
-        const extension = file.type === 'image/jpeg'
-          ? 'jpg'
-          : file.type === 'image/png'
-            ? 'png'
-            : file.type === 'image/webp'
-              ? 'webp'
-              : 'pdf'
-        const path = `${institutionId}/${dialog.booking.id}/${phase}/${dialog.booking.requesterId}/${crypto.randomUUID()}.${extension}`
-        const { error: uploadError } = await supabase.storage
-          .from('handover-evidence')
-          .upload(path, file, { contentType: file.type, upsert: false })
-        if (uploadError) throw uploadError
+        const extension = file.type === 'image/jpeg' ? 'jpg' : file.type.split('/')[1]
+        const path = `${dialog.institution_id}/${dialog.id}/${phase}/${dialog.requester_user_id}/${crypto.randomUUID()}.${extension}`
+        const { error } = await bucket.upload(path, file, { contentType: file.type, upsert: false })
+        if (error) throw new Error('An attachment could not be uploaded. Check the file and try again.')
         evidencePaths.push(path)
       }
 
-      await recordBookingCondition({
-        bookingId: dialog.booking.id,
-        phase,
-        rating: report.rating,
-        notes: report.notes,
-        checklist: report.checklist,
-        evidencePaths,
+      submitted = true
+      const result = await recordBookingCondition({
+        bookingId: dialog.id, phase, rating: report.rating, notes: report.notes,
+        checklist: report.checklist, evidencePaths,
       })
-      toast.success(dialog.mode === 'out' ? 'Checked out' : 'Checked in', {
-        description: `${resourceNames[dialog.booking.resourceId] ?? 'Resource'} (${dialog.booking.id}) recorded as ${CONDITION_LABEL[report.rating].toLowerCase()}.`,
-      })
-      await refresh()
-      return true
-    } catch (conditionError) {
+      if ('error' in result) {
+        submitted = false
+        throw new Error(result.error)
+      }
+      if (result.ok !== true) throw new Error('Unconfirmed save')
+    } catch (error) {
+      // A lost response can follow a commit. Storage RLS allows deletion only
+      // for unused paths, and these keys belong to this attempt alone.
       if (evidencePaths.length) {
-        const { error: cleanupError } = await supabase.storage
-          .from('handover-evidence')
-          .remove(evidencePaths)
-        if (cleanupError) {
-          console.error('Could not remove unused handover evidence.', cleanupError)
+        try {
+          const { error: cleanupError } = await bucket.remove(evidencePaths)
+          if (cleanupError) console.warn('Could not clean up unused handover attachments.')
+        } catch {
+          console.warn('Could not clean up unused handover attachments.')
         }
       }
-      toast.error(conditionError instanceof Error ? conditionError.message : 'Could not save the condition report.')
-      return false
+      if (submitted) throw new Error('Save could not be confirmed. Close this form and refresh before trying again.')
+      throw error
     }
+    toast.success(phase === 'check_out' ? 'Checked out' : 'Return recorded', {
+      description: dialog.resources?.name ?? 'Condition report saved.',
+    })
+  }
+
+  const rows = sessions ?? []
+  const action = (row: Session) => handoverAction(row.status, row.starts_at, row.ends_at, now)
+  const returns = rows.filter(row => action(row) === 'return')
+  const ready = rows.filter(row => action(row) === 'checkout')
+  const upcoming = rows.filter(row => action(row) === 'upcoming')
+
+  function list(items: Session[]) {
+    return (
+      <ul className="divide-line-muted divide-y">
+        {items.map(row => {
+          const deadline = row.loan?.check_in_deadline
+          const overdue = deadline && Date.parse(deadline) < now
+          return (
+            <li key={row.id} id={`booking-${row.id}`} className="flex scroll-mt-24 flex-col gap-3 py-4 first:pt-0 last:pb-0 sm:flex-row sm:items-center">
+              <div className="min-w-0 flex-1 wrap-anywhere text-sm">
+                <p className="font-semibold">{row.resources?.name ?? 'Resource'}</p>
+                <p className="text-ink-muted mt-1 text-[13px]">{sessionTime(row)}</p>
+                {row.loan && <p className="mt-2">Checked out {formatDateTime(row.loan.checked_out_at)}</p>}
+                {deadline && <p className={overdue ? 'text-status-rejected font-semibold' : 'font-medium'}>
+                  {overdue ? 'Overdue · Return was due' : 'Return by'} {formatDateTime(deadline)}
+                </p>}
+                <p className="text-ink-muted mt-1 text-xs">Booking {row.id}</p>
+              </div>
+              {action(row) !== 'upcoming' && (
+                <Button onClick={() => setDialog(row)}>{row.status === 'in_use' ? 'Return resource' : 'Check out'}</Button>
+              )}
+            </li>
+          )
+        })}
+      </ul>
+    )
   }
 
   return (
     <div className="space-y-6">
-      <PageHeader
-        title="Check-in / Check-out"
-        description={
-          'Record the condition of a resource when you collect it and when you return it.'
-        }
-      />
-
-      {loading ? (
-        <p className="text-ink-muted text-sm">Loading handover records…</p>
-      ) : error ? (
-        <div role="alert" className="rounded-lg border border-red-200 bg-red-50 p-4 text-sm text-red-700">
-          {error}
-        </div>
-      ) : (
+      <PageHeader title="Collect & return" description="Record the condition when you collect a resource and again when you return it."
+        actions={<Button variant="outline" disabled={refreshing} onClick={() => startRefresh(() => router.refresh())}>
+          <RefreshCw aria-hidden />{refreshing ? 'Refreshing…' : 'Refresh'}
+        </Button>} />
+      {sessions === null ? <p role="alert">Could not load your sessions. Refresh to try again.</p> : (
         <>
-          <SectionCard title="Ready for check-out" description="Approved sessions scheduled for today or earlier.">
-            {ready.length ? (
-              <BookingList
-                bookings={ready}
-                role="student"
-                showRequester={false}
-                resourceNameMap={resourceNames}
-                renderActions={(booking) => (
-                  <Button size="sm" onClick={() => setDialog({ booking, mode: 'out' })}>
-                    Check out
-                  </Button>
-                )}
-              />
-            ) : (
-              <EmptyState icon={ArrowLeftRight} title="Nothing to check out" description="Approved sessions for today will appear here." />
-            )}
-          </SectionCard>
-
-          <SectionCard title="In use" description="Sessions that are checked out and need a return report.">
-            {inUse.length ? (
-              <BookingList
-                bookings={inUse}
-                role="student"
-                showRequester={false}
-                resourceNameMap={resourceNames}
-                renderActions={(booking) => (
-                  <Button size="sm" onClick={() => setDialog({ booking, mode: 'in' })}>
-                    Check in
-                  </Button>
-                )}
-              />
-            ) : (
-              <EmptyState icon={CheckCircle2} title="No resources in use" description="Checked-out resources awaiting return will appear here." />
-            )}
-          </SectionCard>
-
-          {upcoming.length ? (
-            <SectionCard title="Upcoming sessions" description="Check-out becomes available on the day of the session.">
-              <BookingList bookings={upcoming} role="student" showRequester={false} resourceNameMap={resourceNames} />
-            </SectionCard>
-          ) : null}
-
-          {done.length ? (
-            <SectionCard title="Recent condition reports">
-              <ul className="divide-line-muted divide-y">
-                {done.map((booking) => (
-                  <li key={booking.id} className="py-3 text-sm first:pt-0 last:pb-0">
-                    <p className="font-semibold">{resourceNames[booking.resourceId] ?? 'Resource'}</p>
-                    <p className="text-ink-muted mt-0.5 text-[13px]">
-                      {booking.id} · returned {formatDateTime(booking.checkIn!.recordedAt)} · condition{' '}
-                      {CONDITION_LABEL[booking.checkIn!.rating].toLowerCase()}
-                      {booking.checkIn!.notes ? ` · ${booking.checkIn!.notes}` : ''}
-                    </p>
-                  </li>
-                ))}
-              </ul>
-            </SectionCard>
-          ) : null}
+          {returns.length > 0 && <SectionCard title="To return" description="You can still record a return after the deadline.">{list(returns)}</SectionCard>}
+          {ready.length > 0 && <SectionCard title="Ready for checkout">{list(ready)}</SectionCard>}
+          {upcoming.length > 0 && <SectionCard title="Upcoming sessions" description="Checkout opens at the scheduled start and closes at the end.">{list(upcoming)}</SectionCard>}
+          {!returns.length && !ready.length && !upcoming.length && (
+            <EmptyState icon={ArrowLeftRight} title="Nothing to collect or return" description="Your upcoming and active sessions will appear here."
+              action={<RouteLink href="/student/bookings" className={buttonVariants({ variant: 'outline' })}>My bookings</RouteLink>} />
+          )}
         </>
       )}
-
-      {dialog ? (
-        <ConditionDialog
-          key={`${dialog.booking.id}-${dialog.mode}`}
-          open
-          onOpenChange={(openState) => !openState && setDialog(null)}
-          mode={dialog.mode}
-          resourceName={resourceNames[dialog.booking.resourceId] ?? 'resource'}
-          recordedBy="Student"
-          onSubmit={handleConditionReport}
-        />
-      ) : null}
+      {dialog && (
+        <ConditionDialog key={dialog.id} open onOpenChange={open => { if (!open) setDialog(null) }}
+          mode={dialog.status === 'in_use' ? 'in' : 'out'} resourceName={dialog.resources?.name ?? 'Resource'}
+          session={sessionTime(dialog)} onSubmit={save} />
+      )}
     </div>
   )
 }

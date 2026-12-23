@@ -5,6 +5,7 @@ import { AlertTriangle, ChevronLeft, ChevronRight } from 'lucide-react'
 import { loadManagedHandoverHistory, type HandoverHistoryFilters, type ManagerHandover } from '@/app/bookings/handover-history'
 import { Button } from '@/components/ui/button'
 import { NativeSelect } from '@/components/ui/native-select'
+import { formatDateTime } from '@/lib/format'
 import { Input } from '@/components/ui/input'
 
 const INITIAL_FILTERS: HandoverHistoryFilters = {
@@ -20,13 +21,8 @@ const INITIAL_FILTERS: HandoverHistoryFilters = {
   page: 0,
 }
 
-function formatAt(value: string | null, timezone: string) {
-  if (!value) return 'Not recorded'
-  return new Intl.DateTimeFormat('en', {
-    dateStyle: 'medium',
-    timeStyle: 'short',
-    timeZone: timezone,
-  }).format(new Date(value))
+function formatAt(value: string | null) {
+  return value ? formatDateTime(value) : 'Not recorded'
 }
 
 function conditionDetails(label: string, value: ManagerHandover['checkOut']) {
@@ -41,9 +37,10 @@ function conditionDetails(label: string, value: ManagerHandover['checkOut']) {
           Comments: {value.notes}
         </p>
       ) : null}
+      {value.unavailableEvidence > 0 && <p className="mt-2 text-xs">Some attachments are unavailable. Refresh the history to retry.</p>}
       {value.evidence.length ? (
         <ul className="mt-2 flex flex-wrap gap-3 text-xs">
-          {value.evidence.map((evidence) => (
+          {value.evidence.map((evidence, index) => (
             <li key={evidence.path}>
               <a
                 href={evidence.url}
@@ -51,7 +48,7 @@ function conditionDetails(label: string, value: ManagerHandover['checkOut']) {
                 rel="noreferrer"
                 className="font-medium text-teal underline underline-offset-2"
               >
-                Open handover evidence
+                Open {label.toLowerCase()} evidence {index + 1}
               </a>
             </li>
           ))}
@@ -61,18 +58,19 @@ function conditionDetails(label: string, value: ManagerHandover['checkOut']) {
   )
 }
 
-function HandoverCard({ record }: { record: ManagerHandover }) {
+function HandoverCard({ record, now }: { record: ManagerHandover; now: number }) {
+  const overdue = !record.checkedInAt && Date.parse(record.deadline) < now
   const attentionRequired = record.lateFlagCount >= record.lateFlagThreshold
   const returnLabel = record.checkedInAt
     ? record.returnedOnTime
       ? 'Returned on time'
       : 'Returned late'
-    : record.lateFlagAt
-      ? 'Overdue — awaiting check-in'
-      : 'Awaiting check-in'
+    : overdue
+      ? 'Overdue · Awaiting return'
+      : 'Awaiting return'
 
   return (
-    <article className="border-line rounded-xl border bg-white p-5">
+    <article className="border-line wrap-anywhere rounded-xl border bg-white p-4 sm:p-5">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <p className="eyebrow">{record.institutionName} · {record.resourceName}</p>
@@ -80,7 +78,7 @@ function HandoverCard({ record }: { record: ManagerHandover }) {
         </div>
         <span
           className={`rounded-full px-2.5 py-1 text-xs font-medium ${
-            record.returnedOnTime === false || record.lateFlagAt
+            record.returnedOnTime === false || overdue
               ? 'bg-status-rejected/10 text-status-rejected'
               : 'bg-surface text-ink-muted'
           }`}
@@ -98,20 +96,20 @@ function HandoverCard({ record }: { record: ManagerHandover }) {
         <div>
           <dt className="text-ink-muted">Scheduled booking</dt>
           <dd className="text-ink mt-0.5">
-            {formatAt(record.scheduledStart, record.timezone)} – {formatAt(record.scheduledEnd, record.timezone)}
+            {formatAt(record.scheduledStart)} – {formatAt(record.scheduledEnd)}
           </dd>
         </div>
         <div>
-          <dt className="text-ink-muted">Check-in deadline ({record.timezone})</dt>
-          <dd className="text-ink mt-0.5">{formatAt(record.deadline, record.timezone)}</dd>
+          <dt className="text-ink-muted">Return deadline</dt>
+          <dd className="text-ink mt-0.5">{formatAt(record.deadline)}</dd>
         </div>
         <div>
-          <dt className="text-ink-muted">Actual check-out</dt>
-          <dd className="text-ink mt-0.5">{formatAt(record.checkedOutAt, record.timezone)}</dd>
+          <dt className="text-ink-muted">Checked out at</dt>
+          <dd className="text-ink mt-0.5">{formatAt(record.checkedOutAt)}</dd>
         </div>
         <div>
-          <dt className="text-ink-muted">Actual check-in</dt>
-          <dd className="text-ink mt-0.5">{formatAt(record.checkedInAt, record.timezone)}</dd>
+          <dt className="text-ink-muted">Returned at</dt>
+          <dd className="text-ink mt-0.5">{formatAt(record.checkedInAt)}</dd>
         </div>
         <div>
           <dt className="text-ink-muted">Student late flags in institution</dt>
@@ -126,17 +124,17 @@ function HandoverCard({ record }: { record: ManagerHandover }) {
         {record.lateFlagAt ? (
           <div>
             <dt className="text-ink-muted">Late flag generated</dt>
-            <dd className="text-ink mt-0.5">{formatAt(record.lateFlagAt, record.timezone)}</dd>
+            <dd className="text-ink mt-0.5">{formatAt(record.lateFlagAt)}</dd>
           </div>
         ) : null}
       </dl>
 
-      {record.studentComments ? (
+      {record.studentComments && record.studentComments !== record.checkIn?.notes ? (
         <p className="text-ink-muted mt-3 whitespace-pre-wrap text-sm">
           Student comments: {record.studentComments}
         </p>
       ) : null}
-      <div className="mt-4 grid gap-3 md:grid-cols-2">
+      <div className="mt-4 grid grid-cols-1 gap-3 md:grid-cols-2">
         {conditionDetails('Collection', record.checkOut)}
         {conditionDetails('Return', record.checkIn)}
       </div>
@@ -145,6 +143,11 @@ function HandoverCard({ record }: { record: ManagerHandover }) {
 }
 
 export function ManagerHandoverHistory() {
+  const [now, setNow] = useState(Date.now)
+  useEffect(() => {
+    const timer = window.setInterval(() => setNow(Date.now()), 15000)
+    return () => window.clearInterval(timer)
+  }, [])
   const [filters, setFilters] = useState(INITIAL_FILTERS)
   const [resources, setResources] = useState<
     Array<{ id: string; name: string; institutionId: string; institutionName: string }>
@@ -155,6 +158,10 @@ export function ManagerHandoverHistory() {
   const [error, setError] = useState<string | null>(null)
 
   async function loadPage(nextFilters: HandoverHistoryFilters) {
+    if (nextFilters.fromDate && nextFilters.toDate && nextFilters.fromDate > nextFilters.toDate) {
+      setError('The end date must be on or after the start date.')
+      return
+    }
     setLoading(true)
     setError(null)
     try {
@@ -208,7 +215,7 @@ export function ManagerHandoverHistory() {
         </p>
       </header>
 
-      <form className="border-line grid gap-3 rounded-xl border bg-white p-4 sm:grid-cols-2 lg:grid-cols-4" onSubmit={applyFilters}>
+      <form className="border-line grid grid-cols-1 gap-3 rounded-xl border bg-white p-4 sm:grid-cols-2 lg:grid-cols-4" onSubmit={applyFilters}>
         {institutionIds.length > 1 ? (
           <div>
             <label htmlFor="handover-institution" className="mb-1.5 block text-xs font-medium">Institution</label>
@@ -306,6 +313,7 @@ export function ManagerHandoverHistory() {
         </div>
         <div className="sm:col-span-2 lg:col-span-4">
           <Button type="submit" disabled={loading}>{loading ? 'Loading…' : 'Apply filters'}</Button>
+          <Button type="button" variant="ghost" disabled={loading} onClick={() => void loadPage(INITIAL_FILTERS)}>Clear filters</Button>
         </div>
       </form>
 
@@ -320,9 +328,9 @@ export function ManagerHandoverHistory() {
         <>
           <p className="text-ink-muted text-sm">{total} handover record(s)</p>
           <div className="space-y-4">
-            {handovers.map((record) => <HandoverCard key={record.id} record={record} />)}
+            {handovers.map((record) => <HandoverCard key={record.id} record={record} now={now} />)}
           </div>
-          <div className="flex items-center justify-between">
+          <div className="flex flex-wrap items-center justify-between gap-2">
             <Button
               variant="outline"
               disabled={loading || filters.page === 0}

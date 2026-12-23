@@ -13,6 +13,14 @@
 | Mobile | [Low-data catalogue](https://resourcehub-delta.vercel.app/lite) or [हिन्दी](https://resourcehub-delta.vercel.app/hi) | Install from a supported browser. An offline screen explains how to reconnect. Booking, account actions and live availability require a connection. Listing content and account flows remain in their original language. |
 | Projects | [Research shortlists](https://resourcehub-delta.vercel.app/explore/compare) | Compare up to four public listings across campuses. Named lists live in this browser. A shared URL contains listing IDs, excludes the project name, and rechecks publication. Each institution decides access. |
 
+## Collecting and returning equipment
+
+Open **Collect & return** or follow the link from **My bookings**. Students can check out their own approved bookings from the exact start until just before the end. A missed session stays in booking history. An outstanding loan stays returnable even when overdue.
+
+Select the checks you completed, choose a condition and add any notes or private evidence. Damage requires a description of at least ten characters. After checkout, use **Return by** to plan your return. An institution may set a shorter usage limit than the booking duration. Bring the resource back and choose **Return resource** to file the final report. Recent returns show the saved time in IST and whether the deadline was met.
+
+Managers review collection and return reports in **Handover history**. A missed deadline appears as overdue before the scheduled job records a late flag. Refresh if another device recently changed the booking.
+
 ## Planning a booking
 
 With an active student membership, open a resource at your institution and choose **View weekly schedule**. The schedule shows seven dates starting today in the lab’s time zone. Move by week, choose a starting date or use **Today** to return. **Refresh schedule** checks for recent changes.
@@ -41,7 +49,9 @@ The schedule excludes borrower names, booking IDs, purposes and maintenance note
 
 ## Release checks and remaining work
 
-The isolated local staging stack used synthetic student, manager and administrator accounts. Checks covered sign-up, recovery, role boundaries, TOTP, account export, remote sign-out, booking and rescheduling, waiting-list redemption, equipment review, handover and incident evidence, draft import and reports. CI runs 42 application tests, nine Chromium tests and 358 database assertions plus a separate concurrent administrator test.
+The isolated local staging stack used synthetic student, manager and administrator accounts. Checks covered sign-up, recovery, role boundaries, TOTP, account export, remote sign-out, booking and rescheduling, waiting-list redemption, equipment review, handover and incident evidence, draft import and reports. CI runs the application tests, public Chromium tests and database assertions plus a separate concurrent administrator test.
+
+To repeat the two-tab handover test, point RESOURCEHUB_TEST_URL at a 127.0.0.1 production build backed by disposable local Supabase. Use a synthetic student with an approved session already in progress and at least five minutes remaining. Supply RH_TEST_STUDENT_EMAIL, RH_TEST_STUDENT_PASSWORD and RH_TEST_HANDOVER_BOOKING in the environment and run `pnpm exec playwright test e2e/handover.spec.ts`. This test completes the booking and records a simulated damage report. Use a new fixture on each run.
 
 At rollout, seven of nine resources required mandatory training review, including both publicly listed machines. No upcoming approved bookings or open offers were found during the preflight check. Confirm instructions and training with the lab before processing requests.
 

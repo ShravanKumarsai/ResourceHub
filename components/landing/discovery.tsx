@@ -73,8 +73,8 @@ export function Categories({ counts }: { counts: [string, number][] }) {
 const steps = [
   ['Find', 'Choose the right equipment', 'Search by institution or category. Check the specifications, training requirements and hourly rate before you book.'],
   ['Request', 'Choose your time', 'Sign in with an approved student account and select a time. If the slot is taken, check whether you can join the waiting list.'],
-  ['Collect', 'Check the booking status', 'Some bookings need manager approval. Once confirmed, follow the collection instructions and record the condition at handover.'],
-  ['Return', 'Complete your handover', 'Return the equipment before the session ends. Record its condition and report any damage or safety concerns.'],
+  ['Collect', 'Check the booking status', 'Some bookings need manager approval. When your approved session starts, open Collect & return and record the condition before use.'],
+  ['Return', 'Complete your handover', 'Check the deadline in Collect & return. Bring the equipment back, record its condition and confirm the return.'],
 ]
 
 export function Guide() {

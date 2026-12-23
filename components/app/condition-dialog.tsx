@@ -14,11 +14,18 @@ import {
 import { NativeSelect } from '@/components/ui/native-select'
 import { Textarea } from '@/components/ui/textarea'
 import { CONDITION_LABEL } from '@/lib/format'
-import type { ConditionRating, ConditionReport } from '@/lib/types'
+import type { ConditionRating } from '@/lib/types'
+
+export type ReportInput = {
+  rating: ConditionRating
+  notes: string
+  checklist: string[]
+  evidenceFiles: File[]
+}
 
 const CHECKLIST = {
-  out: ['Equipment powered on and functional', 'Accessories and consumables present', 'No visible damage', 'Safety briefing acknowledged'],
-  in: ['Workspace cleaned', 'Equipment powered down', 'Accessories returned', 'No damage observed'],
+  out: ['Equipment powered on and functional', 'Accessories and consumables present', 'Inspected for visible damage', 'Safety briefing acknowledged'],
+  in: ['Workspace cleaned', 'Equipment powered down', 'Accessories returned', 'Checked for new damage'],
 }
 
 export function ConditionDialog({
@@ -26,15 +33,15 @@ export function ConditionDialog({
   onOpenChange,
   mode,
   resourceName,
-  recordedBy,
+  session,
   onSubmit,
 }: {
   open: boolean
   onOpenChange: (open: boolean) => void
   mode: 'out' | 'in'
   resourceName: string
-  recordedBy: string
-  onSubmit: (report: ConditionReport & { evidenceFiles: File[] }) => Promise<boolean>
+  session: string
+  onSubmit: (report: ReportInput) => Promise<void>
 }) {
   const [rating, setRating] = useState<ConditionRating>('good')
   const [notes, setNotes] = useState('')
@@ -63,15 +70,13 @@ export function ConditionDialog({
     setSubmitError('')
     try {
       await validateEvidence(evidenceFiles)
-      const saved = await onSubmit({
+      await onSubmit({
         rating,
         notes: notes.trim(),
         checklist: checked,
-        recordedAt: new Date().toISOString(),
-        recordedBy,
         evidenceFiles,
       })
-      if (saved) onOpenChange(false)
+      onOpenChange(false)
     } catch (error) {
       setSubmitError(error instanceof Error ? error.message : 'Could not save this condition report.')
     } finally {
@@ -81,15 +86,14 @@ export function ConditionDialog({
 
   return (
     <Dialog open={open} onOpenChange={saving ? undefined : onOpenChange}>
-      <DialogContent className="sm:max-w-lg">
-        <form onSubmit={submit} className="grid gap-4">
+      <DialogContent showCloseButton={!saving} className="grid-cols-1 p-4 sm:max-w-lg sm:p-6">
+        <form onSubmit={submit} onChange={() => setSubmitError('')} aria-busy={saving} className="grid min-w-0 grid-cols-1 gap-4">
           <DialogHeader>
-            <DialogTitle className="text-lg font-semibold">
-              {mode === 'out' ? 'Check out' : 'Check in'}: {resourceName}
+            <DialogTitle className="wrap-anywhere pr-7 text-lg font-semibold">
+              {mode === 'out' ? 'Check out' : 'Return'} {resourceName}
             </DialogTitle>
             <DialogDescription>
-              Record the condition of the resource {mode === 'out' ? 'before you start' : 'on return'}. This report is
-              stored with the booking.
+              {session}
             </DialogDescription>
           </DialogHeader>
 
@@ -99,7 +103,7 @@ export function ConditionDialog({
             </label>
             <NativeSelect
               id={`rating-${mode}`}
-              value={rating}
+              disabled={saving} value={rating}
               onChange={(e) => setRating(e.target.value as ConditionRating)}
             >
               {(Object.keys(CONDITION_LABEL) as ConditionRating[]).map((r) => (
@@ -110,16 +114,16 @@ export function ConditionDialog({
             </NativeSelect>
           </div>
 
-          <fieldset>
-            <legend className="mb-1.5 text-sm font-medium">Checklist</legend>
-            <div className="space-y-2">
+          <fieldset disabled={saving}>
+            <legend className="mb-1.5 text-sm font-medium">Select the checks you completed</legend>
+            <div className="space-y-1">
               {items.map((item) => (
-                <label key={item} className="flex cursor-pointer items-center gap-2.5 text-sm">
+                <label key={item} className="flex min-h-9 cursor-pointer items-center gap-2.5 text-sm">
                   <input
                     type="checkbox"
                     checked={checked.includes(item)}
                     onChange={() => toggle(item)}
-                    className="accent-teal size-4"
+                    className="accent-teal size-4 shrink-0"
                   />
                   {item}
                 </label>
@@ -129,11 +133,11 @@ export function ConditionDialog({
 
           <div>
             <label htmlFor={`notes-${mode}`} className="mb-1.5 block text-sm font-medium">
-              Notes <span className="text-ink-muted font-normal">(optional)</span>
+              Notes <span className="text-ink-muted font-normal">{rating === 'damaged' ? '(required)' : '(optional)'}</span>
             </label>
             <Textarea
               id={`notes-${mode}`}
-              value={notes}
+              maxLength={2000} disabled={saving} value={notes}
               onChange={(e) => setNotes(e.target.value)}
               placeholder="Anything the next user or the owner should know"
               rows={3}
@@ -151,7 +155,7 @@ export function ConditionDialog({
               multiple
               accept="image/jpeg,image/png,image/webp,application/pdf"
               onChange={(event) => setEvidenceFiles(Array.from(event.target.files ?? []))}
-              className="text-ink-muted block w-full text-sm file:mr-3 file:rounded-md file:border file:border-line file:bg-white file:px-3 file:py-1.5"
+              className="text-ink-muted block min-w-0 w-full max-w-full text-sm file:mr-3 file:rounded-md file:border file:border-line file:bg-white file:px-3 file:py-1.5"
             />
             <p className="text-ink-muted mt-1 text-xs">
               Up to 8 JPEG, PNG, WebP, or PDF files, 10 MB each.
@@ -162,11 +166,11 @@ export function ConditionDialog({
           {rating === 'damaged' && notes.trim().length < 10 ? <p role="status" className="text-ink-muted text-xs">Describe the damage in at least 10 characters.</p> : null}
           {submitError ? <p role="alert" className="text-status-rejected text-sm">{submitError}</p> : null}
 
-          <DialogFooter>
+          <DialogFooter className="-mx-4 -mb-4 sm:-mx-6 sm:-mb-6">
             <Button type="button" variant="outline" disabled={saving} onClick={() => onOpenChange(false)}>
               Cancel
             </Button>
-            <Button type="submit" disabled={saving || checked.length === 0 || (rating === 'damaged' && notes.trim().length < 10)}>{saving ? 'Saving…' : mode === 'out' ? 'Confirm check-out' : 'Confirm check-in'}</Button>
+            <Button type="submit" disabled={saving || checked.length === 0 || (rating === 'damaged' && notes.trim().length < 10)}>{saving ? 'Saving…' : mode === 'out' ? 'Confirm checkout' : 'Confirm return'}</Button>
           </DialogFooter>
         </form>
       </DialogContent>
