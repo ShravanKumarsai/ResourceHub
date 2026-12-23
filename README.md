@@ -52,17 +52,16 @@ resources, and favourites use Supabase-backed reads or mutations with their
 existing server authorization and database policies.
 
 The former shared browser demo store and seeded business records have been
-removed. Theme and navigation preferences may remain browser-local; they are
-not business records. Database errors are shown as errors rather than
-substituted with demo records.
+removed. This browser stores theme preferences, recent history and named
+shortlists. Database errors are shown explicitly.
 
 Availability conflict checks and waiting-list workflows require
 `20261101030000_availability_waiting_list.sql`. Until that migration is
 applied and verified, those controls report that they are unavailable; they
 do not fabricate queue positions or treat a failed query as an open slot.
-Booking creation continues to use the existing four-argument RPC unless the
-reservation-control flag is explicitly enabled after the corresponding schema
-is verified.
+Single bookings use the five-argument RPC with an idempotency key.
+Weekly requests and rescheduling use separate transactional functions.
+The database enforces limits and training checks. See the [operations guide](docs/OPERATIONS_RELEASE.md).
 
 Email and browser push delivery require the notification-delivery migration,
 provider configuration, and the protected scheduled endpoint. They are
@@ -71,8 +70,8 @@ In-app notifications remain separate from outbound delivery.
 
 ## Database migrations
 
-The ResourceHUB deployment includes the 18 migrations through
-`20261222124837_waiting_list_offers.sql`. See the [rollout verification](docs/SECURITY_REVIEW.md).
+The ResourceHUB deployment includes the 21 migrations through
+`20261223113334_search_resource_catalogue.sql`. See the [rollout verification](docs/SECURITY_REVIEW.md).
 For other environments, compare migration history and schema before applying
 pending migrations in timestamp order.
 
@@ -84,11 +83,6 @@ overlapping resources per user. Time intervals are half-open `[start, end)`;
 adjacent bookings do not overlap. It adds atomic idempotency, persistent rate
 limiting, and administrator-managed limits. The availability migration adds
 privacy-scoped conflict checks and persistent waiting-list operations.
-
-`RESERVATION_CONTROLS_ENABLED` defaults to disabled. Do not set it to `true`
-until the reservation-control migration and required predecessors have been
-applied and verified on the target database. The application otherwise keeps
-the existing booking RPC compatibility path.
 
 The archive/favourites migration preserves resources and booking history,
 prevents physical resource deletion, records archive/restore activity, and

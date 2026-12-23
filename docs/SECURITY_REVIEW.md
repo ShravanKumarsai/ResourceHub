@@ -1,9 +1,10 @@
 # ResourceHub security and rollout
 
-Codeverse-Hackathon → ResourceHUB records all 18 migrations, including
-`20261222124815_scope_evidence_access` and `20261222124837_waiting_list_offers`.
-The two migrations passed the 291 database assertions both with and without
-the original storage listing policy. The administrator concurrency test also passed.
+Codeverse-Hackathon → ResourceHUB records 21 migrations. The latest are
+`20261223105601_equipment_safeguards`, `20261223113324_fair_offers_and_scheduling`
+and `20261223113334_search_resource_catalogue`. The migration suite passed
+336 assertions across 12 files on disposable Supabase. The separate
+administrator concurrency test also passed. See the [operations guide](OPERATIONS_RELEASE.md).
 
 - Public image downloads still use bucket URLs. Anonymous clients do not need
   permission to list storage metadata. Access to submitted handover and
@@ -11,10 +12,13 @@ the original storage listing policy. The administrator concurrency test also pas
 - The booking trigger is enabled. The waiting-list RPC includes status and is
   executable by authenticated clients only among application users. The
   private notification event ledger has RLS enabled.
-- All public tables have RLS. Security Advisor reports eleven tables with
-  no row policy, one anonymous privileged statistics function and 29
-  authenticated privileged function signatures. The policy-free tables deny
-  direct access by default. Review grants when changing these functions.
+- All tables in `public` and `resourcehub_private` have RLS. Fifteen lack
+  row policies and deny direct access by default for ordinary users.
+  In the public schema, anonymous callers may execute one security-definer
+  function, `get_public_landing_stats`. Authenticated callers may execute 36
+  such signatures. Review these grants and the authorization checks inside
+  each function whenever changing them. Catalogue search runs as the caller.
+  The expiry worker is restricted to the service role among application roles.
 - Hosted Auth requires email confirmation. Supabase [leaked password
   protection](https://supabase.com/docs/guides/auth/password-security)
   requires Pro or higher. The project uses Free. Check the redirect allowlist
@@ -36,4 +40,6 @@ The screenshot names risk areas. It does not establish findings in this deployme
 | 13, 14 | Use platform randomness for request IDs and script nonces. Cron checks use timing-safe comparison. Public key validation rejects secret or service-role client configuration. |
 | 17, 18 | Render user content as text. No server XML parser or user-supplied template engine is needed. The app sets a nonce-based script policy, disallows framing and restricts notification destinations. |
 
-The database suite runs with disposable Postgres and compatible Auth and Storage tables. Full hosted account, object storage, email and push workflows still need staging verification.
+Local integration tests used disposable identities and private storage.
+External email and push delivery, hosted identity providers and manual
+assistive technology checks remain unverified.
