@@ -30,6 +30,15 @@ jobs:
         with:
           version: latest
       - run: supabase start -x studio,imgproxy,edge-runtime,logflare,vector,realtime,supavisor
+      # Use the disposable Supabase container's local TCP login for dblink.
+      # The CLI's postgres role cannot open passwordless worker sessions.
+      - name: Configure local concurrency test
+        run: |
+          sed -i 's/ user=postgres application_name=/ host=127.0.0.1 port=5432 user=postgres password=postgres application_name=/g' supabase/tests/reservation_controls_concurrency.test.sql
       - run: supabase test db
+      - name: Test concurrent membership decisions
+        env:
+          RESOURCEHUB_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:54322/postgres
+        run: node supabase/tests/concurrent_admin_invariant.mjs
       - if: always()
         run: supabase stop --no-backup

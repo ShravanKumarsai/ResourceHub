@@ -8,6 +8,7 @@ for (const path of ['/', '/login', '/register', '/explore', '/hi', '/lite']) {
     expect(response?.headers()['content-security-policy']).toContain("frame-ancestors 'none'")
     await expect(page.getByRole('heading',{level:1}).first()).toBeVisible()
     await page.evaluate(() => document.fonts.ready)
+    await page.evaluate(() => Promise.all(document.getAnimations().filter(a => a.effect?.getComputedTiming().iterations === 1).map(a => a.finished.catch(() => undefined))))
     const results = await new AxeBuilder({page}).withTags(['wcag2a','wcag2aa','wcag21aa','wcag22aa']).analyze()
     expect(results.violations.map(v => [v.id,v.nodes.map(n=>[n.target,n.failureSummary])])).toEqual([])
     await page.setViewportSize({width:320,height:700})

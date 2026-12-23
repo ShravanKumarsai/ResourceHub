@@ -211,7 +211,7 @@ export function ResourceCatalogue({
   )
 
   return (
-    <div className="grid gap-7 motion-safe:animate-in motion-safe:fade-in motion-safe:duration-300 lg:grid-cols-[248px_minmax(0,1fr)]">
+    <div className="grid gap-7 lg:grid-cols-[248px_minmax(0,1fr)]">
       <aside className="hidden lg:block" aria-label="Filters">
         <div className="border-line bg-card sticky top-24 max-h-[calc(100dvh-7rem)] overflow-y-auto rounded-2xl border px-5 pb-5">
           <div className="border-line-muted bg-card sticky top-0 z-10 mb-4 flex items-center justify-between border-b py-4">
