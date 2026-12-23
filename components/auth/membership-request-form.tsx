@@ -60,7 +60,7 @@ export function MembershipRequestForm({ institutions }: { institutions: Institut
         disabled={isSubmitting}
       >
         <option value="student">Student / Researcher</option>
-        <option value="resource_owner">Resource Manager</option>
+        <option value="resource_owner">Equipment manager</option>
       </NativeSelect>
       {state.message ? (
         <p

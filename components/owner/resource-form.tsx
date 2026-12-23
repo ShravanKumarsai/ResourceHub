@@ -1,5 +1,6 @@
 'use client'
 
+import { validateUpload } from '@/lib/uploads/validate'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { useEffect, useMemo, useRef, useState } from 'react'
@@ -23,35 +24,7 @@ const lines = (value: string) =>
     .map((line) => line.trim())
     .filter(Boolean)
 
-const ACCEPTED_IMAGE_TYPES = ['image/png', 'image/jpeg', 'image/webp']
-
 const normalizeCategoryValue = (value: string) => value.replace(/\s+/g, ' ').trim()
-
-function hasValidImageSignature(header: Uint8Array, type: string) {
-  if (type === 'image/png') {
-    return header.length >= 8 && header[0] === 0x89 && header[1] === 0x50 && header[2] === 0x4e && header[3] === 0x47
-  }
-
-  if (type === 'image/jpeg') {
-    return header.length >= 2 && header[0] === 0xff && header[1] === 0xd8
-  }
-
-  if (type === 'image/webp') {
-    return (
-      header.length >= 12 &&
-      header[0] === 0x52 &&
-      header[1] === 0x49 &&
-      header[2] === 0x46 &&
-      header[3] === 0x46 &&
-      header[8] === 0x57 &&
-      header[9] === 0x45 &&
-      header[10] === 0x42 &&
-      header[11] === 0x50
-    )
-  }
-
-  return false
-}
 
 function Field({
   id,
@@ -141,33 +114,12 @@ export function ResourceForm({
       return
     }
 
-    const mime = file.type.toLowerCase()
-    if (!ACCEPTED_IMAGE_TYPES.includes(mime)) {
-      setSelectedFile(null)
-      setFileError('Only PNG, JPEG, and WebP images are supported.')
-      if (fileInputRef.current) fileInputRef.current.value = ''
-      return
-    }
-
-    if (file.size > 5 * 1024 * 1024) {
-      setSelectedFile(null)
-      setFileError('Image files must be 5 MB or smaller.')
-      if (fileInputRef.current) fileInputRef.current.value = ''
-      return
-    }
-
     setValidatingImage(true)
     try {
-      const header = new Uint8Array(await file.slice(0, 12).arrayBuffer())
-      if (!hasValidImageSignature(header, mime) || header.length === 0) {
-        throw new Error('Invalid image content.')
-      }
-
-      const bitmap = await createImageBitmap(file)
-      bitmap.close()
-    } catch {
+      await validateUpload(file, 'resource')
+    } catch (error) {
       setSelectedFile(null)
-      setFileError('The selected file is not a valid PNG, JPEG, or WebP image.')
+      setFileError(error instanceof Error ? error.message : 'The selected image cannot be read.')
       if (fileInputRef.current) fileInputRef.current.value = ''
       return
     } finally {
@@ -400,7 +352,7 @@ export function ResourceForm({
               <span className="text-sm font-medium">Upload an image from your device</span>
               <span className="text-ink-muted text-xs">PNG, JPEG or WebP · up to 5 MB</span>
             </label>
-            {fileError ? <p className="text-status-rejected mt-3 text-xs">{fileError}</p> : null}
+            {fileError ? <p role="alert" className="text-status-rejected mt-3 text-xs">{fileError}</p> : null}
             {(selectedFile || resource?.imagePath) ? (
               <div className="mt-3 flex items-center justify-between gap-3 rounded-lg border border-line bg-white px-3 py-2 text-sm">
                 <span className="truncate">{selectedFile ? selectedFile.name : 'Current image'}</span>

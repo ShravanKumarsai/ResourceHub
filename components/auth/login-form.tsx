@@ -3,10 +3,10 @@
 import Link from 'next/link'
 import { useState } from 'react'
 import { ArrowRight, Eye, EyeOff } from 'lucide-react'
-import { RolePicker } from '@/components/auth/role-picker'
+import { Button } from '@/components/ui/button'
 import { ProgressButton } from '@/components/app/action-progress'
 import { Input } from '@/components/ui/input'
-import type { WorkspaceId } from '@/lib/auth/access'
+import { withResource, type WorkspaceId } from '@/lib/auth/access'
 import { createClient } from '@/lib/supabase/client'
 
 export function LoginForm({
@@ -14,13 +14,16 @@ export function LoginForm({
   resource,
   verificationFailed,
   configured,
+  google,
+  microsoft,
 }: {
-  initialWorkspace: WorkspaceId
+  initialWorkspace?: WorkspaceId
   resource?: string
   verificationFailed: boolean
   configured: boolean
+  google: boolean
+  microsoft: boolean
 }) {
-  const [workspace, setWorkspace] = useState(initialWorkspace)
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [visible, setVisible] = useState(false)
@@ -37,6 +40,29 @@ export function LoginForm({
     setSent(false)
     setError('')
     setRecovering(!recovering)
+  }
+
+  async function signInWithProvider(provider: 'google' | 'azure') {
+    if (pending || !configured) return
+    setPending(true)
+    setError('')
+    try {
+      // Use the same exact PKCE callback URL as email signup.
+      const { error, data } = await createClient().auth.signInWithOAuth({
+        provider,
+        options: {
+          redirectTo: new URL('/auth/callback', window.location.origin).href,
+          scopes: provider === 'azure' ? 'email' : undefined,
+          skipBrowserRedirect: true,
+        },
+      })
+      if (error || !data.url) throw error
+      document.cookie = `rh_oauth_resource=${resource ?? ''}; Path=/auth/callback; Max-Age=${resource ? 600 : 0}; SameSite=Lax${location.protocol === 'https:' ? '; Secure' : ''}`
+      window.location.assign(data.url)
+    } catch {
+      setError('Could not start institutional sign-in. Try again or use your password.')
+      setPending(false)
+    }
   }
 
   async function onSubmit(event: React.FormEvent<HTMLFormElement>) {
@@ -76,10 +102,11 @@ export function LoginForm({
         return
       }
 
-      const params = new URLSearchParams({ workspace })
-      if (resource && workspace === 'student') params.set('resource', resource)
+      const params = new URLSearchParams()
+      if (initialWorkspace) params.set('workspace', initialWorkspace)
+      if (resource) params.set('resource', resource)
       // Discard prefetched data from the previous session before entering a workspace.
-      window.location.replace(`/auth/workspace?${params}`)
+      window.location.replace(params.size ? `/auth/workspace?${params}` : '/auth/workspace')
     } catch {
       setError('Could not reach the authentication service. Please try again.')
     } finally {
@@ -103,13 +130,26 @@ export function LoginForm({
         </p>
       ) : (
         <form onSubmit={onSubmit} className="mt-6 space-y-5">
-          {!recovering ? (
-            <RolePicker value={workspace} onChange={setWorkspace} disabled={pending} />
-          ) : null}
+          {!recovering && (google || microsoft) && (
+            <div className="grid gap-2">
+              {google && (
+                <Button type="button" size="lg" variant="outline" disabled={!configured || pending} onClick={() => void signInWithProvider('google')}>
+                  Continue with Google
+                </Button>
+              )}
+              {microsoft && (
+                <Button type="button" size="lg" variant="outline" disabled={!configured || pending} onClick={() => void signInWithProvider('azure')}>
+                  Continue with Microsoft
+                </Button>
+              )}
+              <span className="mt-2 text-center text-xs text-ink-muted">or sign in with email</span>
+            </div>
+          )}
           <div>
             <label htmlFor="login-email" className="mb-1.5 block text-sm font-medium">Email address</label>
             <Input
               id="login-email"
+              name="email"
               type="email"
               autoComplete="username"
               maxLength={254}
@@ -123,13 +163,14 @@ export function LoginForm({
             <div>
               <div className="mb-1.5 flex items-center justify-between">
                 <label htmlFor="login-password" className="text-sm font-medium">Password</label>
-                <button type="button" className="text-teal text-[13px] hover:underline" onClick={changeMode} disabled={pending}>
+                <button type="button" className="min-h-11 text-teal text-[13px] hover:underline" onClick={changeMode} disabled={pending}>
                   Forgot password?
                 </button>
               </div>
               <div className="relative">
                 <Input
                   id="login-password"
+                  name="password"
                   type={visible ? 'text' : 'password'}
                   autoComplete="current-password"
                   className="h-11 pr-11"
@@ -167,7 +208,7 @@ export function LoginForm({
             Back to login
           </button>
         ) : (
-          <>New to ResourceHub? <Link href="/register" className="text-teal font-medium hover:underline">Create an account</Link></>
+          <>New to ResourceHub? <Link href={withResource('/register', resource)} className="text-teal font-medium hover:underline">Create an account</Link></>
         )}
       </p>
     </div>

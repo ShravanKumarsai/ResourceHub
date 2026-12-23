@@ -180,3 +180,14 @@
     transition-duration: 0.01ms !important;
   }
 }
+
+@media (forced-colors: active) {
+  :focus-visible { outline: 3px solid Highlight !important; }
+  button[aria-pressed=true], [aria-current=page] { border: 2px solid Highlight; }
+}
+@media print {
+  body:has(.print-label a) * { visibility: hidden; }
+  body:has(.print-label a) .print-label,
+  body:has(.print-label a) .print-label * { visibility: visible; }
+  body:has(.print-label a) .print-label { position: absolute; inset: 0 auto auto 0; width: 80mm; }
+}

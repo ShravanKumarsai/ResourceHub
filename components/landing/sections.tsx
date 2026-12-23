@@ -8,8 +8,8 @@ import {
 } from 'lucide-react'
 import { ResourceCard } from '@/components/resource-card'
 import { buttonVariants } from '@/components/ui/button'
-import { listListedResources } from '@/lib/resources/queries'
-import type { Resource } from '@/lib/types'
+import { getLandingInventory } from '@/lib/resources/queries'
+import { RecentlyViewed } from '@/components/explore/recent'
 import { cn } from '@/lib/utils'
 
 function SectionHeading({
@@ -35,10 +35,8 @@ function SectionHeading({
 }
 
 export async function LiveResourceShowcase() {
-  let resources: Resource[]
-  try {
-    resources = await listListedResources(3)
-  } catch {
+  const inventory = await getLandingInventory()
+  if (!inventory) {
     return (
       <section className="container-page py-16 lg:py-20" aria-labelledby="resource-error-heading">
         <div className="border-line rounded-xl border bg-white p-6" role="alert">
@@ -57,7 +55,7 @@ export async function LiveResourceShowcase() {
     )
   }
 
-  const featured = resources.slice(0, 3)
+  const featured = inventory.resources.slice(0, 3)
   return (
     <section className="py-16">
       <div className="container-page">
@@ -65,7 +63,7 @@ export async function LiveResourceShowcase() {
           <SectionHeading
             eyebrow="Featured resources"
             title="Recently listed equipment"
-            description="Every listing shows specifications, eligibility, training, and approval rules before you request time."
+            description="Compare locations, costs and approval rules. Check with the lab if training or safety details are missing."
           />
           <Link href="/explore" className={buttonVariants({ variant: 'outline' })}>
             Explore catalogue
@@ -73,7 +71,7 @@ export async function LiveResourceShowcase() {
           </Link>
         </div>
         {featured.length ? (
-          <div className="mt-8 grid gap-5 md:grid-cols-2 lg:grid-cols-3">
+          <div className={cn("mt-8 grid gap-5 md:grid-cols-2", featured.length > 2 && "lg:grid-cols-3")}>
             {featured.map((resource) => (
               <ResourceCard
                 key={resource.id}
@@ -87,6 +85,7 @@ export async function LiveResourceShowcase() {
             No public resource listings are available yet.
           </p>
         )}
+        <RecentlyViewed />
       </div>
     </section>
   )
@@ -95,7 +94,7 @@ export async function LiveResourceShowcase() {
 export function ResourceShowcaseLoading() {
   return (
     <section className="container-page py-16 lg:py-20" aria-busy="true">
-      <div className="grid gap-5 md:grid-cols-3" aria-label="Loading listings">{[1,2,3].map(i => <div key={i} className="h-72 animate-pulse rounded-xl bg-surface" />)}</div>
+      <div className="grid gap-5 md:grid-cols-3" role="status" aria-label="Loading listings">{[1,2,3].map(i => <div key={i} className="h-72 animate-pulse rounded-xl bg-surface" />)}</div>
     </section>
   )
 }
@@ -104,7 +103,7 @@ const GOVERNANCE = [
   {
     icon: ShieldCheck,
     title: 'Eligibility and training requirements',
-    body: 'Each resource states who can book and which inductions are required before approval.',
+    body: 'Check the lab’s eligibility and induction rules before requesting time.',
   },
   {
     icon: History,

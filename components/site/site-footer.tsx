@@ -25,6 +25,8 @@ const COLUMNS = [
       { href: '/#about', label: 'About' },
       { href: '/#categories', label: 'Equipment categories' },
       { href: '/#how-it-works', label: 'Booking guide' },
+      { href: '/lite', label: 'Low-data catalogue' },
+      { href: '/hi', label: 'हिन्दी में खोजें' },
     ],
   },
 ]
@@ -48,7 +50,7 @@ export function SiteFooter() {
             <ul className="mt-4 space-y-2.5">
               {col.links.map((l) => (
                 <li key={l.label}>
-                  <Link href={l.href} className="text-sm text-white/85 hover:text-white hover:underline">
+                  <Link href={l.href} lang={l.href === '/hi' ? 'hi' : undefined} className="text-sm text-white/85 hover:text-white hover:underline">
                     {l.label}
                   </Link>
                 </li>

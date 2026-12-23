@@ -1,0 +1,47 @@
+name: ResourceHub checks
+on:
+  pull_request:
+  push:
+    branches: [main, 'codex/**']
+permissions:
+  contents: read
+jobs:
+  application:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - uses: pnpm/action-setup@v4
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm typecheck
+      - run: pnpm test
+      - run: pnpm build
+      - run: pnpm exec playwright install --with-deps chromium
+      - run: pnpm exec playwright test
+  database:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: supabase/setup-cli@v1
+        with:
+          version: latest
+      - run: supabase start -x studio,imgproxy,edge-runtime,logflare,vector,realtime,supavisor
+      # Use the disposable Supabase container's local TCP login for dblink.
+      # The CLI's postgres role cannot open passwordless worker sessions.
+      - name: Configure local concurrency test
+        run: |
+          # Loopback uses trust in the CLI image. dblink needs a password-authenticated session.
+          database=$(docker ps --filter 'name=supabase_db_' --format '{{.Names}}')
+          test "$database" = "supabase_db_ResourceHub-improved"
+          sed -i "s/ user=postgres application_name=/ host=$database port=5432 user=postgres password=postgres application_name=/g" supabase/tests/reservation_controls_concurrency.test.sql
+      - run: supabase test db
+      - name: Test concurrent membership decisions
+        env:
+          RESOURCEHUB_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:54322/postgres
+        run: node supabase/tests/concurrent_admin_invariant.mjs
+      - if: always()
+        run: supabase stop --no-backup

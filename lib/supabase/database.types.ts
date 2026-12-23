@@ -211,9 +211,9 @@ export type Database = {
         Partial<{ incident_id: string; institution_id: string; actor_id: string | null; from_status: string | null; to_status: string; note: string; created_at: string }>
       >
       waiting_list_entries: Table<
-        { id: string; institution_id: string; resource_id: string; requester_membership_id: string; requester_user_id: string; starts_at: string; ends_at: string; status: string; created_at: string; updated_at: string },
-        { id?: string; institution_id: string; resource_id: string; requester_membership_id: string; requester_user_id: string; starts_at: string; ends_at: string; status?: string; created_at?: string; updated_at?: string },
-        Partial<{ institution_id: string; resource_id: string; requester_membership_id: string; requester_user_id: string; starts_at: string; ends_at: string; status: string; updated_at: string }>
+        { id: string; institution_id: string; resource_id: string; requester_membership_id: string; requester_user_id: string; starts_at: string; ends_at: string; status: string; created_at: string; updated_at: string; offer_expires_at: string | null },
+        { id?: string; institution_id: string; resource_id: string; requester_membership_id: string; requester_user_id: string; starts_at: string; ends_at: string; status?: string; created_at?: string; updated_at?: string; offer_expires_at?: string | null },
+        Partial<{ institution_id: string; resource_id: string; requester_membership_id: string; requester_user_id: string; starts_at: string; ends_at: string; status: string; updated_at: string; offer_expires_at: string | null }>
       >
       activity_events: Table<
         { id: string; institution_id: string; actor_id: string | null; resource_id: string | null; booking_id: string | null; incident_id: string | null; event_type: string; summary: string; metadata: Json; created_at: string },
@@ -243,6 +243,18 @@ export type Database = {
     }
     Views: Record<string, never>
     Functions: {
+      training_tasks: { Args: { p_manager: boolean }; Returns: { resource_id: string; title: string; action_needed: string }[] }
+      search_resource_catalogue: { Args: { filters: Json }; Returns: Json }
+      equipment_operations: { Args: { p_id: string; p_action?: string; p_payload?: Json }; Returns: Json }
+      process_waiting_list_expiry: { Args: Record<PropertyKey, never>; Returns: number }
+      booking_hours: { Args: { p_institution_id: string }; Returns: {opening_hour: number; closing_hour: number; step_minutes: number; hold_minutes: number}[] }
+      set_booking_hours: { Args: { p_institution_id: string; p_open: number; p_close: number; p_step: number; p_hold: number }; Returns: undefined }
+      resource_day_slots: {
+        Args: { p_resource_id: string; p_day?: string }
+        Returns: { zone: string; day: string; today: string; label: string; end_label: string; starts_at: string; ends_at: string; state: string }[]
+      }
+      reschedule_resource_booking: { Args: { p_booking_id: string; p_resource_id: string; p_starts_at: string; p_ends_at: string; p_purpose: string }; Returns: string }
+      request_weekly_sessions: { Args: {p_resource_id: string; p_starts_at: string; p_ends_at: string; p_purpose: string; p_keys: string[]}; Returns: string }
       request_resource_booking: { Args: { p_resource_id: string; p_starts_at: string; p_ends_at: string; p_purpose: string; p_idempotency_key?: string }; Returns: string }
       get_institution_reservation_limits: { Args: { p_institution_id: string }; Returns: { max_active_reservations_per_user: number; max_concurrent_resources_per_user: number }[] }
       set_institution_reservation_limits: { Args: { p_institution_id: string; p_max_active_reservations: number; p_max_concurrent_resources: number }; Returns: undefined }
@@ -280,6 +292,10 @@ export type Database = {
           ends_at: string
           created_at: string
           queue_position: number | null
+          offer_expires_at: string | null
+          local_date: string
+          local_start: string
+          local_end: string
           status?: 'waiting' | 'offered'
         }[]
       }

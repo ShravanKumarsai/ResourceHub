@@ -1,4 +1,4 @@
-import type { Availability, Resource } from '@/lib/types'
+import type { Availability } from '@/lib/types'
 
 export const PAGE_SIZE = 12
 export const QUERY_LIMIT = 160
@@ -16,7 +16,7 @@ export interface Filters {
 
 export function readFilters(params: Pick<URLSearchParams, 'get' | 'getAll'>): Filters {
   const values = (key: string) =>
-    [...new Set(params.getAll(key).map((s) => s.trim()).filter(Boolean))]
+    [...new Set(params.getAll(key).map((s) => s.trim()).filter(Boolean))].slice(0, 40)
   const cost = params.get('cost')
   const sort = params.get('sort')
   const page = Number(params.get('page'))
@@ -29,7 +29,7 @@ export function readFilters(params: Pick<URLSearchParams, 'get' | 'getAll'>): Fi
     ),
     cost: cost === 'free' || cost === 'paid' ? cost : 'any',
     sort: sort === 'name' || sort === 'availability' || sort === 'price' ? sort : 'relevance',
-    page: Number.isSafeInteger(page) && page > 0 ? page : 1,
+    page: Number.isSafeInteger(page) && page > 0 && page <= 99_999_999 ? page : 1,
   }
 }
 
@@ -51,68 +51,34 @@ export function catalogueHref(path: string, from?: string | string[]) {
   return query ? `${path}?${query}` : path
 }
 
-function fold(text: string) {
-  return text.normalize('NFKD').replace(/\p{M}/gu, '').toLowerCase().replace(/\s+/g, ' ').trim()
+
+// Common ways researchers phrase a task. Keep specific terms, model numbers
+// and quoted equipment names intact. Results always come from public listings.
+export function interpretSearch(filters: Filters): Filters {
+  const typed = filters.q.trim()
+  if (typed.startsWith('"') && typed.endsWith('"') && typed.length > 2) {
+    return { ...filters, q: typed.slice(1,-1) }
+  }
+  let q = typed.replace(/^(?:i (?:need|want|am looking for)|find(?: me)?|show me|where can i (?:find|book|use)|looking for)\s+/i,'')
+    .replace(/^(?:a |an |the )?(?:machine|tool|equipment|lab|space) (?:to|for)\s+/i, '')
+    .replace(/^(?:a|an|the)\s+/i,'')
+  let { cost, availability } = filters
+  if (cost === 'any' && /^(?:free|no charge)(?:\s+|$)/i.test(q)) {
+    cost = 'free'
+    q = q.replace(/^(?:free|no charge)\s*/i, '')
+  }
+  if (!availability.length && /^available(?:\s+|$)/i.test(q)) {
+    availability = ['available']
+    q = q.replace(/^available\s*/i, '')
+  }
+  return { ...filters, q, cost, availability }
 }
 
-export function indexCatalogue(resources: Resource[]) {
-  return resources.filter((r) => r.listed && !r.archivedAt).map((resource) => {
-    const name = fold(resource.name)
-    const category = fold(resource.category)
-    const details = fold([
-      resource.institution, resource.description, resource.location, ...resource.highlights,
-      ...resource.specs.map(({ label, value }) => `${label} ${value}`),
-    ].join(' '))
-    return { resource, name, category, details }
-  })
-}
-
-export function searchCatalogue(index: ReturnType<typeof indexCatalogue>, filters: Filters) {
-  const query = fold(filters.q)
-  const terms = query ? [...new Set(query.split(' '))] : []
-  const matches: { resource: Resource; score: number }[] = []
-  // Count each facet against the other active filters, so adding a sibling option still works.
-  const categories = new Map<string, number>()
-  const institutions = new Map<string, number>()
-  const availability = new Map<string, number>()
-  const count = (counts: Map<string, number>, key: string) => counts.set(key, (counts.get(key) ?? 0) + 1)
-
-  for (const { resource, name, category, details } of index) {
-    if (filters.cost === 'free' && resource.hourlyRate !== 0) continue
-    if (filters.cost === 'paid' && resource.hourlyRate <= 0) continue
-    if (!terms.every((term) => name.includes(term) || category.includes(term) || details.includes(term))) continue
-
-    const inCategory = !filters.categories.length || filters.categories.includes(resource.category)
-    const inInstitution = !filters.institutions.length || filters.institutions.includes(resource.institution)
-    const hasAvailability = !filters.availability.length || filters.availability.includes(resource.availability)
-    if (inInstitution && hasAvailability) count(categories, resource.category)
-    if (inCategory && hasAvailability) count(institutions, resource.institution)
-    if (inInstitution && inCategory) count(availability, resource.availability)
-    if (!(inCategory && inInstitution && hasAvailability)) continue
-
-    // Stable sort keeps the newest listing first for ties and blank searches.
-    const score = !query ? 0 : name === query ? 5 : name.startsWith(query) ? 4
-      : name.includes(query) ? 3 : terms.every((term) => name.includes(term)) ? 2
-      : category.includes(query) ? 1 : 0
-    matches.push({ resource, score })
-  }
-  matches.sort((a, b) => {
-    switch (filters.sort) {
-      case 'name': return a.resource.name.localeCompare(b.resource.name, 'en', { numeric: true })
-      case 'availability': return AVAILABILITY.indexOf(a.resource.availability) - AVAILABILITY.indexOf(b.resource.availability)
-      case 'price': return a.resource.hourlyRate - b.resource.hourlyRate
-      default: return b.score - a.score
-    }
-  })
-
-  const pageCount = Math.max(1, Math.ceil(matches.length / PAGE_SIZE))
-  const page = Math.min(filters.page, pageCount)
-  const start = (page - 1) * PAGE_SIZE
-  return {
-    counts: { categories, institutions, availability },
-    resources: matches.slice(start, start + PAGE_SIZE).map((m) => m.resource),
-    total: matches.length,
-    page,
-    pageCount,
-  }
+export type Facet = [string, number]
+export type SearchPage = {
+  categories: Facet[]
+  institutions: Facet[]
+  availability: Facet[]
+  page: number
+  total: number
 }

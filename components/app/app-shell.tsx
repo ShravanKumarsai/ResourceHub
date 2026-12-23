@@ -131,14 +131,16 @@ function Breadcrumbs({ role }: { role: Role }) {
   const pathname = usePathname()
   const segments = pathname.split('/').filter(Boolean).slice(1)
   const labels: Record<string, string> = {
-    dashboard: role === 'owner' ? 'Overview' : 'Dashboard',
+    dashboard: role === 'student' ? 'Home' : 'Overview',
     notifications: 'Notifications',
     explore: 'Explore resources',
     bookings: 'My bookings',
-    handover: role === 'owner' ? 'Handover' : 'Check-in / Check-out',
+    handover: role === 'owner' ? 'Handover' : 'Collect & return',
     incidents: role === 'owner' ? 'Incidents' : role === 'institution' ? 'Institution incidents' : 'Incident reports',
+    settings: 'Booking rules',
+    saved: 'Saved',
     activity: role === 'owner' ? 'Activity' : role === 'institution' ? 'Activity history' : 'Activity history',
-    profile: role === 'owner' ? 'My Profile' : 'Profile',
+    profile: 'Account',
     resources: role === 'owner' ? 'My Resources' : 'My resources',
     requests: role === 'owner' ? 'Booking Requests' : 'Booking requests',
     new: 'Add resource',
@@ -199,7 +201,10 @@ export function AppShell({
     return () => window.removeEventListener('keydown', shortcut)
   }, [])
   const user = identity
-  const other: Role = role === 'student' ? 'owner' : role === 'owner' ? 'student' : 'student'
+  useEffect(() => {
+    const workspace = { student: 'student', owner: 'resource_manager', institution: 'institution_admin' }[role]
+    document.cookie = `rh_workspace=${userId}:${workspace}; Path=/auth/workspace; Max-Age=2592000; SameSite=Lax${location.protocol === 'https:' ? '; Secure' : ''}`
+  }, [role, userId])
   const [unreadCount, setUnreadCount] = useState(0)
   const [sidebarOpen, setSidebarOpen] = useState(true)
 
@@ -248,6 +253,9 @@ export function AppShell({
 
   return (
     <SidebarProvider open={sidebarOpen} onOpenChange={setSidebarOpen} className="bg-canvas">
+      <a className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:rounded-lg focus:bg-card focus:p-3" href="#main">
+        Skip to main content
+      </a>
       <Dialog open={palette} onOpenChange={open => { setPalette(open); if (!open) setQuery('') }}>
         <DialogContent className="sm:max-w-lg">
           <DialogTitle>Search workspace</DialogTitle>
@@ -289,7 +297,7 @@ export function AppShell({
 
       <SidebarInset className="min-w-0 bg-transparent">
           <header className="border-line sticky top-0 z-20 flex h-16 items-center gap-3 border-b bg-white/80 px-4 backdrop-blur-xl sm:px-6 lg:px-8">
-            <SidebarTrigger className="md:hidden" aria-label="Open navigation" />
+            <SidebarTrigger className="size-11 md:hidden" aria-label="Open navigation" />
 
             <div className="hidden items-center gap-2 rounded-full border border-line bg-surface/80 px-2.5 py-1.5 md:flex">
               <LayoutDashboard className="size-3.5 text-teal" aria-hidden="true" />
@@ -299,7 +307,7 @@ export function AppShell({
             <Breadcrumbs role={role} />
 
             <div className="ml-auto flex items-center gap-2">
-              <Button type="button" variant="outline" size="sm" aria-label="Search workspace" onClick={() => setPalette(true)} className="gap-2 [&_span]:max-sm:hidden">
+              <Button type="button" variant="outline" size="sm" aria-label="Search workspace" onClick={() => setPalette(true)} className="gap-2 max-md:size-11 [&_span]:max-sm:hidden">
                 <Search className="size-4" aria-hidden="true" />
                 <span>Search</span>
                 <span className="rounded border border-line bg-white/70 px-1 text-[10px] font-semibold text-ink-muted">⌘K</span>
@@ -308,7 +316,7 @@ export function AppShell({
               <Link
                 href={`/${role}/notifications`}
                 aria-label={`Notifications${unreadCount ? `, ${unreadCount} unread` : ''}`}
-                className="text-ink-muted hover:bg-surface hover:text-navy relative flex size-10 items-center justify-center rounded-md"
+                className="text-ink-muted hover:bg-surface hover:text-navy relative flex size-11 items-center justify-center rounded-md"
               >
                 <Bell className="size-5" />
                 {unreadCount > 0 && (
@@ -319,10 +327,10 @@ export function AppShell({
               </Link>
 
               <DropdownMenu>
-                <DropdownMenuTrigger className="hover:bg-surface focus-visible:ring-teal flex items-center gap-2.5 rounded-md py-1 pr-2 pl-1 focus-visible:ring-2 focus-visible:outline-none">
+                <DropdownMenuTrigger aria-label="Account and workspaces" className="min-h-11 min-w-11 hover:bg-surface focus-visible:ring-teal flex items-center gap-2.5 rounded-md py-1 pr-2 pl-1 focus-visible:ring-2 focus-visible:outline-none">
                   <Avatar initials={user.initials} />
-                  <span className="hidden text-left sm:block">
-                    <span className="block text-[13px] leading-4 font-semibold text-navy">{user.name}</span>
+                  <span className="hidden max-w-44 text-left lg:block">
+                    <span className="block truncate text-[13px] leading-4 font-semibold text-navy">{user.name}</span>
                     <span className="text-ink-muted block text-xs leading-4">{ROLE_LABEL[role]}</span>
                   </span>
                 </DropdownMenuTrigger>
@@ -341,12 +349,10 @@ export function AppShell({
                     <UserRound className="size-4" />
                     Profile
                   </DropdownMenuItem>
-                  {role !== 'institution' ? (
-                    <DropdownMenuItem render={<Link href={`/${other}/dashboard`} className="flex items-center gap-2" />}>
-                      <Repeat className="size-4" />
-                      Switch to {other === 'owner' ? 'resource owner' : 'student'} view
-                    </DropdownMenuItem>
-                  ) : null}
+                  <DropdownMenuItem render={<Link href="/auth/workspace?choose=1" className="flex items-center gap-2" />}>
+                    <Repeat className="size-4" />
+                    Switch workspace
+                  </DropdownMenuItem>
                   <DropdownMenuSeparator />
                   <DropdownMenuItem onClick={() => setPalette(true)} className="text-ink-muted">
                     <Command className="size-4" />
@@ -358,10 +364,71 @@ export function AppShell({
             </div>
           </header>
 
-          <main id="main" className="mx-auto w-full max-w-[1440px] px-4 py-6 sm:px-6 sm:py-8 lg:px-8">
+          <main id="main" tabIndex={-1} className={cn(
+            'mx-auto w-full max-w-[1440px] scroll-mt-16 px-4 py-6 outline-none sm:px-6 sm:py-8 lg:px-8',
+            role === 'student' && 'max-md:pb-[calc(6rem+env(safe-area-inset-bottom))] max-md:[&_:focus]:scroll-mb-28',
+          )}>
+            {role === 'student' && <StudentSubnav />}
             {children}
           </main>
+          {role === 'student' && <StudentMobileNavigation />}
       </SidebarInset>
     </SidebarProvider>
+  )
+}
+
+function StudentSubnav() {
+  const pathname = usePathname()
+  const [workspace, shortcuts] = NAV.student
+  const tabs = [
+    [workspace.items[2], shortcuts.items[0], shortcuts.items[1]],
+    [workspace.items[4], shortcuts.items[2]],
+  ].find(group => group.some(item => item.href === pathname))
+  if (!tabs) return null
+  return (
+    <nav aria-label="Related pages" className="mb-5 flex flex-wrap gap-1 border-b border-line pb-2">
+      {tabs.map(item => (
+        <Link
+          key={item.href} href={item.href} aria-current={pathname === item.href ? 'page' : undefined}
+          className={cn(
+            'inline-flex min-h-11 items-center rounded-xl px-3 text-sm font-medium',
+            pathname === item.href ? 'bg-teal-soft text-teal' : 'text-ink-muted hover:bg-surface',
+          )}
+        >
+          {item.href === '/student/incidents' ? 'Incidents' : item.label}
+        </Link>
+      ))}
+    </nav>
+  )
+}
+
+function StudentMobileNavigation() {
+  const segment = usePathname().split('/')[2]
+  const active = ['handover', 'incidents'].includes(segment)
+    ? 'bookings'
+    : ['activity', 'notifications'].includes(segment) ? 'profile' : segment
+  return (
+    <nav
+      aria-label="Student shortcuts"
+      className="fixed inset-x-0 bottom-0 z-20 grid grid-cols-5 border-t border-line bg-card/95 px-1 pb-[env(safe-area-inset-bottom)] shadow-[0_-3px_20px_#06282009] backdrop-blur-lg md:hidden"
+    >
+      {NAV.student[0].items.map(({ href, icon: Icon, label }) => {
+        const current = href === '/student/' + active
+        return (
+          <Link
+            key={href} href={href} aria-current={current ? 'location' : undefined}
+            className={cn(
+              'flex min-h-16 flex-col items-center justify-center gap-1 rounded-xl px-0.5 text-center text-[11px] font-medium focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-teal motion-safe:transition-colors',
+              current ? 'font-semibold text-teal' : 'text-ink-muted',
+            )}
+          >
+            <span className={cn('rounded-full px-3 py-1 motion-safe:transition-colors', current && 'bg-teal-soft')}>
+              <Icon className="size-5" aria-hidden />
+            </span>
+            {label}
+          </Link>
+        )
+      })}
+    </nav>
   )
 }

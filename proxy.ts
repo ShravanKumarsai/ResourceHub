@@ -4,7 +4,7 @@ import { getOptionalSupabaseConfig } from './lib/supabase/config'
 
 export async function proxy(request: NextRequest) {
   const nonce = Buffer.from(crypto.randomUUID()).toString("base64")
-  const policy = `script-src 'self' 'nonce-${nonce}' 'strict-dynamic' ${process.env.NODE_ENV === "development" ? "'unsafe-eval'" : ""}; object-src 'none'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'`
+  const policy = `script-src 'self' 'nonce-${nonce}' 'strict-dynamic' ${process.env.NODE_ENV === "development" ? "'unsafe-eval'" : ""}; worker-src 'self'; object-src 'none'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'`
   request.headers.set("Content-Security-Policy", policy)
   const headers = new Headers({ "Content-Security-Policy": policy })
   const config = getOptionalSupabaseConfig()

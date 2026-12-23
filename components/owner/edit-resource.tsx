@@ -1,3 +1,5 @@
+import { AssetOperations, EquipmentLabel } from '@/components/resource/asset-operations'
+import { readEquipment } from '@/lib/asset-operations'
 import Link from 'next/link'
 import { SearchX } from 'lucide-react'
 import { ResourceForm } from '@/components/owner/resource-form'
@@ -5,7 +7,7 @@ import { EmptyState } from '@/components/page-header'
 import { buttonVariants } from '@/components/ui/button'
 import type { Resource, ResourceOwnerMembership } from '@/lib/types'
 
-export function EditResource({
+export async function EditResource({
   resource,
   ownerMemberships,
   resourceCategories,
@@ -28,5 +30,9 @@ export function EditResource({
       />
     )
   }
-  return <ResourceForm resource={resource} ownerMemberships={ownerMemberships} resourceCategories={resourceCategories} />
+  const operations = !resource.archivedAt ? await readEquipment(resource.id).catch(() => null) : null
+  return <>
+    {resource.listed && !resource.archivedAt && <div className="mb-3"><EquipmentLabel name={resource.name} id={resource.id}/></div>}
+    {operations?.manager ? <AssetOperations id={resource.id} initial={operations} owner/> : !resource.archivedAt && <p role="alert">Equipment controls are temporarily unavailable.</p>}
+    <ResourceForm resource={resource} ownerMemberships={ownerMemberships} resourceCategories={resourceCategories} /></>
 }

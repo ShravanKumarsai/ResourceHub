@@ -1,5 +1,6 @@
 'use client'
 
+import { validateEvidence } from '@/lib/uploads/validate'
 import { useState } from 'react'
 import { Button } from '@/components/ui/button'
 import {
@@ -33,21 +34,23 @@ export function ConditionDialog({
   mode: 'out' | 'in'
   resourceName: string
   recordedBy: string
-  onSubmit: (report: ConditionReport & { evidenceFiles: File[] }) => boolean
+  onSubmit: (report: ConditionReport & { evidenceFiles: File[] }) => Promise<boolean>
 }) {
   const [rating, setRating] = useState<ConditionRating>('good')
   const [notes, setNotes] = useState('')
   const [checked, setChecked] = useState<string[]>([])
   const [evidenceFiles, setEvidenceFiles] = useState<File[]>([])
   const [submitError, setSubmitError] = useState('')
+  const [saving, setSaving] = useState(false)
   const items = CHECKLIST[mode]
 
   function toggle(item: string) {
     setChecked((c) => (c.includes(item) ? c.filter((x) => x !== item) : [...c, item]))
   }
 
-  function submit(e: React.FormEvent) {
+  async function submit(e: React.FormEvent) {
     e.preventDefault()
+    if (saving) return
     if (checked.length === 0) {
       setSubmitError('Select at least one checklist item.')
       return
@@ -56,33 +59,28 @@ export function ConditionDialog({
       setSubmitError('Describe the damage in at least 10 characters.')
       return
     }
-    if (
-      evidenceFiles.length > 8 ||
-      evidenceFiles.some((file) => file.size > 10 * 1024 * 1024 ||
-        !['image/jpeg', 'image/png', 'image/webp', 'application/pdf'].includes(file.type))
-    ) {
-      setSubmitError('Attach up to 8 JPEG, PNG, WebP, or PDF files, each no larger than 10 MB.')
-      return
-    }
-    const saved = onSubmit({
-      rating,
-      notes: notes.trim(),
-      checklist: checked,
-      recordedAt: new Date().toISOString(),
-      recordedBy,
-      evidenceFiles,
-    })
-    if (!saved) return
-    setRating('good')
-    setNotes('')
-    setChecked([])
-    setEvidenceFiles([])
+    setSaving(true)
     setSubmitError('')
-    onOpenChange(false)
+    try {
+      await validateEvidence(evidenceFiles)
+      const saved = await onSubmit({
+        rating,
+        notes: notes.trim(),
+        checklist: checked,
+        recordedAt: new Date().toISOString(),
+        recordedBy,
+        evidenceFiles,
+      })
+      if (saved) onOpenChange(false)
+    } catch (error) {
+      setSubmitError(error instanceof Error ? error.message : 'Could not save this condition report.')
+    } finally {
+      setSaving(false)
+    }
   }
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
+    <Dialog open={open} onOpenChange={saving ? undefined : onOpenChange}>
       <DialogContent className="sm:max-w-lg">
         <form onSubmit={submit} className="grid gap-4">
           <DialogHeader>
@@ -148,6 +146,7 @@ export function ConditionDialog({
             </label>
             <input
               id={`evidence-${mode}`}
+              disabled={saving}
               type="file"
               multiple
               accept="image/jpeg,image/png,image/webp,application/pdf"
@@ -164,10 +163,10 @@ export function ConditionDialog({
           {submitError ? <p role="alert" className="text-status-rejected text-sm">{submitError}</p> : null}
 
           <DialogFooter>
-            <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
+            <Button type="button" variant="outline" disabled={saving} onClick={() => onOpenChange(false)}>
               Cancel
             </Button>
-            <Button type="submit" disabled={checked.length === 0 || (rating === 'damaged' && notes.trim().length < 10)}>{mode === 'out' ? 'Confirm check-out' : 'Confirm check-in'}</Button>
+            <Button type="submit" disabled={saving || checked.length === 0 || (rating === 'damaged' && notes.trim().length < 10)}>{saving ? 'Saving…' : mode === 'out' ? 'Confirm check-out' : 'Confirm check-in'}</Button>
           </DialogFooter>
         </form>
       </DialogContent>

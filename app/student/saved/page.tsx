@@ -22,6 +22,7 @@ export default async function SavedResourcesPage() {
           </Link>
         }
       />
+      <Link className="inline-flex min-h-11 items-center text-sm font-semibold text-teal underline" href="/explore/compare">Open project shortlists</Link>
       {resources.length ? (
         <div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-3">
           {resources.map((resource) => (

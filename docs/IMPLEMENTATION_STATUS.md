@@ -11,9 +11,9 @@ authorized on the server and/or by existing RLS policies:
 | Authentication and membership requests | Supabase-backed | Requested roles stay pending until reviewed; active approved memberships gate workspaces. |
 | Resource discovery and detail | Supabase-backed | Publicly listed, non-archived resources are queried from PostgreSQL. |
 | Resource creation and management | Supabase-backed | Server actions verify the authenticated Resource Manager and ownership. |
-| Resource archive and restore | Migration-dependent | `20261101040000_resource_archive_favorites.sql` adds the archive state and RPCs. |
-| Booking requests, decisions and cancellation | Supabase-backed | Existing booking RPCs, server authorization and database constraints remain authoritative. Reservation controls are feature-flagged. |
-| Availability and waiting list | Migration-dependent | `20261101030000_availability_waiting_list.sql` is required for server-side conflict flags, persisted joins, cancellation and queue position. |
+| Resource archive and restore | Supabase-backed | `20261101040000_resource_archive_favorites.sql` adds the archive state and RPCs. |
+| Booking requests, decisions and cancellation | Supabase-backed | Existing booking RPCs, server authorization and database constraints remain authoritative. Limits apply to new requests. |
+| Availability and waiting list | Supabase-backed | `20261101030000_availability_waiting_list.sql` is required for server-side conflict flags, persisted joins, cancellation and queue position. |
 | Check-in, check-out and condition reports | Supabase-backed | Booking lifecycle and actor permissions are enforced server-side and in the database RPC. |
 | Incident reporting and incident history | Supabase-backed | Incidents and event history are queried and mutated through authorized server operations, with bounded pagination. |
 | Activity history | Supabase-backed | The view merges institution-scoped activity and membership events using database access controls. |
@@ -21,18 +21,17 @@ authorized on the server and/or by existing RLS policies:
 | Email and browser push delivery | Migration/configuration-dependent | Requires `20261101050000_notification_delivery.sql`, opt-in preferences, provider secrets and a working scheduled endpoint. Not verified as an active provider integration. |
 | Institution administration | Supabase-backed | Membership review is persisted; the institution operations dashboard is scoped and read-only. |
 | Resource owner/manager and student dashboards | Supabase-backed, with limits | Dashboard queries use authorized persisted records; do not treat aggregate views as proof that every operational feature is enabled. |
-| Saved resources/favourites | Migration-dependent | Requires `20261101040000_resource_archive_favorites.sql`; rows are scoped to the signed-in user by RLS. |
-| Theme and navigation preferences | Browser-local by design | These are UI preferences, not institutional business data. |
+| Saved resources/favourites | Supabase-backed | Requires `20261101040000_resource_archive_favorites.sql`; rows are scoped to the signed-in user by RLS. |
+| Theme, recent history and shortlists | Browser-local by design | Saved resources use a separate account-backed store. |
 
 Database failures must remain visible as errors. Do not restore demo fallbacks
 or report a successful mutation before Supabase confirms it.
 
-## Reservation behavior and feature flags
+## Reservation behavior
 
-`RESERVATION_CONTROLS_ENABLED` remains disabled by default. Keep it disabled
-until `20261101020000_reservation_controls.sql` and its dependencies are
-applied and verified on the intended database. The legacy four-argument
-booking RPC remains the compatibility path otherwise.
+Single bookings use the five-argument RPC with an idempotency key.
+Weekly requests and rescheduling use separate transactional functions.
+The database enforces limits and training checks. See the [operations guide](OPERATIONS_RELEASE.md).
 
 The reservation-control defaults are independent: three active reservations
 per user, and two distinct overlapping resources per user. Institutional
@@ -43,8 +42,8 @@ queue position from a failed database request.
 
 ## Database migrations
 
-The ResourceHUB deployment includes the 18 migrations through
-`20261222124837_waiting_list_offers.sql`. See the [rollout verification](SECURITY_REVIEW.md).
+The ResourceHUB deployment includes the 21 migrations through
+`20261223113334_search_resource_catalogue.sql`. See the [rollout verification](SECURITY_REVIEW.md).
 For other environments, compare migration history and schema before applying
 pending migrations in timestamp order.
 
@@ -67,8 +66,7 @@ Outbound delivery is optional and requires all of:
   email and/or VAPID configuration (`NEXT_PUBLIC_VAPID_PUBLIC_KEY`,
   `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT`) for push.
 - The scheduled `/api/cron/notifications` endpoint. `vercel.json` requests it
-  daily as a fallback; hosting-provider scheduling and secrets still need to
-  be configured and verified.
+  daily as a fallback; the Supabase minute scheduler handles queue expiry.
 
 The API uses bounded batches, database job claiming, retry/backoff, and
 provider idempotency where supported. Provider delivery has not been verified

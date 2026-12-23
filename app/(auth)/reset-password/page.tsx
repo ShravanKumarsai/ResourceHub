@@ -5,6 +5,6 @@ import { requireAuthenticatedUser } from '@/lib/auth/server'
 export const metadata: Metadata = { title: 'Set a new password' }
 
 export default async function ResetPasswordPage() {
-  const { user } = await requireAuthenticatedUser()
+  const { user } = await requireAuthenticatedUser('reset')
   return <ResetPasswordForm email={user.email} />
 }

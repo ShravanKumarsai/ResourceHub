@@ -43,6 +43,9 @@ async function runCron(request: Request) {
 
   try {
     const admin = createAdminClient()
+    const { error: expiryError } = await admin.rpc('process_waiting_list_expiry')
+    if (expiryError) return jsonResponse({ error: 'waiting_list_expiry_unavailable' }, 503)
+
     const { data: lateFlagsCreated, error: lateFlagsError } = await admin.rpc(
       'process_overdue_handover_flags',
       { p_limit: MAX_NOTIFICATION_BATCH_SIZE },

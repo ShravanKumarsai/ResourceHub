@@ -191,7 +191,6 @@ function StudentHandoverView() {
         description: `${resourceNames[dialog.booking.resourceId] ?? 'Resource'} (${dialog.booking.id}) recorded as ${CONDITION_LABEL[report.rating].toLowerCase()}.`,
       })
       await refresh()
-      setDialog(null)
       return true
     } catch (conditionError) {
       if (evidencePaths.length) {
@@ -293,10 +292,7 @@ function StudentHandoverView() {
           mode={dialog.mode}
           resourceName={resourceNames[dialog.booking.resourceId] ?? 'resource'}
           recordedBy="Student"
-          onSubmit={(report) => {
-            void handleConditionReport(report)
-            return false
-          }}
+          onSubmit={handleConditionReport}
         />
       ) : null}
     </div>

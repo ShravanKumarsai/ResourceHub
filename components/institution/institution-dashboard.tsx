@@ -35,6 +35,7 @@ interface Institution {
 }
 
 interface InstitutionDashboardProps {
+  pages: { resourcePage: number; bookingPage: number; pageSize: number }
   institution: Institution
   email: string
   membershipCounts: { active: number; pending: number } | null
@@ -118,6 +119,7 @@ function MetricCard({
 
 export function InstitutionDashboard({
   institution,
+  pages,
   email,
   membershipCounts,
   resourceCount,
@@ -140,7 +142,7 @@ export function InstitutionDashboard({
               Welcome to your workspace
             </h1>
             <p className="text-ink-muted mt-2 max-w-2xl text-sm leading-6 sm:text-[15px]">
-              A clear view of your institution&apos;s ResourceHub access and the management areas available today.
+              Review membership requests, bookings and equipment across your institution.
             </p>
           </div>
           <div className="inline-flex w-fit items-center gap-2 rounded-full border border-status-approved/20 bg-status-approved-bg px-3 py-2 text-xs font-semibold text-status-approved">
@@ -149,18 +151,25 @@ export function InstitutionDashboard({
           </div>
         </div>
 
+        {institution.name.trim().toLowerCase() === 'your institution name' && (
+          <div className="mt-5 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-line bg-teal-soft p-4 text-sm">
+            <p>Students see a placeholder on your listings. Add the official institution name.</p>
+            <a className="font-semibold text-teal underline underline-offset-4" href="#settings">Update name</a>
+          </div>
+        )}
         <div className="mt-7 overflow-hidden rounded-3xl bg-gradient-to-br from-navy via-[#1b5267] to-teal p-6 text-white shadow-[0_20px_50px_-36px_rgba(16,37,56,0.85)] sm:p-8">
           <div className="relative flex flex-col gap-6 sm:flex-row sm:items-center sm:justify-between">
             <div className="max-w-2xl">
               <p className="text-[11px] font-semibold tracking-[0.14em] text-white/65 uppercase">Institution overview</p>
               <h2 className="mt-3 text-2xl font-semibold tracking-tight sm:text-[28px]">{institution.name}</h2>
               <p className="mt-2 max-w-xl text-sm leading-6 text-white/75">
-                Review institution-scoped bookings and the resources visible to your account under the existing database permissions.
+                Track reservation hours, cancellations and incident reports.
               </p>
             </div>
-            <div className="flex size-16 shrink-0 items-center justify-center self-start rounded-2xl border border-white/20 bg-white/10 sm:size-[76px] sm:self-center">
-              <Building2 className="size-8 text-white" strokeWidth={1.5} aria-hidden="true" />
-            </div>
+            <Link href="/institution/reports" prefetch={false}
+              className="inline-flex min-h-11 shrink-0 items-center gap-2 rounded-full bg-white px-5 text-sm font-semibold text-navy hover:bg-teal-soft">
+              View reports <ArrowRight size={16} aria-hidden />
+            </Link>
           </div>
           <div className="mt-7 flex flex-wrap items-center gap-x-6 gap-y-3 border-t border-white/15 pt-5 text-xs text-white/75">
             <span className="inline-flex items-center gap-2">
@@ -221,6 +230,7 @@ export function InstitutionDashboard({
       <div className="mt-10 grid gap-6 xl:grid-cols-[minmax(0,1.65fr)_minmax(280px,0.85fr)]">
         <div className="space-y-6">
           <InstitutionOperations
+            pages={pages}
             resources={resources}
             resourceCount={resourceCount}
             resourcesLoadError={resourcesLoadError}

@@ -1,0 +1,44 @@
+# ResourceHub operations release
+
+## Using the new features
+
+| Area | Where to start | How it works |
+|---|---|---|
+| Discovery | [Explore](https://resourcehub-delta.vercel.app/explore) | Inventory drives categories and suggestions. Search understands phrases such as “find free equipment for microscopy” and quoted names. It uses PostgreSQL text search and bounded result pages. |
+| Sign-in | [Log in](https://resourcehub-delta.vercel.app/login) | Single-role members enter their authorized workspace. Multi-role members can switch from the account menu. Provider sign-in still requires an approved membership. |
+| Scheduling | Book from a listing | Choose a time in the laboratory’s zone. Book once or weekly for two or three sessions. If one week cannot be booked, the entire series is rolled back. An owner-reviewed group request records party size. It confers no additional training clearance. |
+| Safety | My resources → Edit → Equipment label, training & maintenance | Fill in training and safety instructions. Verify each student’s training record independently and set an expiry. The asset tag and maintenance notes stay private. A printed QR code opens the public listing. Only an authorized student can collect or return a booking. |
+| Administration | [Reports](https://resourcehub-delta.vercel.app/institution/reports) | Download totals for the last 7, 30 or 90 calendar days. Reports count scheduled hours and activity visible to the institution. Dashboard filters apply within the current page. |
+| Access and privacy | Account | Download your own records, sign out other sessions, or clear recent history. A workspace preference never grants a role. |
+| Mobile | [Low-data catalogue](https://resourcehub-delta.vercel.app/lite) or [हिन्दी](https://resourcehub-delta.vercel.app/hi) | Install from a supported browser. An offline screen explains how to reconnect. Booking, account actions and live availability require a connection. Listing content and account flows remain in their original language. |
+| Projects | [Research shortlists](https://resourcehub-delta.vercel.app/explore/compare) | Compare up to four public listings across campuses. Named lists live in this browser. A shared URL contains listing IDs, excludes the project name, and rechecks publication. Each institution decides access. |
+
+## Operational rules
+
+1. An administrator should replace placeholder institution names in the dashboard. Managers should distinguish similar machines by lab and asset tag. Catalogue cards identify location. No listing is merged or deleted automatically.
+2. Listings matching “hydraulic machine” or “hydraulic press” in the name or description have a persistent mandatory review flag. Managers must classify other high-risk equipment manually. Renaming equipment does not remove mandatory review. Only change a mandatory classification after a documented institutional review.
+3. Pending requests may be submitted while training is arranged. Approval and collection require current clearance covering the full session where review is required. A verified account alone cannot satisfy this requirement. Returns remain possible. An investigating critical incident also blocks new bookings and collection until resolved.
+4. Set the lab time zone and booking rules together. The picker defaults to 08:00–20:00 with 30-minute intervals. Saving opening hours enforces them in PostgreSQL. A hold lasts 30 minutes by default and never extends past the session start. Expired offers advance through the existing minute scheduler.
+5. Rescheduling cancels and replaces a reservation within one transaction. A replacement may require fresh approval. Re-export changed calendar events. Calendar files and links do not sync changes automatically.
+6. Import up to ten inventory drafts per CSV. Review each draft before publication. Concurrent imports can still duplicate entries. Upload checks in the browser complement storage quotas and private RLS, and do not provide a malware scanning service.
+
+## Provider setup and limits
+
+- Configure Google or Microsoft in Supabase Auth, register the callback URLs and validate provider tenant and email policies before enabling the matching environment variable in `.env.example`. Test with a disposable identity on a non-production deployment.
+- TOTP challenges protect workspace pages and server actions for enrolled users. Enrollment defaults off. Administrator-wide MFA enforcement requires a recovery procedure and consistent assurance checks on direct data access. The Free plan cannot enable hosted leaked-password protection.
+- Email notifications require a Resend key and verified sender. Browser push requires VAPID credentials. The [scheduler runbook](../supabase/operations/accountability-scheduler.md) describes the worker. Monitor the HTTP result, delivery readiness and queue outcomes separately.
+- A permanent hosted test environment, live institutional provider credentials, authoritative lab policies, identity recovery and verified institutional branding require operator setup. No production user accounts are created during release validation.
+
+## Release checks and remaining work
+
+The isolated local staging stack used synthetic student, manager and administrator accounts. Checks covered sign-up, recovery, role boundaries, TOTP, account export, remote sign-out, booking and rescheduling, waiting-list redemption, equipment review, handover and incident evidence, draft import and reports. CI runs 37 application tests, eight Chromium tests and 336 database assertions plus a separate concurrent administrator test.
+
+At rollout, seven of nine resources required mandatory training review, including both publicly listed machines. No upcoming approved bookings or open offers were found during the preflight check. Confirm instructions and training with the lab before processing requests.
+
+Full account translations, shared team permissions, department-specific quotas, indoor maps and predictive maintenance remain future work. The institution still needs to validate screen-reader use on devices, outbound notification delivery, backup restoration, monitoring and a malware scanning service.
+
+## Validation
+
+Run `pnpm test`, `pnpm typecheck`, `pnpm build` and `pnpm exec playwright test`. Playwright starts a local production server by default. Set `RESOURCEHUB_TEST_URL` to reuse a running staging server. Run database tests only on a disposable local instance. The GitHub workflow provisions a separate Supabase stack and uses its local TCP credentials for the concurrency suite.
+
+For deployment, apply the three operations migrations in order and check the migration ledger, role grants, catalogue totals, queue worker and scheduler response. A previous application build can read the expanded waiting list response. Keep database safety checks in place when rolling the application back. Never delete operational data to roll back the UI.

@@ -31,25 +31,22 @@ export interface NavGroup {
 export const NAV: Record<Role, NavGroup[]> = {
   student: [
     {
-      heading: 'Discover',
+      heading: 'Workspace',
       items: [
-        { href: '/student/dashboard', label: 'Dashboard', icon: LayoutDashboard },
-        { href: '/student/explore', label: 'Explore resources', icon: Search },
-        { href: '/student/saved', label: 'Saved resources', icon: Bookmark },
+        { href: '/student/dashboard', label: 'Home', icon: LayoutDashboard },
+        { href: '/student/explore', label: 'Explore', icon: Search },
+        { href: '/student/bookings', label: 'Bookings', icon: CalendarCheck },
+        { href: '/student/saved', label: 'Saved', icon: Bookmark },
+        { href: '/student/profile', label: 'Account', icon: UserRound },
       ],
     },
     {
-      heading: 'My activity',
+      heading: 'Shortcuts',
       items: [
-        { href: '/student/bookings', label: 'My bookings', icon: CalendarCheck },
-        { href: '/student/handover', label: 'Check-in / Check-out', icon: ArrowLeftRight },
-        { href: '/student/incidents', label: 'Incident reports', icon: ShieldAlert },
+        { href: '/student/handover', label: 'Collect & return', icon: ArrowLeftRight },
+        { href: '/student/incidents', label: 'Report an incident', icon: ShieldAlert },
         { href: '/student/activity', label: 'Activity history', icon: Activity },
       ],
-    },
-    {
-      heading: 'Account',
-      items: [{ href: '/student/profile', label: 'Profile', icon: UserRound }],
     },
   ],
   owner: [
@@ -60,14 +57,14 @@ export const NAV: Record<Role, NavGroup[]> = {
     {
       heading: 'Resource management',
       items: [
-        { href: '/owner/resources', label: 'My Resources', icon: FlaskConical },
+        { href: '/owner/resources', label: 'Equipment', icon: FlaskConical },
         { href: '/owner/resources/new', label: 'Add resource', icon: PlusCircle },
       ],
     },
     {
       heading: 'Operations',
       items: [
-        { href: '/owner/requests', label: 'Booking Requests', icon: ClipboardList },
+        { href: '/owner/requests', label: 'Booking requests', icon: ClipboardList },
         { href: '/owner/handover', label: 'Handover', icon: ArrowLeftRight },
         { href: '/owner/incidents', label: 'Incidents', icon: ShieldAlert },
         { href: '/owner/activity', label: 'Activity', icon: Activity },
@@ -75,7 +72,7 @@ export const NAV: Record<Role, NavGroup[]> = {
     },
     {
       heading: 'Account',
-      items: [{ href: '/owner/profile', label: 'My Profile', icon: UserRound }],
+      items: [{ href: '/owner/profile', label: 'Account', icon: UserRound }],
     },
   ],
   institution: [
@@ -95,13 +92,13 @@ export const NAV: Record<Role, NavGroup[]> = {
       items: [
         { href: '/institution/incidents', label: 'Incidents', icon: ShieldAlert },
         { href: '/institution/activity', label: 'Activity history', icon: Activity },
-        { href: '/institution/settings', label: 'Accountability settings', icon: Settings2 },
+        { href: '/institution/settings', label: 'Booking rules', icon: Settings2 },
       ],
     },
     {
       heading: 'Account',
       items: [
-        { href: '/institution/profile', label: 'My profile', icon: UserRound },
+        { href: '/institution/profile', label: 'Account', icon: UserRound },
         { href: '/institution/dashboard#settings', label: 'Institution details', icon: Building2 },
       ],
     },
@@ -110,6 +107,6 @@ export const NAV: Record<Role, NavGroup[]> = {
 
 export const ROLE_LABEL: Record<Role, string> = {
   student: 'Student / researcher',
-  owner: 'Resource owner',
+  owner: 'Equipment manager',
   institution: 'Institution admin',
 }

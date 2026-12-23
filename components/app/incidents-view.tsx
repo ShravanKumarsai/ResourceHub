@@ -1,5 +1,6 @@
 'use client'
 
+import { validateEvidence } from '@/lib/uploads/validate'
 import { useEffect, useState } from 'react'
 import { ShieldAlert, ShieldCheck } from 'lucide-react'
 import { toast } from 'sonner'
@@ -67,20 +68,14 @@ function ReportDialog({
 
   async function submit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault()
+    if (saving) return
     setError('')
-    if (
-      evidenceFiles.length > 8 ||
-      evidenceFiles.some((file) => file.size > 10 * 1024 * 1024 ||
-        !['image/jpeg', 'image/png', 'image/webp', 'application/pdf'].includes(file.type))
-    ) {
-      setError('Attach up to 8 JPEG, PNG, WebP, or PDF files, each no larger than 10 MB.')
-      return
-    }
     setSaving(true)
 
     const supabase = createClient()
     const evidencePaths: string[] = []
     try {
+      await validateEvidence(evidenceFiles)
       const selectedBooking = role === 'student'
         ? workspace.bookings.find((booking) => booking.id === bookingId)
         : bookingsForResource.find((booking) => booking.id === bookingId)
@@ -142,7 +137,7 @@ function ReportDialog({
   }
 
   return (
-    <Dialog open onOpenChange={onOpenChange}>
+    <Dialog open onOpenChange={saving ? undefined : onOpenChange}>
       <DialogContent className="sm:max-w-lg">
         <form onSubmit={submit} className="grid gap-4">
           <DialogHeader>
@@ -287,6 +282,7 @@ function ReportDialog({
             </label>
             <input
               id="incident-evidence"
+              disabled={saving}
               type="file"
               multiple
               accept="image/jpeg,image/png,image/webp,application/pdf"

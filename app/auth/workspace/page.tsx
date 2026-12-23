@@ -1,30 +1,44 @@
 import type { Metadata } from 'next'
+import { cookies } from 'next/headers'
 import Link from 'next/link'
 import { redirect } from 'next/navigation'
 import { LockKeyhole, ShieldAlert } from 'lucide-react'
-import { isWorkspace, workspaceDestination, type WorkspaceId } from '@/lib/auth/access'
+import { RolePicker } from '@/components/auth/role-picker'
+import { authorizedWorkspaces, isWorkspace, selectWorkspace, withResource, workspaceDestination, type WorkspaceId } from '@/lib/auth/access'
 import { buttonVariants } from '@/components/ui/button'
 import { requireAuthenticatedUser } from '@/lib/auth/server'
-import { getWorkspaceAccess } from '@/lib/auth/workspace'
+import { getWorkspaceAccess, getActiveInstitutionMemberships } from '@/lib/auth/workspace'
 
 export const metadata: Metadata = { title: 'Workspace access' }
 
 const workspaceLabels: Record<WorkspaceId, string> = {
   student: 'Student / Researcher',
-  resource_manager: 'Resource Manager',
+  resource_manager: 'Equipment manager',
   institution_admin: 'Institution Administrator',
 }
 
 export default async function WorkspaceAccessPage({
   searchParams,
 }: {
-  searchParams: Promise<{ workspace?: string; resource?: string }>
+  searchParams: Promise<{ workspace?: string; resource?: string; choose?: string }>
 }) {
-  const [{ supabase, user }, params] = await Promise.all([
-    requireAuthenticatedUser(),
-    searchParams,
-  ])
-  if (!isWorkspace(params.workspace)) redirect('/auth/status')
+  const params = await searchParams
+  const { supabase, user } = await requireAuthenticatedUser('workspace', params.resource)
+  if (!isWorkspace(params.workspace)) {
+    const [memberships, cookieStore] = await Promise.all([
+      getActiveInstitutionMemberships(supabase, user.id),
+      cookies(),
+    ])
+    const [account, preferred] = cookieStore.get('rh_workspace')?.value.split(':') ?? []
+    const workspace = selectWorkspace(memberships, {
+      preferred: account === user.id ? preferred : undefined,
+      resource: params.resource,
+    })
+    if (workspace && params.choose !== '1') redirect(workspaceDestination(workspace, params.resource))
+    const available = authorizedWorkspaces(memberships)
+    if (available.length > 1) return <RolePicker available={available} />
+    redirect(withResource('/auth/status', params.resource))
+  }
   const workspace = params.workspace
   const { status: access } = await getWorkspaceAccess(supabase, user.id, workspace)
   if (access === 'authorized') redirect(workspaceDestination(workspace, params.resource))
@@ -59,7 +73,7 @@ export default async function WorkspaceAccessPage({
             ? 'Your institution membership request is pending. An institution administrator must approve it before you can enter this workspace.'
             : access === 'rejected'
               ? 'Your institution membership request was rejected. Contact an institution administrator if you believe this is incorrect.'
-              : `Your account does not have an active ${workspaceLabels[workspace]} role at an active institution. Choosing a workspace never grants access.`}
+              : `Your account does not have an active ${workspaceLabels[workspace]} role at an active institution. Review your memberships to choose a workspace.`}
       </p>
 
       <div className="mt-6 flex flex-wrap gap-3">

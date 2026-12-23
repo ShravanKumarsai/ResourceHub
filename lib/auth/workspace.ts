@@ -10,10 +10,9 @@ import {
 
 export type { WorkspaceAccessStatus, WorkspaceId } from '@/lib/auth/access'
 
-export async function getWorkspaceAccess(
+export async function getActiveInstitutionMemberships(
   supabase: Awaited<ReturnType<typeof requireAuthenticatedUser>>['supabase'],
   userId: string,
-  workspace: WorkspaceId,
 ) {
   const { data, error } = await supabase
     .from('institution_memberships')
@@ -24,7 +23,15 @@ export async function getWorkspaceAccess(
     .eq('institutions.is_active', true)
 
   if (error) throw error
-  return resolveWorkspaceAccess((data ?? []) as unknown as MembershipAccessRow[], workspace)
+  return (data ?? []) as unknown as MembershipAccessRow[]
+}
+
+export async function getWorkspaceAccess(
+  supabase: Awaited<ReturnType<typeof requireAuthenticatedUser>>['supabase'],
+  userId: string,
+  workspace: WorkspaceId,
+) {
+  return resolveWorkspaceAccess(await getActiveInstitutionMemberships(supabase, userId), workspace)
 }
 
 export const requireWorkspaceRole = cache(async (workspace: 'student' | 'resource_manager') => {

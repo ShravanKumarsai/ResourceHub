@@ -13,9 +13,11 @@ export default async function LoginPage({
   const { workspace, resource, auth_error } = await searchParams
   return (
     <LoginForm
-      initialWorkspace={isWorkspace(workspace) ? workspace : 'student'}
+      initialWorkspace={isWorkspace(workspace) ? workspace : undefined}
       resource={isUuid(resource) ? resource : undefined}
       verificationFailed={Boolean(auth_error)}
+      google={process.env.RESOURCEHUB_GOOGLE_LOGIN === 'true'}
+      microsoft={process.env.RESOURCEHUB_MICROSOFT_LOGIN === 'true'}
       configured={Boolean(getOptionalSupabaseConfig())}
     />
   )

@@ -1,7 +1,7 @@
 'use client'
 
 import { useEffect, useId, useMemo, useRef, useState, useTransition } from 'react'
-import { useRouter, useSearchParams } from 'next/navigation'
+import { useRouter } from 'next/navigation'
 import {
   ChevronLeft, ChevronRight, CloudOff, PackageSearch, RefreshCw, Search, SlidersHorizontal, X,
 } from 'lucide-react'
@@ -15,9 +15,11 @@ import {
 } from '@/components/ui/sheet'
 import { AVAILABILITY_LABEL } from '@/lib/format'
 import {
-  AVAILABILITY, catalogueQuery, indexCatalogue, QUERY_LIMIT, readFilters, searchCatalogue, type Filters,
+  AVAILABILITY, catalogueQuery, PAGE_SIZE, QUERY_LIMIT, readFilters, type Filters, type SearchPage,
 } from '@/lib/resources/catalogue'
-import { CATEGORIES, type Resource } from '@/lib/types'
+import { MAX_SHORTLIST } from '@/lib/resources/resource-id'
+import { Compare } from './compare'
+import { type Resource } from '@/lib/types'
 
 function toggle<T>(list: T[], value: T) {
   return list.includes(value) ? list.filter((v) => v !== value) : [...list, value]
@@ -48,7 +50,8 @@ function CheckGroup<T extends string>({
             onChange={() => onToggle(value)}
             className="accent-primary mt-0.5 size-4 shrink-0 cursor-pointer motion-safe:transition-transform active:scale-85"
           />
-          <span className="flex-1 wrap-anywhere">{labels?.[value] ?? value}</span>
+          <span className="flex-1 wrap-anywhere">{labels?.[value] ??
+            (value.toLowerCase() === 'your institution name' ? 'Institution name pending' : value)}</span>
           {counts ? (
             <span aria-hidden className="text-ink-muted text-xs leading-5 tabular-nums">{counts.get(value) ?? 0}</span>
           ) : null}
@@ -66,7 +69,7 @@ function FilterPanel({
 }: {
   filters: Filters
   update: (values: Partial<Filters>) => void
-  counts?: ReturnType<typeof searchCatalogue>['counts']
+  counts?: Record<'categories' | 'institutions' | 'availability', Map<string, number>>
   categories: readonly string[]
   institutions: string[]
 }) {
@@ -114,44 +117,49 @@ function FilterPanel({
   )
 }
 
-function writeQuery(filters: Filters, replace = false) {
-  const url = new URL(window.location.href)
-  url.search = catalogueQuery(filters)
-  if (url.href === window.location.href) return
-  if (replace) window.history.replaceState(null, '', url)
-  else window.history.pushState(null, '', url)
-}
-
 export function ResourceCatalogue({
-  basePath, resources, savedResourceIds,
+  basePath, initialFilters, result, savedResourceIds,
 }: {
   basePath: string
-  resources: Resource[] | null
+  initialFilters: Filters
+  result: SearchPage & {resources: Resource[]} | null
   savedResourceIds: string[] | null
 }) {
-  const params = useSearchParams()
   const router = useRouter()
   const [pending, startTransition] = useTransition()
   const retry = () => startTransition(() => router.refresh())
-  const [filters, setFilters] = useState(() => readFilters(params))
+  const [filters, setFilters] = useState(initialFilters)
+  const [compare, setCompare] = useState<Resource[]>([])
   const input = useRef<HTMLInputElement>(null)
   const resultsHeader = useRef<HTMLDivElement>(null)
-
-  // React to back, forward and in-app deep links without firing server reads on each keystroke.
-  useEffect(() => {
-    const next = readFilters(params)
-    setFilters((prev) => catalogueQuery(prev) === catalogueQuery(next) ? prev : next)
-  }, [params])
+  const timer = useRef<number | null>(null)
 
   useEffect(() => {
-    const timeout = window.setTimeout(() => writeQuery(filters, true), 220)
-    return () => window.clearTimeout(timeout)
-  }, [filters])
+    if (!pending && timer.current === null) setFilters(initialFilters)
+  }, [initialFilters, pending])
+  useEffect(() => () => {
+    if (timer.current !== null) window.clearTimeout(timer.current)
+  }, [])
+
+  function writeQuery(next: Filters, replace = false) {
+    if (timer.current !== null) window.clearTimeout(timer.current)
+    timer.current = null
+    const query = catalogueQuery(next)
+    const href = window.location.pathname + (query ? '?' + query : '')
+    startTransition(() => {
+      if (replace) router.replace(href, { scroll: false })
+      else router.push(href, { scroll: false })
+    })
+  }
 
   function update(values: Partial<Filters>) {
     const next = { ...filters, page: 1, ...values }
     setFilters(next)
     if (values.q === undefined) writeQuery(next)
+    else {
+      if (timer.current !== null) window.clearTimeout(timer.current)
+      timer.current = window.setTimeout(() => writeQuery(next, true), 300)
+    }
   }
 
   function changePage(page: number) {
@@ -161,22 +169,30 @@ export function ResourceCatalogue({
   }
 
   const saved = useMemo(() => new Set(savedResourceIds), [savedResourceIds])
-  const index = useMemo(() => indexCatalogue(resources ?? []), [resources])
-  const { counts, total, page, pageCount, resources: visible } = useMemo(
-    () => searchCatalogue(index, filters), [index, filters],
-  )
-  const query = catalogueQuery({ ...filters, page })
-  const options = useMemo(() => ({
-    categories: index.length ? [...new Set(index.map(({ resource }) => resource.category))].sort() : CATEGORIES,
-    institutions: [...new Set(index.map(({ resource }) => resource.institution))].sort(),
-  }), [index])
+  const resources = result?.resources
+  const visible = resources ?? []
+  const total = result?.total ?? 0
+  const page = result?.page ?? 1
+  const pageCount = Math.max(1, Math.ceil(total / PAGE_SIZE))
+  const query = catalogueQuery({ ...initialFilters, page })
+  const isFiltered = Boolean(initialFilters.q || initialFilters.categories.length ||
+    initialFilters.institutions.length || initialFilters.availability.length || initialFilters.cost !== 'any')
+  const counts = {
+    categories: new Map(result?.categories),
+    institutions: new Map(result?.institutions),
+    availability: new Map(result?.availability),
+  }
+  const options = {
+    categories: [...new Set([...counts.categories.keys(), ...filters.categories])],
+    institutions: [...new Set([...counts.institutions.keys(), ...filters.institutions])],
+  }
   const panel = (
     <FilterPanel filters={filters} update={update} counts={resources ? counts : undefined} {...options} />
   )
 
   const chips = [
     ...filters.categories.map((v) => ({ key: `c-${v}`, label: v, remove: () => update({ categories: toggle(filters.categories, v) }) })),
-    ...filters.institutions.map((v) => ({ key: `i-${v}`, label: v, remove: () => update({ institutions: toggle(filters.institutions, v) }) })),
+    ...filters.institutions.map((v) => ({ key: `i-${v}`, label: v.toLowerCase() === 'your institution name' ? 'Institution name pending' : v, remove: () => update({ institutions: toggle(filters.institutions, v) }) })),
     ...filters.availability.map((v) => ({ key: `a-${v}`, label: AVAILABILITY_LABEL[v], remove: () => update({ availability: toggle(filters.availability, v) }) })),
     ...(filters.cost !== 'any' ? [{ key: 'cost', label: COST[filters.cost], remove: () => update({ cost: 'any' }) }] : []),
   ]
@@ -195,7 +211,7 @@ export function ResourceCatalogue({
   )
 
   return (
-    <div className="grid gap-7 motion-safe:animate-in motion-safe:fade-in motion-safe:duration-300 lg:grid-cols-[248px_minmax(0,1fr)]">
+    <div className="grid gap-7 lg:grid-cols-[248px_minmax(0,1fr)]">
       <aside className="hidden lg:block" aria-label="Filters">
         <div className="border-line bg-card sticky top-24 max-h-[calc(100dvh-7rem)] overflow-y-auto rounded-2xl border px-5 pb-5">
           <div className="border-line-muted bg-card sticky top-0 z-10 mb-4 flex items-center justify-between border-b py-4">
@@ -220,8 +236,9 @@ export function ResourceCatalogue({
               maxLength={QUERY_LIMIT}
               value={filters.q}
               onChange={(e) => update({ q: e.target.value })}
-              onBlur={() => writeQuery(filters, true)}
+
               onKeyDown={(e) => {
+                if (e.nativeEvent.isComposing) return
                 if (e.key === 'Escape') update({ q: '' })
                 if (e.key === 'Enter') {
                   writeQuery(filters, true)
@@ -281,7 +298,7 @@ export function ResourceCatalogue({
         <div ref={resultsHeader} tabIndex={-1} className="mt-4 flex scroll-mt-24 flex-wrap items-center gap-2">
           {resources ? (
             <p role="status" aria-atomic="true" className="text-ink-muted mr-1 text-[13px]">
-              {countLabel}{pageCount > 1 ? ` · Page ${page} of ${pageCount}` : ''}
+              {pending ? 'Searching…' : countLabel}{!pending && pageCount > 1 ? ` · Page ${page} of ${pageCount}` : ''}
             </p>
           ) : null}
           {chips.map((c) => (
@@ -298,6 +315,7 @@ export function ResourceCatalogue({
           ))}
         </div>
 
+        <Compare items={compare} setItems={setCompare} basePath={basePath} />
         {resources && !savedResourceIds ? (
           <div role="alert" className="bg-surface mt-4 flex flex-wrap items-center justify-between gap-2 rounded-xl p-3 text-sm">
             Saved resources could not be loaded. {retryButton}
@@ -317,11 +335,11 @@ export function ResourceCatalogue({
           <div className="mt-5">
             <EmptyState
               icon={PackageSearch}
-              title={index.length ? 'No matching resources' : 'No public resources yet'}
-              description={index.length
+              title={isFiltered ? 'No matching resources' : 'No public resources yet'}
+              description={isFiltered
                 ? 'Try a broader search or remove a filter.'
                 : 'Listings will appear here when institutions publish equipment or spaces.'}
-              action={index.length ? <Button variant="outline" onClick={reset}>Reset search</Button> : retryButton}
+              action={isFiltered ? <Button variant="outline" onClick={reset}>Reset search</Button> : retryButton}
             />
           </div>
         ) : (
@@ -334,6 +352,12 @@ export function ResourceCatalogue({
                   href={`${basePath}/${r.id}${query ? `?from=${encodeURIComponent(query)}` : ''}`}
                   showFavorite={savedResourceIds !== null}
                   initialSaved={saved.has(r.id)}
+                  compare={{
+                    selected: compare.some(item => item.id === r.id),
+                    disabled: compare.length === MAX_SHORTLIST && !compare.some(item => item.id === r.id),
+                    toggle: () => setCompare(items => items.some(item => item.id === r.id)
+                      ? items.filter(item => item.id !== r.id) : [...items, r].slice(0,MAX_SHORTLIST)),
+                  }}
                   className="motion-safe:animate-in motion-safe:fade-in motion-safe:slide-in-from-bottom-1 motion-safe:duration-300"
                 />
               ))}

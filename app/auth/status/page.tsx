@@ -1,5 +1,6 @@
 import type { Metadata } from 'next'
 import Link from 'next/link'
+import { isUuid, workspaceDestination } from '@/lib/auth/access'
 import { LogoutButton } from '@/components/auth/logout-actions'
 import { MembershipRequestForm } from '@/components/auth/membership-request-form'
 import { buttonVariants } from '@/components/ui/button'
@@ -31,6 +32,7 @@ export default async function AccountStatusPage({
     setup?: string
     setup_error?: string
     workspace?: string
+    resource?: string
   }>
 }) {
   const [{ supabase, user }, params] = await Promise.all([
@@ -58,6 +60,7 @@ export default async function AccountStatusPage({
   if (profileError) throw profileError
   if (membershipsError) throw membershipsError
 
+  const resource = isUuid(params.resource) ? params.resource : user.user_metadata.signup_resource
   const membershipRecords = (memberships ?? []) as unknown as MembershipRecord[]
   const registered = new Set(membershipRecords.map((entry) => entry.institution_id))
   const active = ((institutions ?? []) as InstitutionRecord[]).filter((entry) => entry.is_active)
@@ -66,7 +69,7 @@ export default async function AccountStatusPage({
 
   const setupMessage =
     params.institution_access === 'denied'
-      ? 'Institutional access requires an active institution administrator membership. Your login selection cannot grant that role.'
+      ? 'Institutional access requires an active institution administrator membership. Review your memberships below.'
       : params.setup_error === 'membership'
       ? 'Your account was created, but the membership request could not be completed. Submit it below or contact an administrator.'
       : params.setup_error === 'profile'
@@ -74,16 +77,22 @@ export default async function AccountStatusPage({
         : params.setup_error === 'institution'
           ? 'The selected institution is no longer active. Choose an active institution below.'
           : params.setup_error === 'request_role'
-            ? 'Choose whether you are applying as a Student / Researcher or Resource Manager.'
+            ? 'Choose whether you are applying as a Student / Researcher or Equipment manager.'
           : null
 
   return (
     <div className="border-line w-full max-w-2xl rounded-2xl border bg-card p-6 [overflow-wrap:anywhere] shadow-sm sm:p-8">
-      <h1 className="text-2xl font-semibold">Your ResourceHub account</h1>
+      <h1 className="text-2xl font-semibold">Your workspaces</h1>
       <p className="text-ink-muted mt-1.5 text-sm leading-6">
         Signed in as <span className="font-medium text-ink">{user.email}</span>
         {profile?.display_name ? ` (${profile.display_name})` : ''}.
       </p>
+
+      {isUuid(resource) && (
+        <Link className="mt-3 inline-flex min-h-11 items-center text-sm font-medium text-teal hover:underline" href={`/resources/${resource}`}>
+          Return to equipment details
+        </Link>
+      )}
 
       {setupMessage ? (
         <p role="alert" className="text-status-rejected bg-status-rejected-bg mt-5 rounded-lg px-3 py-2 text-[13px]">
@@ -100,14 +109,14 @@ export default async function AccountStatusPage({
             {membershipRecords.map((membership) => {
               const roleNames = membership.institution_membership_roles.map((role) =>
                 role.role === 'resource_owner'
-                  ? 'Resource Manager'
+                  ? 'Equipment manager'
                   : role.role === 'institution_admin'
                     ? 'Institution Administrator'
                     : 'Student / Researcher',
               )
               const requestedRoleName =
                 membership.requested_role === 'resource_owner'
-                  ? 'Resource Manager'
+                  ? 'Equipment manager'
                   : membership.requested_role === 'student'
                     ? 'Student / Researcher'
                     : null
@@ -143,7 +152,7 @@ export default async function AccountStatusPage({
                       {membership.institution_membership_roles.some(
                         (role) => role.role === 'student',
                       ) ? (
-                        <Link href="/student/dashboard" className={buttonVariants({ size: 'sm' })}>
+                        <Link href={workspaceDestination('student', resource)} className={buttonVariants({ size: 'sm' })}>
                           Student workspace
                         </Link>
                       ) : null}
@@ -151,7 +160,7 @@ export default async function AccountStatusPage({
                         (role) => role.role === 'resource_owner',
                       ) ? (
                         <Link href="/owner/dashboard" className={buttonVariants({ size: 'sm', variant: 'outline' })}>
-                          Resource Manager workspace
+                          Equipment manager workspace
                         </Link>
                       ) : null}
                     </div>

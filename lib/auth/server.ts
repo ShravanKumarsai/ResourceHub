@@ -2,6 +2,7 @@ import 'server-only'
 import { cache } from 'react'
 import { redirect } from 'next/navigation'
 import { getOptionalSupabaseConfig } from '@/lib/supabase/config'
+import { withResource } from '@/lib/auth/access'
 import { createClient } from '@/lib/supabase/server'
 
 export function isMissingAuthSession(error: unknown) {
@@ -19,7 +20,7 @@ export function isMissingAuthSession(error: unknown) {
 }
 
 // React's cache is request-scoped, never shared across users.
-export const requireAuthenticatedUser = cache(async () => {
+export const requireFirstFactor = cache(async () => {
   if (!getOptionalSupabaseConfig()) redirect('/login')
   const supabase = await createClient()
   const { data, error } = await supabase.auth.getUser().catch((error: unknown) => {
@@ -30,4 +31,20 @@ export const requireAuthenticatedUser = cache(async () => {
   if (error && !isMissingAuthSession(error)) throw error
   if (error || !data.user) redirect('/login')
   return { supabase, user: data.user }
+})
+
+// Require a verified second factor for protected workspace pages and actions.
+// This is an application guard. Direct database access still follows Supabase RLS.
+export const requireAuthenticatedUser = cache(async (purpose?: 'reset' | 'workspace', resource?: string) => {
+  const session = await requireFirstFactor()
+  const { user, supabase } = session
+  if (user.factors?.some(factor => factor.factor_type === 'totp' && factor.status === 'verified')) {
+    const { data, error } = await supabase.auth.getClaims()
+    if (error || !data || data.claims.sub !== user.id) redirect('/login')
+    if (data.claims.aal !== 'aal2') {
+      if (purpose === 'reset') redirect('/auth/verify?reset=1')
+      redirect(withResource('/auth/verify', resource))
+    }
+  }
+  return session
 })
