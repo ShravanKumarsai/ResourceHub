@@ -1,3 +1,4 @@
+import { ScheduleProvider, WeekSchedule } from './week-schedule'
 import { RecordVisit } from '@/components/explore/recent'
 import { AssetOperations } from '@/components/resource/asset-operations'
 import { readEquipment } from '@/lib/asset-operations'
@@ -77,7 +78,7 @@ export async function ResourceDetail({
         </span>
       </nav>
 
-      <div className="grid gap-6 wrap-anywhere motion-safe:animate-in motion-safe:fade-in motion-safe:duration-300 lg:grid-cols-[minmax(0,1fr)_360px] lg:gap-x-8">
+      <ScheduleProvider key={resource.id} className="grid grid-cols-1 gap-6 wrap-anywhere motion-safe:animate-in motion-safe:fade-in motion-safe:duration-300 lg:grid-cols-[minmax(0,1fr)_360px] lg:gap-x-8">
         <div className="min-w-0 space-y-6">
           <div>
             <Link
@@ -98,6 +99,7 @@ export async function ResourceDetail({
                 <UserRound className="size-4" aria-hidden="true" />
                 {resource.ownerName}
               </span>
+              {access?.canBook && <a href="#schedule" className="text-teal font-semibold hover:underline">View weekly schedule</a>}
               {access?.saved != null ? (
                 <FavoriteButton resourceId={resource.id} initialSaved={access.saved} />
               ) : <span role="alert">Saved status is unavailable.</span>}
@@ -117,9 +119,10 @@ export async function ResourceDetail({
               className="object-cover"
             />
           </div>
+          {access?.canBook && <WeekSchedule resource={resource.id} unavailable={resource.availability === 'unavailable'} />}
         </div>
 
-        <aside className="self-start lg:sticky lg:top-24 lg:col-start-2 lg:row-span-2 lg:row-start-1" aria-label="Booking">
+        <aside className="min-w-0 self-start lg:sticky lg:top-24 lg:col-start-2 lg:row-span-2 lg:row-start-1" aria-label="Booking">
           {access?.canBook == null ? (
             <SectionCard title="Booking access unavailable">
               <p role="alert" className="text-ink-muted text-sm">We couldn’t check your membership. Reload to try again.</p>
@@ -210,7 +213,7 @@ export async function ResourceDetail({
             </SectionCard>
           </div>
         </div>
-      </div>
+      </ScheduleProvider>
     </div>
   )
 }
