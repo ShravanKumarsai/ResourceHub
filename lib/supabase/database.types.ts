@@ -249,6 +249,13 @@ export type Database = {
       process_waiting_list_expiry: { Args: Record<PropertyKey, never>; Returns: number }
       booking_hours: { Args: { p_institution_id: string }; Returns: {opening_hour: number; closing_hour: number; step_minutes: number; hold_minutes: number}[] }
       set_booking_hours: { Args: { p_institution_id: string; p_open: number; p_close: number; p_step: number; p_hold: number }; Returns: undefined }
+      resource_week_schedule: {
+        Args: { p_resource_id: string; p_start?: string }
+        Returns: {
+          day: string; today: string; zone: string
+          periods: { state: 'Confirmed' | 'Pending' | 'Open' | 'Maintenance' | 'Held' | 'Your offer'; start: string; end: string }[]
+        }[]
+      }
       resource_day_slots: {
         Args: { p_resource_id: string; p_day?: string }
         Returns: { zone: string; day: string; today: string; label: string; end_label: string; starts_at: string; ends_at: string; state: string }[]

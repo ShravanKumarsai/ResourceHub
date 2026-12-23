@@ -2,6 +2,7 @@
 
 import Link from 'next/link'
 import { useSearchParams } from 'next/navigation'
+import { useSchedule } from './week-schedule'
 import { SlotCalendar, type Selection } from './booking-panel-calendar'
 import { ProgressButton } from '@/components/app/action-progress'
 import { useEffect, useRef, useState } from 'react'
@@ -33,7 +34,7 @@ export function PublicBookingCard({ resource }: { resource: Resource }) {
         </div>
       </dl>
       <Link href={`/login?resource=${resource.id}`} className={`${buttonVariants({ size: 'lg' })} mt-5 w-full`}>
-        Log in to request a booking
+        Log in to view times and book
       </Link>
       <p className="text-ink-muted mt-3 text-center text-[13px]">
         New here?{' '}
@@ -46,6 +47,7 @@ export function PublicBookingCard({ resource }: { resource: Resource }) {
 }
 
 export function BookingPanel({ resource, bookingsHref }: { resource: Resource; bookingsHref: string }) {
+  const { choice, setEnabled, refresh } = useSchedule()
   const params = useSearchParams()
   const [slot, setSlot] = useState<Selection | null>(null)
   const replaces = params.get('replace') || undefined
@@ -73,6 +75,11 @@ export function BookingPanel({ resource, bookingsHref }: { resource: Resource; b
   const availability = checked?.range === timeRange ? checked.result : null
   const checking = Boolean(timeRange && !unavailable && !availability && !availabilityError)
   const busy = isSubmitting || isJoiningWaitlist
+
+  useEffect(() => {
+    setEnabled(!busy && !submitted && !unavailable)
+    return () => setEnabled(false)
+  }, [busy, submitted, unavailable, setEnabled])
 
   useEffect(() => {
     let active = true
@@ -163,6 +170,7 @@ export function BookingPanel({ resource, bookingsHref }: { resource: Resource; b
         return
       }
       idempotencyRequest.current = null
+      refresh()
       setSubmitted({ id: result.bookingId, status: result.status })
       toast.success(result.status === 'approved' ? 'Booking confirmed' : 'Request submitted')
     } catch (error) {
@@ -232,7 +240,7 @@ export function BookingPanel({ resource, bookingsHref }: { resource: Resource; b
   }
 
   return (
-    <form id="booking" onSubmit={onSubmit} noValidate className="surface-panel p-5">
+    <form id="booking" aria-label="Booking request" tabIndex={-1} onSubmit={onSubmit} noValidate className="surface-panel scroll-mt-24 p-4 sm:p-5">
       <div className="flex items-baseline justify-between gap-3">
         <h2 className="text-base font-semibold">Request a booking</h2>
         <span className="text-ink text-sm font-medium">{formatPrice(resource.hourlyRate)}</span>
@@ -254,7 +262,7 @@ export function BookingPanel({ resource, bookingsHref }: { resource: Resource; b
       )}
 
       <fieldset disabled={busy || unavailable} className="mt-5 min-w-0 space-y-4">
-        {!unavailable && <SlotCalendar resource={resource.id} maxHours={resource.maxDurationHours} onChange={setSlot} />}
+        {!unavailable && <SlotCalendar key={choice?.id} choice={choice} resource={resource.id} maxHours={resource.maxDurationHours} onChange={setSlot} />}
         {!replaces && !availability?.hardConflict && <label className="grid gap-2 text-sm">
           Repeat
           <select className="h-11 rounded-lg border border-line bg-white px-3" value={weeks} onChange={e=>setWeeks(Number(e.target.value))}>

@@ -85,6 +85,43 @@ VALUES
     '2035-01-02 13:00:00+00', '2035-01-02 14:00:00+00',
     'Pending availability test booking', 'pending');
 
+-- The schedule has the same authorization as the picker and no identities.
+select ok(not has_function_privilege('anon','public.resource_week_schedule(uuid,date)','execute'),
+  'Anonymous visitors cannot retrieve a member schedule');
+select ok(not has_table_privilege('authenticated','resourcehub_private.maintenance_windows','select'),
+  'Maintenance details stay private');
+set local role authenticated;
+select set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000009813',true);
+select throws_ok($$select * from public.resource_week_schedule('00000000-0000-4000-8000-000000009821')$$,
+  '42501','Schedule unavailable.','Membership in a different institution is insufficient');
+select set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000009812',true);
+select throws_ok($$select * from public.resource_week_schedule('00000000-0000-4000-8000-000000009821',current_date-1)$$,
+  '22023','Date outside the booking calendar.','Cannot browse historical weeks');
+select is((select count(*) from public.resource_week_schedule('00000000-0000-4000-8000-000000009821')),
+  7::bigint,'Week view defaults to seven local dates');
+select is((select count(*) from public.resource_week_schedule('00000000-0000-4000-8000-000000009821',current_date+3650)),
+  1::bigint,'The last week stops at the picker horizon');
+select is((select periods from public.resource_week_schedule('00000000-0000-4000-8000-000000009821','2035-01-02')
+  where day='2035-01-02'), (select jsonb_agg(jsonb_build_object('state',kind,'start',a,'end',b) order by a)
+  from (values ('Open','2035-01-02 08:00Z'::timestamptz,'2035-01-02 10:00Z'::timestamptz),
+    ('Confirmed','2035-01-02 10:00Z','2035-01-02 12:00Z'),('Open','2035-01-02 12:00Z','2035-01-02 13:00Z'),
+    ('Pending','2035-01-02 13:00Z','2035-01-02 14:00Z'),('Open','2035-01-02 14:00Z','2035-01-02 20:00Z')
+  ) as expected(kind,a,b)), 'Another student sees only time and status, with open gaps and a separate pending request');
+reset role;
+
+insert into public.bookings(institution_id,resource_id,requester_membership_id,requester_user_id,starts_at,ends_at,purpose,status)
+select institution_id,resource_id,requester_membership_id,requester_user_id,
+  '2035-02-01 23:15Z','2035-02-02 01:15Z','Overnight measurement run','approved'
+from public.bookings where id='00000000-0000-4000-8000-000000009823';
+insert into resourcehub_private.maintenance_windows(resource_id,starts_at,ends_at,note)
+values ('00000000-0000-4000-8000-000000009821','2035-02-02 11:00Z','2035-02-02 12:00Z','Private staff note');
+select is((select count(*) from public.resource_week_schedule('00000000-0000-4000-8000-000000009821','2035-02-01')
+  where periods @> '[{"state":"Confirmed"}]'),2::bigint,'Overnight sessions appear on both dates even outside picker hours');
+select ok((select periods @> '[{"state":"Maintenance"}]' and periods::text not like '%Private staff note%'
+  and (periods->0->>'end')::timestamptz='2035-02-02 01:15Z'::timestamptz
+  from public.resource_week_schedule('00000000-0000-4000-8000-000000009821','2035-02-02') where day='2035-02-02'),
+  'Maintenance is distinguished without notes and the precise overnight end is preserved');
+
 SELECT ok(
   (SELECT count(*) = 10
    FROM pg_catalog.pg_attribute AS attribute
@@ -323,6 +360,9 @@ SELECT is((SELECT count(*) FROM public.list_my_resource_waiting_list()), 0::bigi
 SELECT set_config('request.jwt.claim.sub', '00000000-0000-4000-8000-000000009812', true);
 SELECT is((SELECT status FROM public.list_my_resource_waiting_list()), 'offered',
   'The active student sees their offer when a conflict is cancelled');
+select ok((select periods @> '[{"state":"Your offer"}]' and not periods @> '[{"state":"Confirmed"}]'
+  from public.resource_week_schedule('00000000-0000-4000-8000-000000009821','2035-01-02') where day='2035-01-02'),
+  'Cancelled bookings disappear and the claimant sees their offer');
 SELECT is((SELECT queue_position FROM public.list_my_resource_waiting_list()), NULL::bigint,
   'An offer does not display a queue position');
 SELECT is((SELECT count(*) FROM public.notifications WHERE title = 'Waiting-list offer'), 1::bigint,
@@ -385,6 +425,9 @@ SELECT is((SELECT count(*) FROM public.resource_day_slots('00000000-0000-4000-80
   32::bigint,'The grid follows the configured interval and opening hours');
 SELECT is((SELECT starts_at FROM public.resource_day_slots('00000000-0000-4000-8000-000000009821','2035-01-05')
   WHERE label='09:00'),'2035-01-05 03:30Z'::timestamptz,'The grid converts institution-local times to actual instants');
+select is((select (periods->0->>'start')::timestamptz
+  from public.resource_week_schedule('00000000-0000-4000-8000-000000009821','2035-01-05') where day='2035-01-05'),
+  '2035-01-05 03:30Z'::timestamptz,'Weekly windows follow institution-local opening hours');
 SELECT throws_ok($$select public.request_resource_booking('00000000-0000-4000-8000-000000009821',
   '2035-01-05 12:00Z','2035-01-05 13:00Z','Booking outside local hours')$$,
   '22023','Outside booking hours.','Local hours are enforced in the database');
@@ -392,6 +435,8 @@ SELECT throws_ok($$select public.request_resource_booking('00000000-0000-4000-80
 UPDATE public.resources
 SET availability = 'unavailable'
 WHERE id = '00000000-0000-4000-8000-000000009821';
+select ok(not exists(select 1 from public.resource_week_schedule('00000000-0000-4000-8000-000000009821','2035-01-05')
+  where periods @> '[{"state":"Open"}]'), 'Unavailable listings do not advertise open slots');
 SELECT is(
   (SELECT resource_available
    FROM public.get_resource_booking_availability(

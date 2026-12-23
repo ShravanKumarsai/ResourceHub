@@ -8,6 +8,7 @@ import { Button } from '@/components/ui/button'
 import { NativeSelect } from '@/components/ui/native-select'
 import { createClient } from '@/lib/supabase/client'
 import type { Database } from '@/lib/supabase/database.types'
+import { dayAfter } from '@/lib/resources/schedule'
 import { parseUtcDate } from '@/app/bookings/schedule'
 
 type Day = Database['public']['Functions']['resource_day_slots']['Returns']
@@ -19,29 +20,25 @@ export type Selection = {
   range: { startsAt: string; endsAt: string }
 }
 
-function dayAfter(day: string, offset: number) {
-  const date = new Date(day + 'T12:00:00Z')
-  date.setUTCDate(date.getUTCDate() + offset)
-  return date.toISOString().slice(0,10)
-}
-
 function unavailable(slot: Day[number]) {
   return slot.state === 'Past' || slot.state === 'Maintenance'
 }
 
-export function SlotCalendar({ resource, maxHours, onChange }: {
+export function SlotCalendar({ resource, maxHours, onChange, choice }: {
+  choice?: { day: string; start: string }
   resource: string
   maxHours: number
   onChange: (slot: Selection | null) => void
 }) {
   const params = useSearchParams()
-  const initial = params.get('date')
+  const initial = choice?.day ?? params.get('date')
   const [date, setDate] = useState(initial && parseUtcDate(initial + 'T00:00:00Z') ? initial : '')
   const [day, setDay] = useState<Day>([])
   const [first, setFirst] = useState(-1)
   const [last, setLast] = useState(-1)
   const [error, setError] = useState('')
   const [attempt, setAttempt] = useState(0)
+  const [changed, setChanged] = useState(false)
   const [loaded, setLoaded] = useState(false)
   const [today, setToday] = useState('')
   const chosenDate = date || day[0]?.day || ''
@@ -74,12 +71,16 @@ export function SlotCalendar({ resource, maxHours, onChange }: {
           return
         }
         setToday(rows[0].today)
-        const hint = date && initial === date && startHint && endHint
-        const next = hint
-          ? rows.findIndex(row => row.label === startHint && !unavailable(row))
-          : rows.findIndex(row => row.state === 'Open')
+        const picked = choice && date === choice.day
+        const hint = !choice && date && initial === date && startHint && endHint
+        const next = picked
+          ? rows.findIndex(row => Date.parse(row.starts_at) === Date.parse(choice.start) && row.state === 'Open')
+          : hint
+            ? rows.findIndex(row => row.label === startHint && !unavailable(row))
+            : rows.findIndex(row => row.state === 'Open')
         const end = hint ? rows.findIndex((row, index) => index >= next && row.end_label === endHint) : next
         const valid = next >= 0 && end >= next && Date.parse(rows[end].ends_at) - Date.parse(rows[next].starts_at) <= maxHours * 3600000
+        setChanged(Boolean(picked && !valid))
         setFirst(valid ? next : -1)
         setLast(valid ? end : -1)
         setDay(rows)
@@ -91,7 +92,7 @@ export function SlotCalendar({ resource, maxHours, onChange }: {
     }
     void load()
     return () => { current = false }
-  }, [resource, date, attempt, initial, startHint, endHint, maxHours, onChange])
+  }, [resource, date, attempt, initial, startHint, endHint, maxHours, onChange, choice])
 
   useEffect(() => {
     if (first < 0 || !day[first] || last < first || !day[last]) {
@@ -107,6 +108,7 @@ export function SlotCalendar({ resource, maxHours, onChange }: {
 
   function selectStart(index: number) {
     onChange(null)
+    setChanged(false)
     setFirst(index)
     setLast(index)
   }
@@ -122,7 +124,7 @@ export function SlotCalendar({ resource, maxHours, onChange }: {
         <div className="flex min-w-0 items-center gap-1">
           <Button variant="outline" type="button" aria-label="Previous day" className="size-11" disabled={!chosenDate || chosenDate <= today}
             onClick={() => changeDate(dayAfter(chosenDate,-1))}><ArrowLeft /></Button>
-          <Input id="bk-date" className="h-11 min-w-0 flex-1" type="date" min={today} value={chosenDate} onChange={e => changeDate(e.target.value)} />
+          <Input id="bk-date" className="h-11 min-w-0 flex-1 px-1.5 text-sm" type="date" min={today} value={chosenDate} onChange={e => changeDate(e.target.value)} />
           <Button variant="outline" type="button" aria-label="Next day" className="size-11" disabled={!chosenDate}
             onClick={() => changeDate(dayAfter(chosenDate,1))}><ArrowRight /></Button>
         </div>
@@ -134,6 +136,7 @@ export function SlotCalendar({ resource, maxHours, onChange }: {
         </div>
       ) : (
         <>
+          {changed && <p role="alert" className="text-status-pending text-sm">That start time is no longer open. Choose another time.</p>}
           <div role="group" aria-label="Choose a start time" className="grid max-h-56 grid-cols-[repeat(auto-fit,minmax(82px,1fr))] gap-1.5 overflow-y-auto p-1">
             {day.map((row, index) => (
               <button key={row.starts_at} type="button" onClick={() => selectStart(index)} disabled={unavailable(row)}

@@ -1,0 +1,155 @@
+'use client'
+
+import { createContext, useContext, useEffect, useState, type ReactNode } from 'react'
+import { ArrowLeft, ArrowRight, CalendarDays, RefreshCw } from 'lucide-react'
+import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
+import { createClient } from '@/lib/supabase/client'
+import type { Database } from '@/lib/supabase/database.types'
+import { dayAfter, formatPeriod } from '@/lib/resources/schedule'
+
+type Week = Database['public']['Functions']['resource_week_schedule']['Returns']
+type Choice = { day: string; start: string; id: number }
+
+function usePlanner() {
+  const [choice, choose] = useState<Choice>()
+  const [enabled, setEnabled] = useState(false)
+  const [revision, setRevision] = useState(0)
+  return { choice, choose, enabled, setEnabled, revision, refresh: () => setRevision(n => n + 1) }
+}
+
+const Planner = createContext<ReturnType<typeof usePlanner> | null>(null)
+
+export function ScheduleProvider({ children, className }: { children: ReactNode; className: string }) {
+  const planner = usePlanner()
+  return <Planner.Provider value={planner}><div className={className}>{children}</div></Planner.Provider>
+}
+
+export function useSchedule() {
+  const planner = useContext(Planner)
+  if (!planner) throw new Error('ScheduleProvider is missing')
+  return planner
+}
+
+const tones = {
+  Confirmed: 'bg-navy text-white',
+  Open: 'bg-teal-soft text-teal',
+  Pending: 'bg-status-pending-bg text-status-pending',
+  Maintenance: 'bg-surface text-ink-muted',
+  Held: 'bg-surface text-ink-muted',
+  'Your offer': 'bg-status-info-bg text-status-info',
+}
+const dayName = new Intl.DateTimeFormat('en-GB', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' })
+
+export function WeekSchedule({ resource, unavailable }: { resource: string; unavailable: boolean }) {
+  const { choose, enabled, revision, refresh } = useSchedule()
+  const [start, setStart] = useState('')
+  const [week, setWeek] = useState<Week>([])
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState(false)
+  const [today, setToday] = useState('')
+  const first = start || today
+  const limit = today && dayAfter(today, 3650)
+  const previous = first && dayAfter(first, -7)
+  const next = first && dayAfter(first, 7)
+  const zone = week[0]?.zone
+
+  useEffect(() => {
+    const controller = new AbortController()
+    setLoading(true)
+    setError(false)
+    async function load() {
+      try {
+        const { data, error } = await createClient().rpc('resource_week_schedule', {
+          p_resource_id: resource, ...(start ? { p_start: start } : {}),
+        }).abortSignal(controller.signal)
+        if (controller.signal.aborted) return
+        if (error || !data?.length) throw new Error('Schedule unavailable')
+        setWeek(data)
+        setToday(data[0].today)
+      } catch {
+        if (!controller.signal.aborted) setError(true)
+      } finally {
+        if (!controller.signal.aborted) setLoading(false)
+      }
+    }
+    void load()
+    return () => controller.abort()
+  }, [resource, start, revision])
+
+  function select(day: string, time: string) {
+    choose(last => ({ day, start: time, id: (last?.id ?? 0) + 1 }))
+    const form = document.getElementById('booking')
+    form?.focus({ preventScroll: true })
+    form?.scrollIntoView({ block: 'start' })
+  }
+
+  const confirmed = week.some(row => row.periods.some(p => p.state === 'Confirmed'))
+  return (
+    <section id="schedule" aria-labelledby="schedule-heading" className="surface-panel scroll-mt-24 p-4 sm:p-5">
+      <div className="flex items-center justify-between gap-2">
+        <h2 id="schedule-heading" className="flex items-center gap-2 text-lg font-semibold">
+          <CalendarDays className="text-teal size-5 shrink-0" aria-hidden /> Weekly schedule
+        </h2>
+        <Button variant="ghost" size="icon" aria-label="Refresh schedule" disabled={loading} onClick={refresh}>
+          <RefreshCw className={loading ? 'motion-safe:animate-spin' : ''} />
+        </Button>
+      </div>
+      <p className="text-ink-muted mt-1 text-[13px] leading-5">
+        {zone && <>Lab time · {zone}. </>}
+        {unavailable ? 'New requests are currently paused.' : enabled
+          ? 'Select an open window, then set your end time.'
+          : 'Times may change before you book.'}
+      </p>
+      <div className="mt-4 mb-2 flex min-w-0 items-center gap-1.5">
+        <Button variant="outline" size="icon" aria-label="Previous week" disabled={!first || first <= today}
+          onClick={() => setStart(previous <= today ? '' : previous)}><ArrowLeft /></Button>
+        <Input type="date" aria-label="Schedule starting on" className="h-10 min-w-0 flex-1 px-1.5 text-sm" min={today} max={limit}
+          value={first} onChange={e => setStart(e.target.value)} />
+        <Button variant="outline" size="icon" aria-label="Next week" disabled={!first || next > limit}
+          onClick={() => setStart(next)}><ArrowRight /></Button>
+      </div>
+      <div className="mb-2 flex min-h-8 items-center justify-between gap-1">
+        <p role="status" className="text-ink-muted text-[13px]">
+          {!loading && !error && <>
+            {dayName.formatRange(new Date(week[0].day), new Date(week[week.length - 1].day))}
+            {!confirmed && ' · No confirmed bookings'}
+          </>}
+        </p>
+        <Button variant="link" size="sm" onClick={() => { setStart(''); refresh() }}>Today</Button>
+      </div>
+      {loading ? <p role="status" className="text-ink-muted py-5 text-sm">Loading weekly schedule…</p>
+        : error ? <div role="alert" className="text-sm">Couldn’t load this week. Choose a future date or
+          <Button variant="link" onClick={refresh}>try again</Button></div>
+        : <>
+          <ol className="divide-line-muted border-line-muted divide-y border-y">
+            {week.map(row => {
+              const label = dayName.format(new Date(row.day))
+              return (
+                <li key={row.day} className="flex flex-col gap-2 py-3 sm:flex-row sm:items-start">
+                  <time dateTime={row.day} className="shrink-0 text-sm font-semibold sm:w-28 sm:pt-2.5">
+                    {row.day === today ? 'Today' : label}
+                  </time>
+                  <div className="flex min-w-0 flex-wrap items-center gap-1.5">
+                    {row.periods.length === 0 && <span className="text-ink-muted py-2 text-sm">No open slots</span>}
+                    {row.periods.map(period => {
+                      const time = formatPeriod(period, row.zone)
+                      const style = 'inline-flex min-h-11 flex-col justify-center rounded-lg px-3 py-1 text-left text-xs leading-4 ' + tones[period.state]
+                      const key = period.state + period.start
+                      const content = <><span className="font-semibold">{period.state}</span><span className="tabular-nums">{time}</span></>
+                      return enabled && period.state === 'Open' ? (
+                        <button key={key} type="button" className={style + ' transition-colors hover:ring-1 hover:ring-teal focus-visible:outline-2 focus-visible:outline-teal'}
+                          aria-label={`Open ${time}, ${label}. Select start time`} onClick={() => select(row.day, period.start)}>{content}</button>
+                      ) : <span key={key} className={style}>{content}</span>
+                    })}
+                  </div>
+                </li>
+              )
+            })}
+          </ol>
+          {week.some(row => row.periods.some(p => p.state === 'Pending')) &&
+            <p className="text-ink-muted mt-3 text-xs leading-5">Pending requests are awaiting approval. You can still request those times using the day picker.</p>}
+        </>}
+    </section>
+  )
+}
