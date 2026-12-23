@@ -82,7 +82,7 @@ export function ProfileEditor({
 
       <div className="grid gap-6 xl:grid-cols-[1.5fr_0.9fr]">
         <section className="surface-panel overflow-hidden">
-          <div className="bg-[linear-gradient(135deg,#17324d_0%,#167d8d_100%)] p-5 text-white">
+          <div className="bg-navy p-5 text-white">
             <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
               <div className="flex items-center gap-4">
                 <Avatar
@@ -91,7 +91,7 @@ export function ProfileEditor({
                 />
                 <div>
                   <p className="text-xs font-medium uppercase tracking-[0.12em] text-white/75">{roleLabel}</p>
-                  <h2 className="mt-1 text-2xl font-semibold tracking-tight">{displayName}</h2>
+                  <h2 className="mt-1 text-2xl font-semibold tracking-tight text-white">{displayName}</h2>
                   <p className="mt-1 text-sm text-white/80">{profile.title || 'Member account'}</p>
                 </div>
               </div>

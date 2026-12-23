@@ -27,7 +27,7 @@ import {
 } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
 import { NativeSelect } from '@/components/ui/native-select'
-import { formatDate, formatDateTime } from '@/lib/format'
+import { formatDate, formatDateTime, indiaDate, indiaTime } from '@/lib/format'
 import { createClient } from '@/lib/supabase/client'
 import type { Booking, BookingStatus } from '@/lib/types'
 
@@ -50,10 +50,6 @@ const STATUS_FILTERS: Array<{ value: 'all' | BookingStatus; label: string }> = [
 
 function normalizeBookingStatus(value: string): BookingStatus {
   return value === 'in_use' ? 'in-use' : (value as BookingStatus)
-}
-
-function isoToLocalDate(iso: string) {
-  return iso.slice(0, 10)
 }
 
 async function loadOwnerBookingData() {
@@ -134,9 +130,9 @@ async function loadOwnerBookingData() {
         requesterIdentities[booking.requester_user_id]?.name ?? requesterNames[booking.requester_user_id] ?? 'Student',
       requesterEmail: requesterIdentities[booking.requester_user_id]?.email ?? undefined,
       requesterAffiliation: 'Institutional member',
-      date: isoToLocalDate(booking.starts_at),
-      start: start.toLocaleTimeString('en-GB', { timeZone: 'UTC', hour: '2-digit', minute: '2-digit', hour12: false }),
-      end: end.toLocaleTimeString('en-GB', { timeZone: 'UTC', hour: '2-digit', minute: '2-digit', hour12: false }),
+      date: indiaDate(booking.starts_at),
+      start: indiaTime(start),
+      end: indiaTime(end),
       purpose: booking.purpose,
       status: normalizeBookingStatus(booking.status),
       createdAt: booking.created_at,
@@ -185,14 +181,14 @@ function RequestCard({
   const [note, setNote] = useState('')
   const [open, setOpen] = useState(false)
 
-  const started = Date.parse(`${booking.date}T${booking.start}:00Z`) <= Date.now()
+  const started = Date.parse(`${booking.date}T${booking.start}:00+05:30`) <= Date.now()
   const conflicts = allBookings.filter((other) => {
     if (other.id === booking.id || other.resourceId !== booking.resourceId) return false
     if (!['approved', 'in-use'].includes(other.status)) return false
-    const otherStart = new Date(`${other.date}T${other.start}:00Z`).getTime()
-    const otherEnd = new Date(`${other.date}T${other.end}:00Z`).getTime()
-    const thisStart = new Date(`${booking.date}T${booking.start}:00Z`).getTime()
-    const thisEnd = new Date(`${booking.date}T${booking.end}:00Z`).getTime()
+    const otherStart = new Date(`${other.date}T${other.start}:00+05:30`).getTime()
+    const otherEnd = new Date(`${other.date}T${other.end}:00+05:30`).getTime()
+    const thisStart = new Date(`${booking.date}T${booking.start}:00+05:30`).getTime()
+    const thisEnd = new Date(`${booking.date}T${booking.end}:00+05:30`).getTime()
     return thisStart < otherEnd && otherStart < thisEnd
   })
 
@@ -245,7 +241,7 @@ function RequestCard({
                 </span>
               </div>
               <p className="mt-2 text-sm text-ink-muted">
-                {booking.start}–{booking.end} UTC
+                {booking.start}–{booking.end} IST
               </p>
             </div>
           </div>
@@ -342,7 +338,7 @@ function RequestCard({
               </div>
               <div className="rounded-xl border border-line bg-surface/50 p-3">
                 <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-ink-muted">Time</p>
-                <p className="mt-2 font-medium text-ink">{booking.start}–{booking.end} UTC</p>
+                <p className="mt-2 font-medium text-ink">{booking.start}–{booking.end} IST</p>
               </div>
             </div>
 
@@ -413,15 +409,11 @@ export function OwnerRequests() {
       const matchesDate = (() => {
         switch (dateFilter) {
           case 'future':
-            return booking.date >= new Date().toISOString().slice(0, 10)
+            return booking.date >= indiaDate()
           case 'past':
-            return booking.date < new Date().toISOString().slice(0, 10)
-          case 'this-month': {
-            const now = new Date()
-            const firstOfMonth = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1))
-            const lastOfMonth = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 1, 0))
-            return booking.date >= firstOfMonth.toISOString().slice(0, 10) && booking.date <= lastOfMonth.toISOString().slice(0, 10)
-          }
+            return booking.date < indiaDate()
+          case 'this-month':
+            return booking.date.slice(0, 7) === indiaDate().slice(0, 7)
           default:
             return true
         }

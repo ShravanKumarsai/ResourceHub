@@ -115,8 +115,8 @@ export function LoginForm({
   }
 
   return (
-    <div className="w-full max-w-md rounded-3xl border border-line bg-card p-6 shadow-sm sm:p-8">
-      <h1 className="text-3xl font-semibold tracking-tight">
+    <div className="w-full max-w-md bg-card py-6 sm:py-10">
+      <h1 className="text-[30px] leading-tight font-semibold tracking-[-.05em] sm:text-[36px]">
         {recovering ? 'Reset your password' : 'Log in to ResourceHub'}
       </h1>
       {recovering && !sent ? (

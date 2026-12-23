@@ -3,10 +3,7 @@ import { Guide } from '@/components/landing/discovery'
 import { Suspense } from 'react'
 import { Hero } from '@/components/landing/hero'
 import {
-  About,
-  FinalCta,
   ForInstitutions,
-  Governance,
   LiveResourceShowcase,
   ResourceShowcaseLoading,
 } from '@/components/landing/sections'
@@ -22,10 +19,7 @@ export default function LandingPage() {
         <LiveResourceShowcase />
       </Suspense>
       <Guide />
-      <Governance />
       <ForInstitutions />
-      <About />
-      <FinalCta />
     </>
   )
 }

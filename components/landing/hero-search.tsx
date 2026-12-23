@@ -27,7 +27,7 @@ export function HeroSearch({ categoryInput, suggestions }: {categoryInput: React
   }
 
   return (
-    <div className="mt-8">
+    <div className="mt-6 sm:mt-7">
       <form action="/explore" role="search" aria-label="Find resources" className={styles.search} onSubmit={submit}>
         <label className="flex min-w-0 flex-1 items-center gap-3">
           <Search className="size-5 shrink-0 text-ink-muted" aria-hidden />
@@ -35,7 +35,7 @@ export function HeroSearch({ categoryInput, suggestions }: {categoryInput: React
             ref={input}
             aria-label="Search equipment and spaces"
             autoComplete="off"
-            placeholder="Search equipment, labs..."
+            placeholder="Search equipment, labs, or spaces"
             name="q"
             value={query}
             maxLength={120}
@@ -47,13 +47,13 @@ export function HeroSearch({ categoryInput, suggestions }: {categoryInput: React
           />
         </label>
         {query && (
-          <button type="button" onClick={clear} aria-label="Clear search" className="grid size-8 place-items-center rounded-full hover:bg-surface">
+          <button type="button" onClick={clear} aria-label="Clear search" className="grid size-8 shrink-0 place-items-center rounded-full hover:bg-surface">
             <X size={16} />
           </button>
         )}
         {categoryInput}
         <button className={styles.submit} type="submit" disabled={pending} aria-busy={pending} aria-label="Search">
-          <span className="hidden sm:inline">Search</span>
+          <span className="hidden min-[430px]:inline">Search</span>
           {pending ? <LoaderCircle size={19} className="animate-spin" /> : <ArrowRight size={19} />}
         </button>
       </form>

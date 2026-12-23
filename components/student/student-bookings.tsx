@@ -11,7 +11,7 @@ import { EmptyState, PageHeader, SectionCard } from '@/components/page-header'
 import { ConfirmAction } from '@/components/app/confirm-action'
 import { buttonVariants, Button } from '@/components/ui/button'
 import { NativeSelect } from '@/components/ui/native-select'
-import { BOOKING_STATUS_LABEL, formatDate } from '@/lib/format'
+import { BOOKING_STATUS_LABEL, formatDate, indiaDate, indiaTime } from '@/lib/format'
 import { createClient } from '@/lib/supabase/client'
 import type { Booking, BookingStatus, WaitingListEntry } from '@/lib/types'
 
@@ -42,10 +42,6 @@ const DATE_FILTERS = [
 
 function normalizeBookingStatus(value: string): BookingStatus {
   return value === 'in_use' ? 'in-use' : (value as BookingStatus)
-}
-
-function isoToLocalDate(iso: string) {
-  return iso.slice(0, 10)
 }
 
 async function loadStudentBookingData() {
@@ -158,9 +154,9 @@ async function loadStudentBookingData() {
       requesterId: booking.requester_user_id,
       requesterName: profileNames[booking.requester_user_id] ?? 'Student',
       requesterAffiliation: 'Institution',
-      date: isoToLocalDate(booking.starts_at),
-      start: start.toLocaleTimeString('en-GB', { timeZone: 'UTC', hour: '2-digit', minute: '2-digit', hour12: false }),
-      end: end.toLocaleTimeString('en-GB', { timeZone: 'UTC', hour: '2-digit', minute: '2-digit', hour12: false }),
+      date: indiaDate(booking.starts_at),
+      start: indiaTime(start),
+      end: indiaTime(end),
       purpose: booking.purpose,
       status: normalizeBookingStatus(booking.status),
       createdAt: booking.created_at,
@@ -195,9 +191,9 @@ async function loadStudentBookingData() {
     resourceId: entry.resource_id,
     userId: userData.user.id,
     userName: profileNames[userData.user.id] ?? 'Student',
-    date: isoToLocalDate(entry.starts_at),
-    start: new Date(entry.starts_at).toLocaleTimeString('en-GB', { timeZone: 'UTC', hour: '2-digit', minute: '2-digit', hour12: false }),
-    end: new Date(entry.ends_at).toLocaleTimeString('en-GB', { timeZone: 'UTC', hour: '2-digit', minute: '2-digit', hour12: false }),
+    date: indiaDate(entry.starts_at),
+    start: indiaTime(entry.starts_at),
+    end: indiaTime(entry.ends_at),
     status: entry.status as WaitingListEntry['status'],
     createdAt: entry.created_at,
     position: entry.queue_position,
@@ -226,9 +222,9 @@ export function StudentBookings() {
   const [cancelingId, setCancelingId] = useState<string | null>(null)
   const [refreshKey, setRefreshKey] = useState(0)
   const [now, setNow] = useState(Date.now)
-  const today = new Date(now).toISOString().slice(0, 10)
+  const today = indiaDate(now)
   const queued = waitingList.filter((entry) =>
-    (!entry.expires || Date.parse(entry.expires) > now) && ['waiting', 'offered'].includes(entry.status) && Date.parse(`${entry.date}T${entry.start}:00Z`) > now,
+    (!entry.expires || Date.parse(entry.expires) > now) && ['waiting', 'offered'].includes(entry.status) && Date.parse(`${entry.date}T${entry.start}:00+05:30`) > now,
   )
 
   useEffect(() => {
@@ -282,12 +278,8 @@ export function StudentBookings() {
             return booking.date >= today
           case 'past':
             return booking.date < today
-          case 'this-month': {
-            const now = new Date()
-            const firstOfMonth = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1))
-            const monthEnd = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 1, 0))
-            return booking.date >= firstOfMonth.toISOString().slice(0, 10) && booking.date <= monthEnd.toISOString().slice(0, 10)
-          }
+          case 'this-month':
+            return booking.date.slice(0, 7) === indiaDate().slice(0, 7)
           default:
             return true
         }
@@ -386,16 +378,12 @@ export function StudentBookings() {
             resourceNameMap={resourceNames}
             renderActions={(b) => {
               const time = times[b.id]
-              const cancellable = (b.status === 'pending' || b.status === 'approved') && Date.parse(`${b.date}T${b.start}:00Z`) > now
+              const cancellable = (b.status === 'pending' || b.status === 'approved') && Date.parse(`${b.date}T${b.start}:00+05:30`) > now
               return (
                 <>
                   {b.decisionNote ? (
                     <p className="text-ink-muted max-w-xs text-xs sm:text-right">Owner note: {b.decisionNote}</p>
                   ) : null}
-                  {time && (b.status === 'approved' || b.status === 'pending') && (
-                    <p className="text-ink-muted w-full text-[13px] sm:text-right">Your time · {new Intl.DateTimeFormat(undefined,
-                      {dateStyle:'medium',timeStyle:'short'}).formatRange(new Date(time.start),new Date(time.end))}</p>
-                  )}
                   {time && b.status === 'approved' && Date.parse(time.end) > now && (
                     <CalendarActions id={b.id} title={resourceNames[b.resourceId] ?? 'ResourceHub session'} {...time} />
                   )}
@@ -406,7 +394,7 @@ export function StudentBookings() {
                   {cancellable ? (
                     <ConfirmAction
                       title="Cancel this booking?"
-                      description={`${resourceNames[b.resourceId] ?? 'Resource'} · ${formatDate(b.date)}, ${b.start}–${b.end} UTC. Cancelling releases your request and cannot be undone.`}
+                      description={`${resourceNames[b.resourceId] ?? 'Resource'} · ${formatDate(b.date)}, ${b.start}–${b.end} IST. Cancelling releases your request and cannot be undone.`}
                       action="cancel booking"
                       disabled={cancelingId !== null}
                       onConfirm={() => void handleCancel(b.id)}
@@ -444,10 +432,10 @@ export function StudentBookings() {
               <div key={entry.id} className="flex flex-wrap items-center justify-between gap-3 py-3">
                 <div>
                   <p className="text-sm font-medium">{resourceNames[entry.resourceId] ?? 'Resource'}</p>
-                  <p className="text-ink-muted mt-1 text-xs">{formatDate(entry.date)} · {entry.start}–{entry.end} UTC</p>
+                  <p className="text-ink-muted mt-1 text-xs">{formatDate(entry.date)} · {entry.start}–{entry.end} IST</p>
                   {entry.status === 'offered' && entry.expires && (
                     <p className="mt-1 text-sm font-medium text-teal">
-                      Held for you until {new Date(entry.expires).toLocaleString()} (your time)
+                      Held for you until {new Date(entry.expires).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' })} IST
                     </p>
                   )}
                 </div>
@@ -467,7 +455,7 @@ export function StudentBookings() {
                   {!waitingListError ? (
                     <ConfirmAction
                       title="Leave the waiting list?"
-                      description={`You will give up your place for ${resourceNames[entry.resourceId] ?? 'this resource'} on ${formatDate(entry.date)} at ${entry.start} UTC.`}
+                      description={`You will give up your place for ${resourceNames[entry.resourceId] ?? 'this resource'} on ${formatDate(entry.date)} at ${entry.start} IST.`}
                       action="leave"
                       disabled={cancelingId !== null}
                       onConfirm={() => void handleWaitingListCancel(entry.id)}

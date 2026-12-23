@@ -7,7 +7,6 @@ import {
   Bell,
   ChevronRight,
   Command,
-  LayoutDashboard,
 
   Repeat,
   Search,
@@ -296,15 +295,11 @@ export function AppShell({
       </Sidebar>
 
       <SidebarInset className="min-w-0 bg-transparent">
-          <header className="border-line sticky top-0 z-20 flex h-16 items-center gap-3 border-b bg-white/80 px-4 backdrop-blur-xl sm:px-6 lg:px-8">
+          <header className="border-line sticky top-0 z-20 flex h-16 items-center gap-3 border-b bg-white px-4 sm:px-6 lg:px-8">
             <SidebarTrigger className="size-11 md:hidden" aria-label="Open navigation" />
 
-            <div className="hidden items-center gap-2 rounded-full border border-line bg-surface/80 px-2.5 py-1.5 md:flex">
-              <LayoutDashboard className="size-3.5 text-teal" aria-hidden="true" />
-              <span className="text-[11px] font-semibold tracking-[0.08em] uppercase text-ink-muted">{ROLE_LABEL[role]}</span>
-            </div>
-
             <Breadcrumbs role={role} />
+            <span className="text-ink-muted hidden whitespace-nowrap border-l border-line pl-3 font-mono text-xs xl:inline">India · IST</span>
 
             <div className="ml-auto flex items-center gap-2">
               <Button type="button" variant="outline" size="sm" aria-label="Search workspace" onClick={() => setPalette(true)} className="gap-2 max-md:size-11 [&_span]:max-sm:hidden">

@@ -120,7 +120,7 @@ export function SlotCalendar({ resource, maxHours, onChange, choice }: {
   return (
     <>
       <div>
-        <label htmlFor="bk-date" className="mb-1.5 block text-[13px] font-medium">Date {zone ? '· ' + zone : ''}</label>
+        <label htmlFor="bk-date" className="mb-1.5 block text-[13px] font-medium">Date · {zone && zone !== 'Asia/Kolkata' ? zone : 'IST'}</label>
         <div className="flex min-w-0 items-center gap-1">
           <Button variant="outline" type="button" aria-label="Previous day" className="size-11" disabled={!chosenDate || chosenDate <= today}
             onClick={() => changeDate(dayAfter(chosenDate,-1))}><ArrowLeft /></Button>
@@ -168,7 +168,7 @@ export function SlotCalendar({ resource, maxHours, onChange, choice }: {
           {first < 0 && <p className="text-ink-muted text-sm" role="status">Choose a start time above or try a different date.</p>}
           {day[first] && day[last] && (
             <p className="text-ink-muted text-[13px]" role="status">
-              Your device time · {new Intl.DateTimeFormat(undefined,{dateStyle:'medium',timeStyle:'short'}).formatRange(new Date(day[first].starts_at),new Date(day[last].ends_at))}
+              Selected · {new Intl.DateTimeFormat('en-IN',{timeZone:'Asia/Kolkata',dateStyle:'medium',timeStyle:'short'}).formatRange(new Date(day[first].starts_at),new Date(day[last].ends_at))} IST
             </p>
           )}
         </>

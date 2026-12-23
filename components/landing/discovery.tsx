@@ -3,43 +3,69 @@
 import Image from 'next/image'
 import Link from 'next/link'
 import { useState } from 'react'
-import { ArrowUpRight, ChevronDown } from 'lucide-react'
+import { ArrowUpRight, ArrowRight, ChevronDown, Layers } from 'lucide-react'
 import { CATEGORIES } from '@/lib/types'
+import { CATEGORY_BLURB, CATEGORY_ICON } from '@/lib/categories'
+import { Dialog, DialogContent, DialogTitle, DialogDescription, DialogTrigger } from '@/components/ui/dialog'
+import { buttonVariants } from '@/components/ui/button'
 
-const cards = [
-  ['Robotics',0], ['Fabrication',1], ['Electronics',2], ['Research labs',5],
-  ['Computing',4], ['Materials',3], ['Metrology',6], ['Workspaces',7],
+const guides = [
+  ['Robotics', 0, 'Check payload, reach and gripper compatibility. Allow time to test the motion path with a supervisor.'],
+  ['Fabrication', 1, 'Bring your part dimensions, material and design file. Include machine setup and cleanup in your request.'],
+  ['Electronics', 2, 'Match voltage, bandwidth and probe ratings to your circuit. Check which leads and adapters the bench includes.'],
+  ['Research labs', 5, 'Check sample preparation rules, required magnification and the induction needed to work in the lab.'],
+  ['Computing', 4, 'Estimate memory, compute time and storage before choosing a session.'],
+  ['Materials', 3, 'Confirm the test standard, loading range and sample dimensions with the operator.'],
+  ['Metrology', 6, 'Check the measuring range, resolution and calibration date for your tolerance.'],
+  ['Workspaces', 7, 'Check capacity, bench space, ventilation and the tools included in the room.'],
 ] as const
 
 export function Categories({ counts }: { counts: [string, number][] }) {
-  const entries = counts.filter(([, n]) => n > 0).map(([name, count]) => {
-    const index = cards.findIndex(([, key]) => CATEGORIES[key] === name)
-    return { name, count, index, label: cards[index]?.[0] ?? name }
-  })
   const [all, setAll] = useState(false)
+  const available = new Map(counts)
+  const entries = guides.map(([label, key, advice], index) => ({
+    label, name:CATEGORIES[key] as string, advice:advice as string, index, count:available.get(CATEGORIES[key]) ?? 0,
+  })).sort((a,b) => b.count-a.count)
+  const other = counts.filter(([name]) => !entries.some(e=>e.name===name))
   return (
-    <section id="categories" className="container-page scroll-mt-20 pt-12">
-      <div className="mb-6 flex items-center justify-between gap-2">
-        <h2 className="text-2xl font-semibold tracking-[-.04em] sm:text-3xl">Browse by category</h2>
-        {entries.length > 4 && <button className="flex shrink-0 items-center gap-2 py-2 text-sm font-medium text-teal" aria-expanded={all} onClick={() => setAll(!all)}>
-          {all ? 'Show fewer' : 'View all ' + entries.length} <ChevronDown size={16} className={all ? 'rotate-180' : ''} />
-        </button>}
+    <section id="categories" className="container-page scroll-mt-20 pt-10 pb-12 sm:pt-12 sm:pb-16">
+      <div className="mb-5 flex items-center justify-between gap-2">
+        <h2 className="text-[21px] font-semibold tracking-[-.045em] sm:text-[30px]">Browse by category</h2>
+        <button className="flex min-h-11 shrink-0 items-center gap-1.5 text-sm font-medium hover:underline" aria-expanded={all} onClick={() => setAll(!all)}>
+          {all ? 'Show fewer' : 'View all'} <ChevronDown aria-hidden size={16} className={all ? 'rotate-180' : ''} />
+        </button>
       </div>
-      <div className="grid grid-cols-2 gap-3 lg:gap-5 sm:[grid-template-columns:repeat(var(--columns),minmax(0,1fr))]" style={{'--columns': Math.max(2,Math.min(4, entries.length))} as React.CSSProperties}>
-        {entries.slice(0,all ? undefined : 4).map(({label,name,count,index:i}) => (
-          <Link key={name} href={'/explore?category='+encodeURIComponent(name)} title={name}
-            className="group relative isolate aspect-[4/3] sm:max-h-56 sm:w-full overflow-hidden rounded-2xl bg-surface motion-safe:animate-in motion-safe:fade-in">
-            {i >= 0 ? <div className="absolute inset-0 -z-10 overflow-hidden motion-safe:transition-transform duration-500 motion-safe:group-hover:scale-105">
+      <div className="grid grid-cols-2 gap-x-3 gap-y-6 sm:gap-x-5 lg:grid-cols-4">
+        {entries.slice(0,all ? undefined : 4).map(({label,name,count,index:i,advice}) => {
+          const Icon = CATEGORY_ICON[name] ?? Layers
+          const contents = <>
+            <span className="relative block aspect-[1.6] overflow-hidden rounded-[10px] bg-surface">
               <Image alt="" src={i < 4 ? '/images/categories.png' : '/images/categories-more.png'} width={1448} height={1086}
-                sizes="(min-width: 1280px) 600px, (min-width:768px) 50vw, 100vw"
-                className="absolute max-w-none" style={{width:'201%',left:i%2?'-100.5%':'0',top:i%4>1?'-100.5%':'0'}} />
-            </div> : <div className="absolute inset-0 -z-10 bg-linear-to-br from-teal-soft to-teal/35"/>}
-            <div className="absolute inset-0 -z-10 bg-linear-to-r from-white/50 via-white/10 to-transparent"/>
-            <span className="absolute top-[9%] left-[7%] max-w-[88%] truncate rounded-md bg-white/95 px-2 py-1 text-sm font-semibold tracking-tight backdrop-blur-md lg:text-lg">{label} · {count}</span>
-            <span className="absolute bottom-[9%] left-[7%] grid size-9 place-items-center rounded-full bg-white/90 transition-colors group-hover:bg-navy group-hover:text-white lg:size-10"><ArrowUpRight size={18}/></span>
-          </Link>
-        ))}
+                sizes="(max-width: 1023px) 96vw, 600px" className="absolute max-w-none motion-safe:transition-transform motion-safe:duration-500 motion-safe:group-hover:scale-[1.04]"
+                style={{width:'202%',left:i%2?'-101%':'0',top:i%4>1?'-131%':'-9%'}} />
+            </span>
+            <span className="mt-3 flex items-center justify-between gap-1 text-[15px] font-semibold tracking-[-.025em] sm:text-lg">
+              {label} <ArrowUpRight aria-hidden className="size-[18px] transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5"/>
+            </span>
+            {count>0 && <span className="text-ink-muted text-xs">{count} {count===1?'listing':'listings'}</span>}
+          </>
+          const style='group min-w-0 rounded-lg text-left motion-safe:animate-in motion-safe:fade-in'
+          return count ? <Link className={style} key={name} href={'/explore?category='+encodeURIComponent(name)}>{contents}</Link> :
+            <Dialog key={name}>
+              <DialogTrigger className={style} aria-label={label+' category guide'}>{contents}</DialogTrigger>
+              <DialogContent className="sm:max-w-md">
+                <Icon aria-hidden className="size-7 text-teal"/>
+                <DialogTitle>{name}</DialogTitle>
+                <DialogDescription>{CATEGORY_BLURB[name]}.</DialogDescription>
+                <div className="border-line border-y py-4 leading-6"><strong>Before you book</strong><p>{advice}</p></div>
+                <p className="text-ink-muted">{counts.length ? 'No listings in this category yet.' : 'Check the catalogue for current availability.'}</p>
+                <Link className={buttonVariants()} href="/explore">Explore all resources <ArrowRight /></Link>
+              </DialogContent>
+            </Dialog>
+        })}
       </div>
+      {other.length > 0 && <div className="mt-6 flex flex-wrap gap-3">{other.map(([name,n])=>
+        <Link key={name} className={buttonVariants({variant:'outline',className:'h-auto min-h-10 max-w-full whitespace-normal wrap-anywhere'})} href={'/explore?category='+encodeURIComponent(name)}>{name} · {n}</Link>)}</div>}
     </section>
   )
 }

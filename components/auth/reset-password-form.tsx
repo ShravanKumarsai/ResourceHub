@@ -39,7 +39,7 @@ export function ResetPasswordForm({ email }: { email?: string }) {
   }
 
   return (
-    <div className="w-full max-w-md rounded-3xl border border-line bg-card p-6 shadow-sm sm:p-8">
+    <div className="w-full max-w-md bg-card py-6 sm:py-10">
       <h1 className="text-2xl font-semibold tracking-tight">{complete ? 'Password updated' : 'Set a new password'}</h1>
       {complete ? (
         <p role="status" className="mt-4 text-sm text-ink-muted">Use your new password the next time you log in.</p>

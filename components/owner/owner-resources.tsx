@@ -3,7 +3,7 @@
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { useState } from 'react'
-import { Archive, ArchiveRestore, Copy, FileUp, Layers, Pencil, Plus } from 'lucide-react'
+import { Archive, ArchiveRestore, Copy, FileUp, Layers, Pencil, Plus, Search, Trash2 } from 'lucide-react'
 import { toast } from 'sonner'
 import { EmptyState, PageHeader } from '@/components/page-header'
 import { ConfirmAction } from '@/components/app/confirm-action'
@@ -13,6 +13,7 @@ import { Button, buttonVariants } from '@/components/ui/button'
 import { NativeSelect } from '@/components/ui/native-select'
 import {
   archiveResource,
+  deleteResource,
   restoreResource,
   updateResourceListing,
 } from '@/app/owner/resources/actions'
@@ -23,6 +24,30 @@ import type { Resource, Availability } from '@/lib/types'
 export function OwnerResources({ resources }: { resources: Resource[] }) {
   const router = useRouter()
   const [updating, setUpdating] = useState<string | null>(null)
+
+  const [search, setSearch] = useState('')
+  const [scope, setScope] = useState('all')
+  const visible = resources.filter(r => {
+    const state = r.archivedAt ? 'archived' : r.listed ? 'published' : 'draft'
+    return (scope === 'all' || state === scope) &&
+      [r.name, r.category, r.location, r.institution].join(' ').toLowerCase().includes(search.trim().toLowerCase())
+  })
+
+  async function remove(id: string) {
+    if (updating) return
+    setUpdating(id)
+    try {
+      const result = await deleteResource(id)
+      if (result.error) return void toast.error(result.error, { duration: 8000 })
+      if (result.warning) toast.warning(result.warning, { duration: 10000 })
+      else toast.success('Resource deleted')
+      router.refresh()
+    } catch {
+      toast.error('Could not verify deletion. Refresh your resources before retrying.')
+    } finally {
+      setUpdating(null)
+    }
+  }
 
   async function update(resourceId: string, values: { listed?: boolean; availability?: Availability }) {
     setUpdating(resourceId)
@@ -81,7 +106,7 @@ export function OwnerResources({ resources }: { resources: Resource[] }) {
     <div className="space-y-6">
       <PageHeader
         title="My resources"
-        description="Manage listings, availability, and visibility for the equipment and spaces you oversee."
+        description="Publish equipment, update availability or retire a listing."
         actions={
           <div className="flex flex-wrap gap-2">
             <Link href="/owner/resources/new/import" className={buttonVariants({ variant: 'outline' })}>
@@ -97,18 +122,34 @@ export function OwnerResources({ resources }: { resources: Resource[] }) {
       />
 
       {resources.length ? (
-        <div className="grid gap-4 xl:grid-cols-2">
-          {resources.map((r) => (
-            <article key={r.id} className="surface-panel overflow-hidden p-0">
-              <div className="relative aspect-[16/10] overflow-hidden border-b border-line">
-                <ResourceImage src={r.image} alt={r.name} sizes="(min-width: 1280px) 50vw, 100vw" />
+        <div className="grid min-w-0 gap-4">
+          <div className="flex flex-wrap items-center gap-3">
+            <label className="relative min-w-0 grow basis-64">
+              <Search aria-hidden className="absolute left-3.5 top-3 size-4 text-ink-muted" />
+              <input type="search" aria-label="Search my resources" value={search} onChange={e => setSearch(e.target.value)}
+                className="h-10 w-full rounded-lg border border-line bg-white pr-3 pl-10 text-sm" placeholder="Name, category or location" />
+            </label>
+            <NativeSelect aria-label="Listing status" className="w-auto bg-white" value={scope} onChange={e => setScope(e.target.value)}>
+              <option value="all">All listings</option>
+              <option value="published">Published</option>
+              <option value="draft">Drafts</option>
+              <option value="archived">Archived</option>
+            </NativeSelect>
+            <span role="status" className="text-ink-muted text-sm tabular-nums">{visible.length} of {resources.length}</span>
+          </div>
+          {!visible.length && <EmptyState icon={Search} title="No matching resources" description="Try another name or listing status."
+            action={<Button variant="outline" onClick={() => { setSearch(''); setScope('all') }}>Clear filters</Button>} />}
+          {visible.map((r) => (
+            <article key={r.id} className="surface-panel grid min-w-0 overflow-hidden lg:grid-cols-[minmax(140px,23%)_minmax(0,1fr)]">
+              <div className="relative h-36 overflow-hidden bg-surface lg:h-full">
+                <ResourceImage src={r.image} alt="" sizes="(min-width: 1024px) 25vw, 100vw" />
               </div>
 
-              <div className="space-y-4 p-4">
-                <div className="flex items-start justify-between gap-3">
+              <div className="min-w-0 space-y-4 p-4 sm:p-5">
+                <div className="flex flex-wrap items-start justify-between gap-3">
                   <div className="min-w-0">
                     <div className="flex flex-wrap items-center gap-2">
-                      <h2 className="truncate text-base font-semibold">{r.name}</h2>
+                      <h2 className="wrap-anywhere text-lg font-semibold">{r.name}</h2>
                       {r.archivedAt ? (
                         <span className="inline-flex h-6 items-center rounded-full bg-status-rejected-bg px-2.5 text-[11px] font-medium text-status-rejected">
                           Archived
@@ -180,7 +221,7 @@ export function OwnerResources({ resources }: { resources: Resource[] }) {
                     </Link>
                   </div>
                 </div>
-                <div className="flex flex-wrap gap-2">
+                <div className="flex flex-wrap gap-2 border-t border-line-muted pt-3">
                   {!r.archivedAt && (
                     <Button variant="outline" size="sm" aria-label={`Duplicate ${r.name} as draft`}
                       disabled={updating !== null} onClick={() => void duplicate(r.id)}>
@@ -206,9 +247,18 @@ export function OwnerResources({ resources }: { resources: Resource[] }) {
                       onConfirm={() => void changeArchiveState(r)}
                     >
                       <Archive />
-                      Archive resource
+                      Archive
                     </ConfirmAction>
                   )}
+                  <ConfirmAction
+                    title={`Delete ${r.name}?`}
+                    description="This permanently removes the listing, its images and saves. Resources with bookings, waiting lists or safety records must be archived instead."
+                    action="delete" destructive className="sm:ml-auto"
+                    disabled={updating !== null}
+                    onConfirm={() => void remove(r.id)}
+                  >
+                    <Trash2 aria-hidden /> Delete
+                  </ConfirmAction>
                 </div>
               </div>
             </article>

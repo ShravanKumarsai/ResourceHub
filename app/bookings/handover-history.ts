@@ -63,7 +63,7 @@ function isValidDate(value: string) {
 function dateToIso(value: string) {
   if (!value) return null
   if (!isValidDate(value)) throw new Error('Choose a valid date range.')
-  return `${value}T00:00:00.000Z`
+  return new Date(`${value}T00:00:00+05:30`).toISOString()
 }
 
 export async function loadManagedHandoverHistory(

@@ -12,7 +12,7 @@ export function sessionPhase(start: string, end: string, now: number) {
   return 'past'
 }
 
-// Same-day sessions in half-hour increments, 08:00 to 20:00 UTC.
+// Same-day sessions in half-hour increments, 08:00 to 20:00 lab time.
 export const SESSION_TIMES = Array.from({ length: 25 }, (_, i) =>
   `${String(8 + Math.floor(i / 2)).padStart(2, '0')}:${i % 2 ? '30' : '00'}`,
 )

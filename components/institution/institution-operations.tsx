@@ -1,5 +1,6 @@
 'use client'
 
+import { formatINR } from '@/lib/format'
 import { useState } from 'react'
 import Link from 'next/link'
 import { CalendarDays, PackageOpen, Search } from 'lucide-react'
@@ -16,9 +17,10 @@ function formatDateTime(value: string) {
   const date = new Date(value)
   if (Number.isNaN(date.getTime())) return 'Date unavailable'
   return new Intl.DateTimeFormat('en-GB', {
+    timeZone: 'Asia/Kolkata',
     dateStyle: 'medium',
     timeStyle: 'short',
-  }).format(date)
+  }).format(date) + ' IST'
 }
 
 function formatStatus(value: string) {
@@ -142,7 +144,7 @@ function ResourceAdministration({
                       <div className="space-y-2">
                         <div>
                           <dt className="text-ink-muted">Hourly rate</dt>
-                          <dd className="mt-1 text-ink">{Number(resource.hourly_rate).toFixed(2)}</dd>
+                          <dd className="mt-1 text-ink">{formatINR(Number(resource.hourly_rate))}</dd>
                         </div>
                         <div>
                           <dt className="text-ink-muted">Maximum booking duration</dt>

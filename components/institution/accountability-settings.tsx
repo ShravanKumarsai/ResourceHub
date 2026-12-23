@@ -23,7 +23,7 @@ export function InstitutionAccountabilitySettings({
       ? ''
       : String(initialSettings.max_usage_duration_minutes),
   )
-  const [timezone, setTimezone] = useState(initialSettings.timezone)
+  const timezone = 'Asia/Kolkata'
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
 
@@ -117,11 +117,10 @@ export function InstitutionAccountabilitySettings({
               required
               maxLength={100}
               value={timezone}
-              onChange={(event) => setTimezone(event.target.value)}
-              placeholder="e.g. Europe/London"
+              readOnly
             />
             <p className="text-ink-muted mt-1 text-xs">
-              Use an IANA timezone name such as <code>Europe/London</code> or <code>Asia/Kolkata</code>.
+              Bookings and reports use India Standard Time (IST, UTC+05:30).
             </p>
           </div>
           {error ? <p role="alert" className="text-status-rejected text-sm">{error}</p> : null}

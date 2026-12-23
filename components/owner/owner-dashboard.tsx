@@ -1,6 +1,7 @@
 import Link from 'next/link'
 import { AlertTriangle, ArrowRight, CalendarClock, ClipboardList, Layers, ShieldAlert } from 'lucide-react'
-import { EmptyState, SectionCard } from '@/components/page-header'
+import { indiaDate } from '@/lib/format'
+import { EmptyState, PageHeader, SectionCard } from '@/components/page-header'
 import { buttonVariants } from '@/components/ui/button'
 import { DashboardQueryError } from '@/components/dashboard/dashboard-state'
 import { requireWorkspaceRole } from '@/lib/auth/workspace'
@@ -11,9 +12,10 @@ function formatDateTime(value: string | null | undefined) {
   const date = new Date(value)
   if (Number.isNaN(date.getTime())) return '—'
   return new Intl.DateTimeFormat('en-GB', {
+    timeZone: 'Asia/Kolkata',
     dateStyle: 'medium',
     timeStyle: 'short',
-  }).format(date)
+  }).format(date) + ' IST'
 }
 
 export async function OwnerDashboard() {
@@ -63,13 +65,10 @@ export async function OwnerDashboard() {
   const bookingsUnavailable = !bookingsResult || Boolean(bookingsResult.error)
   const incidentsUnavailable = !incidentsResult || Boolean(incidentsResult.error)
   const pendingRequests = bookings.filter((booking) => booking.status === 'pending')
-  const today = new Date()
-  const startOfToday = new Date(today.getFullYear(), today.getMonth(), today.getDate())
-  const endOfToday = new Date(today.getFullYear(), today.getMonth(), today.getDate() + 1)
-  const sessionsToday = bookings.filter((booking) => {
-    const startsAt = new Date(booking.starts_at)
-    return (booking.status === 'approved' || booking.status === 'in_use') && startsAt >= startOfToday && startsAt < endOfToday
-  })
+  const today = indiaDate()
+  const sessionsToday = bookings.filter(booking =>
+    ['approved', 'in_use'].includes(booking.status) && indiaDate(booking.starts_at) === today
+  )
   const openIncidents = incidents.filter((incident) => incident.status !== 'resolved')
 
   const statCards = [
@@ -105,21 +104,11 @@ export async function OwnerDashboard() {
 
   return (
     <div className="space-y-6">
-      <div className="surface-panel overflow-hidden">
-        <div className="flex flex-col gap-5 border border-line bg-white p-6 md:flex-row md:items-center md:justify-between">
-          <div className="max-w-2xl">
-            <p className="eyebrow">Resource owner dashboard</p>
-            <h1 className="mt-3 text-3xl font-semibold tracking-tight text-navy sm:text-[34px]">Overview</h1>
-            <p className="mt-2 text-sm leading-6 text-ink-muted">
-              {profileName} — review approvals, incidents, and live availability across your resources.
-            </p>
-          </div>
-          <Link href="/owner/resources/new" className={buttonVariants({ size: 'default' })}>
-            <ClipboardList className="size-4" aria-hidden="true" />
-            Add resource
-          </Link>
-        </div>
-      </div>
+      <PageHeader
+        title={`Welcome back, ${profileName}`}
+        description="Review requests and today’s sessions in India Standard Time."
+        actions={<Link href="/owner/resources/new" className={buttonVariants()}><ClipboardList aria-hidden /> Add resource</Link>}
+      />
 
       {profileResult.error ? <DashboardQueryError title="Your profile could not be loaded" /> : null}
       {resourcesResult.error ? <DashboardQueryError title="Your resource inventory could not be loaded" /> : null}

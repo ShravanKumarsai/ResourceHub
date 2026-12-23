@@ -142,7 +142,7 @@ export function ResourceForm({
     const hourlyRate = Number(rate)
     const maximumHours = Number(maxHours)
     if (!rate.trim() || !Number.isFinite(hourlyRate) || hourlyRate < 0 || hourlyRate > 99999999.99 ||
-        Number(hourlyRate.toFixed(2)) !== hourlyRate) next.rate = 'Enter 0 to 99,999,999.99 with up to two decimal places.'
+        Number(hourlyRate.toFixed(2)) !== hourlyRate) next.rate = 'Enter ₹0 to ₹9,99,99,999.99 with up to two decimal places.'
     if (!Number.isSafeInteger(maximumHours) || maximumHours < 1 || maximumHours > 168) next.maxHours = 'Enter a whole number of hours from 1 to 168.'
     setErrors(next)
     if (Object.keys(next).length) {
@@ -390,7 +390,7 @@ export function ResourceForm({
 
       <SectionCard title="Booking rules">
         <div className="grid gap-5 md:grid-cols-3">
-          <Field id="rf-rate" label="Hourly rate (£)" hint="Enter 0 for no charge.">
+          <Field id="rf-rate" label="Hourly rate (₹ INR)" hint="Enter 0 for no charge.">
             <Input id="rf-rate" type="number" min={0} max="99999999.99" step="0.01" value={rate} onChange={(e) => setRate(e.target.value)} />
             {err('rate')}
           </Field>

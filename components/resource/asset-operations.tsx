@@ -38,7 +38,7 @@ export function EquipmentLabel({ id, name }: { id:string; name:string }) {
 }
 
 function when(value:string) {
-  return new Intl.DateTimeFormat(undefined,{dateStyle:'medium',timeStyle:'short'}).format(new Date(value))
+  return new Intl.DateTimeFormat('en-IN',{timeZone:'Asia/Kolkata',dateStyle:'medium',timeStyle:'short'}).format(new Date(value)) + ' IST'
 }
 
 export function AssetOperations({id,initial,owner=false}:{id:string;initial:Operations;owner?:boolean}){
@@ -68,8 +68,8 @@ export function AssetOperations({id,initial,owner=false}:{id:string;initial:Oper
     const form=new FormData(event.currentTarget)
     const field=(key:string)=>String(form.get(key)??'')
     if(action==='rules') return void send(action,{tag:field('tag'),review:!!data.mandatory || form.has('review')})
-    if(action==='verify' && member) return void send(action,{member,until:new Date(field('until')).toISOString()})
-    const start=new Date(field('start')), end=new Date(field('end'))
+    if(action==='verify' && member) return void send(action,{member,until:new Date(field('until') + '+05:30').toISOString()})
+    const start=new Date(field('start') + '+05:30'), end=new Date(field('end') + '+05:30')
     if(!(start<end) || end.getTime()<=Date.now()) return setMessage('Choose a future end time after the start.')
     void send(action,{start:start.toISOString(),end:end.toISOString(),note:field('note')})
   }
@@ -102,7 +102,7 @@ export function AssetOperations({id,initial,owner=false}:{id:string;initial:Oper
           <strong>{r.name || 'Student'} · {r.status}</strong>
           <small className="break-all">Membership {r.id}</small>
           {r.until && <p suppressHydrationWarning>Valid until {when(r.until)}</p>}
-          <label>Expiry in your local time<Input type="datetime-local" required name="until"/></label>
+          <label>Expiry (IST)<Input type="datetime-local" required name="until"/></label>
           <div className="flex flex-wrap gap-2"><Button type="submit" disabled={busy||!data.ready}>Verify training</Button>
             <Button type="button" disabled={busy} variant="outline" onClick={()=>send('decline',{member:r.id})}>{r.status==='verified'?'Revoke':'Decline'}</Button></div>
         </form>)}
@@ -111,8 +111,8 @@ export function AssetOperations({id,initial,owner=false}:{id:string;initial:Oper
         <h2 className="flex items-center gap-2 font-semibold"><Wrench size={18} aria-hidden/>Maintenance</h2>
         <p>Block new reservations for servicing. Times use your device’s local zone. Resolve existing reservations before scheduling.</p>
         <form className="grid min-w-0 gap-3" onSubmit={e=>submit(e,'schedule')}>
-          <label>Start<Input type="datetime-local" name="start" required/></label>
-          <label>End<Input type="datetime-local" name="end" required/></label>
+          <label>Start (IST)<Input type="datetime-local" name="start" required/></label>
+          <label>End (IST)<Input type="datetime-local" name="end" required/></label>
           <label>Private service note<Input name="note" required maxLength={300}/></label>
           <Button type="submit" disabled={busy} className="justify-self-start">Schedule maintenance</Button>
         </form>

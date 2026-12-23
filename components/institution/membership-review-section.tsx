@@ -45,7 +45,7 @@ function ApplicantReviewCard({ applicant }: { applicant: PendingApplicant }) {
   const requestedDate = new Date(applicant.requested_at).toLocaleString('en-GB', {
     dateStyle: 'medium',
     timeStyle: 'short',
-    timeZone: 'UTC',
+    timeZone: 'Asia/Kolkata',
   })
 
   return (
@@ -64,7 +64,7 @@ function ApplicantReviewCard({ applicant }: { applicant: PendingApplicant }) {
             </p>
             <p className="text-ink-muted mt-1 flex items-center gap-1.5 text-xs">
               <Clock3 className="size-3.5" aria-hidden="true" />
-              Requested {requestedDate} UTC
+              Requested {requestedDate} IST
             </p>
             <p className="text-ink-muted mt-2 text-xs leading-5">
               Requested role: {roleLabel(applicant.requested_role) ?? 'Not recorded for this legacy request'}

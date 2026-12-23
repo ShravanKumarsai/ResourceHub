@@ -44,7 +44,7 @@ export function BookingList({
               <p className="text-ink-muted mt-1 flex flex-wrap items-center gap-x-3 text-[13px]">
                 <span className="inline-flex items-center gap-1.5">
                   <CalendarClock className="size-3.5" aria-hidden="true" />
-                  {formatDate(b.date, { weekday: true })}, {b.start}–{b.end} UTC
+                  {formatDate(b.date, { weekday: true })}, {b.start}–{b.end} IST
                 </span>
                 <span className="wrap-anywhere">{b.id}</span>
                 {showRequester ? <span>{b.requesterName}</span> : null}

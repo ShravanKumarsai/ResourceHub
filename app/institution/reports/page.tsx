@@ -1,3 +1,4 @@
+import { reportTimestamp } from '@/lib/institution/report'
 import type { Metadata } from 'next'
 import Link from 'next/link'
 import { ArrowLeft, Download } from 'lucide-react'
@@ -50,7 +51,7 @@ export default async function Reports({ searchParams }: {
         </Link>)}
       </nav>
       <p className="text-sm text-ink-muted">
-        {window.from.slice(0, 10)} through {window.until.slice(0, 10)} at {window.until.slice(11, 16)} UTC.
+        {reportTimestamp(window.from).slice(0, 10)} through {reportTimestamp(window.until).slice(0, 16)} IST.
         Includes bookings scheduled to start in this period and incidents filed during it. Rates use all included bookings.
       </p>
       <dl className="grid gap-3 sm:grid-cols-2 xl:grid-cols-5">

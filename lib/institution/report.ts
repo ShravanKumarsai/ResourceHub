@@ -1,9 +1,16 @@
+// IST has a fixed offset. Keep query boundaries as instants and export local civil time.
+const istOffset = 330 * 60_000
+
+export function reportTimestamp(value: string) {
+  return new Date(Date.parse(value) + istOffset).toISOString().slice(0, 19).replace('T', ' ')
+}
+
 export function reportWindow(value: unknown, now = new Date()) {
   const days = value === '7' ? 7 : value === '90' ? 90 : 30
-  const from = new Date(now)
+  const from = new Date(now.getTime() + istOffset)
   from.setUTCHours(0, 0, 0, 0)
   from.setUTCDate(from.getUTCDate() - days + 1)
-  return { days, from: from.toISOString(), until: now.toISOString() }
+  return { days, from: new Date(from.getTime() - istOffset).toISOString(), until: now.toISOString() }
 }
 
 type Resource = { name: string; location: string } | null
@@ -65,9 +72,9 @@ function cell(value: string | number) {
 }
 
 export function reportCsv(window: ReturnType<typeof reportWindow>, rows: Row[]) {
-  const header = ['From UTC','Until UTC','Resource','Location','Bookings','Completed','Cancelled','Reserved hours','Incidents','Unresolved']
+  const header = ['From IST','Until IST','Resource','Location','Bookings','Completed','Cancelled','Reserved hours','Incidents','Unresolved']
   const data = rows.map(row => [
-    window.from, window.until, row.name, row.location, row.bookings, row.completed,
+    reportTimestamp(window.from), reportTimestamp(window.until), row.name, row.location, row.bookings, row.completed,
     row.cancelled, row.hours.toFixed(2), row.incidents, row.unresolved,
   ])
   return '\ufeff' + [header, ...data].map(line => line.map(cell).join(',')).join('\r\n') + '\r\n'

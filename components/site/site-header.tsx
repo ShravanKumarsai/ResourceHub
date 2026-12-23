@@ -17,10 +17,9 @@ import {
 import { cn } from '@/lib/utils'
 
 const NAV = [
-  { href: '/explore', label: 'Explore resources' },
+  { href: '/explore', label: 'Explore' },
   { href: '/#how-it-works', label: 'How it works' },
   { href: '/#institutions', label: 'For institutions' },
-  { href: '/#about', label: 'About' },
   { href: '/lite', label: 'Low data' },
 ]
 
@@ -29,10 +28,10 @@ export function SiteHeader() {
 
   return (
     <header className="border-line sticky top-0 z-40 border-b bg-white/95 backdrop-blur supports-[backdrop-filter]:bg-white/85">
-      <div className="container-page flex h-[76px] items-center justify-between gap-2">
+      <div className="container-page flex h-[74px] items-center justify-between gap-2">
         <BrandLogo />
 
-        <nav aria-label="Primary" className="hidden items-center gap-1 lg:flex">
+        <nav aria-label="Primary" className="hidden items-center gap-3 lg:flex">
           {NAV.map((item) => {
             const active = item.href === pathname
             return (
@@ -58,12 +57,12 @@ export function SiteHeader() {
           <Languages aria-hidden className="hidden size-4 sm:block" />
           हिन्दी
         </Link>
-        <div className="hidden items-center gap-1 lg:flex">
+        <div className="hidden items-center gap-3 lg:flex">
           <Link href="/login" className={buttonVariants({ variant: 'ghost' })}>
             Log in
           </Link>
-          <Link href="/register" className={cn(buttonVariants(), 'rounded-full px-5')}>
-            Get started <ArrowUpRight />
+          <Link href="/register" className={cn(buttonVariants(), 'rounded-lg px-5')}>
+            Sign up <ArrowUpRight />
           </Link>
         </div>
 
@@ -100,7 +99,7 @@ export function SiteHeader() {
                 Log in
               </Link>
               <Link href="/register" className={buttonVariants({ size: 'lg' })}>
-                Get started <ArrowUpRight />
+                Sign up <ArrowUpRight />
               </Link>
             </div>
           </SheetContent>

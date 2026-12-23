@@ -11,7 +11,7 @@ const WORKSPACES = {
 
 export function RolePicker({ available }: { available: WorkspaceId[] }) {
   return (
-    <section className="w-full max-w-lg rounded-3xl border border-line bg-card p-6 shadow-sm sm:p-8">
+    <section className="w-full max-w-lg bg-card py-6 sm:py-10">
       <h1 className="text-2xl font-semibold tracking-tight">Choose a workspace</h1>
       <p className="mt-2 text-sm text-ink-muted">We’ll remember your choice on this device. Switch anytime from your account menu.</p>
       <nav aria-label="Your workspaces" className="my-6 grid gap-3">

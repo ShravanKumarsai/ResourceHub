@@ -9,7 +9,7 @@ import { ConditionDialog } from '@/components/app/condition-dialog'
 import { ManagerHandoverHistory } from '@/components/app/manager-handover-history'
 import { EmptyState, PageHeader, SectionCard } from '@/components/page-header'
 import { Button } from '@/components/ui/button'
-import { CONDITION_LABEL, formatDateTime, getTodayIso } from '@/lib/format'
+import { CONDITION_LABEL, formatDateTime, getTodayIso, indiaDate, indiaTime } from '@/lib/format'
 import { createClient } from '@/lib/supabase/client'
 import type { Booking, ConditionRating, Role } from '@/lib/types'
 
@@ -72,9 +72,9 @@ async function loadHandoverData(role: Role) {
       requesterId: booking.requester_user_id,
       requesterName: 'Requester',
       requesterAffiliation: 'Institution',
-      date: booking.starts_at.slice(0, 10),
-      start: start.toLocaleTimeString('en-GB', { timeZone: 'UTC', hour: '2-digit', minute: '2-digit', hour12: false }),
-      end: end.toLocaleTimeString('en-GB', { timeZone: 'UTC', hour: '2-digit', minute: '2-digit', hour12: false }),
+      date: indiaDate(booking.starts_at),
+      start: indiaTime(start),
+      end: indiaTime(end),
       purpose: booking.purpose,
       status: normalizeBookingStatus(booking.status) as Booking['status'],
       createdAt: booking.created_at,
