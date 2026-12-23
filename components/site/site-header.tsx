@@ -2,7 +2,7 @@
 
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
-import { Menu, ArrowUpRight } from 'lucide-react'
+import { Menu, ArrowUpRight, Languages } from 'lucide-react'
 import { BrandLogo } from '@/components/brand-logo'
 import { buttonVariants } from '@/components/ui/button'
 import {
@@ -21,6 +21,7 @@ const NAV = [
   { href: '/#how-it-works', label: 'How it works' },
   { href: '/#institutions', label: 'For institutions' },
   { href: '/#about', label: 'About' },
+  { href: '/lite', label: 'Low data' },
 ]
 
 export function SiteHeader() {
@@ -28,7 +29,7 @@ export function SiteHeader() {
 
   return (
     <header className="border-line sticky top-0 z-40 border-b bg-white/95 backdrop-blur supports-[backdrop-filter]:bg-white/85">
-      <div className="container-page flex h-[76px] items-center justify-between gap-6">
+      <div className="container-page flex h-[76px] items-center justify-between gap-2">
         <BrandLogo />
 
         <nav aria-label="Primary" className="hidden items-center gap-1 lg:flex">
@@ -40,7 +41,7 @@ export function SiteHeader() {
                 href={item.href}
                 aria-current={active ? 'page' : undefined}
                 className={cn(
-                  'rounded-md px-3 py-2 text-sm font-medium transition-colors',
+                  'rounded-md px-2 py-3 text-sm font-medium transition-colors',
                   active ? 'text-navy bg-surface' : 'text-ink-muted hover:text-navy hover:bg-canvas',
                 )}
               >
@@ -50,7 +51,14 @@ export function SiteHeader() {
           })}
         </nav>
 
-        <div className="hidden items-center gap-2 lg:flex">
+        <Link
+          href="/hi" hrefLang="hi" lang="hi" prefetch={false}
+          className="ml-auto inline-flex min-h-11 min-w-11 items-center justify-center gap-1.5 rounded-lg text-sm font-semibold text-teal hover:bg-surface lg:ml-0 lg:px-2"
+        >
+          <Languages aria-hidden className="hidden size-4 sm:block" />
+          हिन्दी
+        </Link>
+        <div className="hidden items-center gap-1 lg:flex">
           <Link href="/login" className={buttonVariants({ variant: 'ghost' })}>
             Log in
           </Link>
@@ -66,7 +74,7 @@ export function SiteHeader() {
           >
             <Menu />
           </SheetTrigger>
-          <SheetContent side="right" className="w-[300px] gap-0 p-0">
+          <SheetContent side="right" className="w-[300px] gap-0 overflow-y-auto p-0">
             <SheetHeader className="border-line border-b p-4">
               <SheetTitle className="text-navy">Menu</SheetTitle>
               <SheetDescription className="sr-only">Site navigation</SheetDescription>

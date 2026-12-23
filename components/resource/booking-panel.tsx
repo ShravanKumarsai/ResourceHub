@@ -2,18 +2,16 @@
 
 import Link from 'next/link'
 import { useSearchParams } from 'next/navigation'
-import { allowedEnds, initialSlot, parseUtcDate, SESSION_TIMES } from '@/app/bookings/schedule'
+import { SlotCalendar, type Selection } from './booking-panel-calendar'
 import { ProgressButton } from '@/components/app/action-progress'
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { AlertTriangle, CheckCircle2, Info } from 'lucide-react'
 import { toast } from 'sonner'
 import { getBookingAvailability, joinWaitingListRequest, submitBookingRequest } from '@/app/bookings/actions'
 import { BookingStatusBadge } from '@/components/status-badge'
 import { Button, buttonVariants } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
-import { NativeSelect } from '@/components/ui/native-select'
 import { Textarea } from '@/components/ui/textarea'
-import { durationHours, formatDate, formatPrice } from '@/lib/format'
+import { formatDate, formatPrice } from '@/lib/format'
 import type { Resource } from '@/lib/types'
 
 export function PublicBookingCard({ resource }: { resource: Resource }) {
@@ -39,7 +37,7 @@ export function PublicBookingCard({ resource }: { resource: Resource }) {
       </Link>
       <p className="text-ink-muted mt-3 text-center text-[13px]">
         New here?{' '}
-        <Link href="/register" className="text-teal font-medium hover:underline">
+        <Link href={`/register?resource=${resource.id}`} className="text-teal font-medium hover:underline">
           Create an account
         </Link>
       </p>
@@ -49,9 +47,11 @@ export function PublicBookingCard({ resource }: { resource: Resource }) {
 
 export function BookingPanel({ resource, bookingsHref }: { resource: Resource; bookingsHref: string }) {
   const params = useSearchParams()
-  const [slot, setSlot] = useState(() => initialSlot(params, resource.maxDurationHours))
-  const { date, start, end } = slot
-  const endOptions = allowedEnds(start, resource.maxDurationHours)
+  const [slot, setSlot] = useState<Selection | null>(null)
+  const replaces = params.get('replace') || undefined
+  const { date = '', start = '', end = '', zone = '' } = slot ?? {}
+  const [weeks,setWeeks]=useState(1)
+  const [party,setParty]=useState(1)
   const [purpose, setPurpose] = useState('')
   const [ack, setAck] = useState(false)
   const [submitted, setSubmitted] = useState<{ id: string; status: string | null } | null>(null)
@@ -64,18 +64,11 @@ export function BookingPanel({ resource, bookingsHref }: { resource: Resource; b
     range: { startsAt: string; endsAt: string }
     result: Awaited<ReturnType<typeof getBookingAvailability>>
   } | null>(null)
-  const idempotencyRequest = useRef<{ fingerprint: string; key: string } | null>(null)
+  const idempotencyRequest = useRef<{ fingerprint: string; key: string; extraWeeks: string[] } | null>(null)
 
-  const today = new Date().toISOString().slice(0, 10)
-  const duration = durationHours(start, end)
   const unavailable = resource.availability === 'unavailable'
-  const timeRange = useMemo(() => {
-    if (!date || date < today || duration <= 0 || duration > resource.maxDurationHours) return null
-    const startsAt = parseUtcDate(`${date}T${start}:00Z`)
-    const endsAt = parseUtcDate(`${date}T${end}:00Z`)
-    if (!startsAt || !endsAt) return null
-    return { startsAt: startsAt.toISOString(), endsAt: endsAt.toISOString() }
-  }, [date, duration, end, start, today, resource.maxDurationHours])
+  const timeRange = slot?.range ?? null
+  const duration = timeRange ? (Date.parse(timeRange.endsAt) - Date.parse(timeRange.startsAt)) / 3600000 : 0
 
   const availability = checked?.range === timeRange ? checked.result : null
   const checking = Boolean(timeRange && !unavailable && !availability && !availabilityError)
@@ -106,14 +99,14 @@ export function BookingPanel({ resource, bookingsHref }: { resource: Resource; b
 
   const errors: string[] = []
   if (!date) errors.push('Choose a date for your session.')
-  else if (date < today) errors.push('The date cannot be in the past.')
   if (duration <= 0) errors.push('The end time must be after the start time.')
   else if (duration > resource.maxDurationHours)
     errors.push(`Sessions are limited to ${resource.maxDurationHours} hours for this resource.`)
+  if (party>1 && purpose.trim().length>4950) errors.push('Group requests allow up to 4,950 characters.')
   if (purpose.trim().length < 15) errors.push('Describe your purpose in at least 15 characters.')
   if (!ack) errors.push('Confirm that you meet the eligibility and training requirements.')
 
-  const cost = Math.max(duration, 0) * resource.hourlyRate
+  const cost = Math.max(duration, 0) * resource.hourlyRate * weeks
 
   async function onJoinWaitingList() {
     if (busy || !timeRange || unavailable || !availability?.canJoinWaitingList || availability.alreadyOnWaitingList) {
@@ -149,18 +142,20 @@ export function BookingPanel({ resource, bookingsHref }: { resource: Resource; b
         resourceId: resource.id,
         startsAt: timeRange.startsAt,
         endsAt: timeRange.endsAt,
-        purpose: purpose.trim(),
+        purpose: party>1 ? '[Group request for '+party+' people] '+purpose.trim() : purpose.trim(),
+        replaces,
       }
-      const fingerprint = JSON.stringify(request)
+      const fingerprint = JSON.stringify([request,weeks])
       let requestKey = idempotencyRequest.current
       if (requestKey?.fingerprint !== fingerprint) {
-        requestKey = { fingerprint, key: crypto.randomUUID() }
+        requestKey = { fingerprint, key: crypto.randomUUID(), extraWeeks: Array.from({length:weeks-1},()=>crypto.randomUUID()) }
         idempotencyRequest.current = requestKey
       }
 
       const result = await submitBookingRequest({
         ...request,
         idempotencyKey: requestKey.key,
+        extraWeeks: requestKey.extraWeeks,
       })
       if (result.error !== undefined) {
         setCheckAttempt((current) => current + 1)
@@ -193,6 +188,7 @@ export function BookingPanel({ resource, bookingsHref }: { resource: Resource; b
               ? `${resource.ownerName} will review your request. You will see the decision under My bookings.`
               : 'Open My bookings to check the current status of this request.'}
         </p>
+        {weeks>1 && <p className="mt-3 text-sm">{weeks} weekly sessions submitted. The first reference is below. Track each session in My bookings.</p>}
         <dl className="border-line-muted mt-4 space-y-2.5 border-t pt-4 text-sm">
           <div className="flex justify-between">
             <dt className="text-ink-muted">Reference</dt>
@@ -203,7 +199,7 @@ export function BookingPanel({ resource, bookingsHref }: { resource: Resource; b
             <dd className="text-right font-medium">
               {formatDate(date, { weekday: true })}
               <br />
-              {start} – {end} UTC
+              {start} – {end} {zone}
             </dd>
           </div>
           <div className="flex items-center justify-between">
@@ -219,15 +215,17 @@ export function BookingPanel({ resource, bookingsHref }: { resource: Resource; b
           <Link href={bookingsHref} className={buttonVariants({ size: 'lg' })}>
             View my bookings
           </Link>
-          <Button variant="outline" size="lg" onClick={() => {
-            setSlot({ ...slot, date: '' })
+          {!replaces && <Button variant="outline" size="lg" onClick={() => {
+            setSlot(null)
             setPurpose('')
+            setWeeks(1)
+            setParty(1)
             setAck(false)
             setTouched(false)
             setSubmitted(null)
           }}>
             Make another request
-          </Button>
+          </Button>}
         </div>
       </div>
     )
@@ -247,48 +245,38 @@ export function BookingPanel({ resource, bookingsHref }: { resource: Resource; b
           This resource is currently unavailable for new requests.
         </div>
       ) : null}
-      <p className="text-ink-muted mt-2 text-xs">Times are shown in UTC.</p>
+      {replaces && (
+        <p className="bg-status-pending-bg text-status-pending mt-4 rounded-lg p-3 text-sm">
+          Changing booking {replaces.slice(0,8)}. Submitting replaces the original session and releases its time.
+          {resource.approval === 'Owner approval' && ' The new request needs fresh approval.'}{' '}
+          <Link className="underline" href={bookingsHref}>Keep original</Link>
+        </p>
+      )}
 
       <fieldset disabled={busy || unavailable} className="mt-5 min-w-0 space-y-4">
-        <div>
-          <label htmlFor="bk-date" className="mb-1.5 block text-[13px] font-medium">
-            Date
-          </label>
-          <Input id="bk-date" type="date" min={today} value={date} onChange={(e) => setSlot({ ...slot, date: e.target.value })} />
-        </div>
-        <div className="grid grid-cols-2 gap-3">
-          <div>
-            <label htmlFor="bk-start" className="mb-1.5 block text-[13px] font-medium">
-              Start
-            </label>
-            <NativeSelect id="bk-start" value={start} onChange={(e) => {
-              const next = e.target.value
-              const options = allowedEnds(next, resource.maxDurationHours)
-              setSlot({ date, start: next, end: options.includes(end) ? end : options[0] })
-            }}>
-              {SESSION_TIMES.slice(0, -1).map((t) => (
-                <option key={t}>{t}</option>
-              ))}
-            </NativeSelect>
-          </div>
-          <div>
-            <label htmlFor="bk-end" className="mb-1.5 block text-[13px] font-medium">
-              End
-            </label>
-            <NativeSelect id="bk-end" value={end} onChange={(e) => setSlot({ ...slot, end: e.target.value })}>
-              {endOptions.map((t) => (
-                <option key={t}>{t}</option>
-              ))}
-            </NativeSelect>
-          </div>
-        </div>
+        {!unavailable && <SlotCalendar resource={resource.id} maxHours={resource.maxDurationHours} onChange={setSlot} />}
+        {!replaces && !availability?.hardConflict && <label className="grid gap-2 text-sm">
+          Repeat
+          <select className="h-11 rounded-lg border border-line bg-white px-3" value={weeks} onChange={e=>setWeeks(Number(e.target.value))}>
+            <option value="1">Once</option>
+            <option value="2">Weekly · 2 sessions</option>
+            <option value="3">Weekly · 3 sessions</option>
+          </select>
+          {weeks>1 && <span className="text-xs leading-5 text-ink-muted">Availability above covers the first session. All {weeks} weeks are checked together at the lab’s local time. If any week fails, none are booked.</span>}
+        </label>}
+        {resource.approval==='Owner approval' && <label className="grid gap-2 text-sm">People attending
+          <select className="h-11 rounded-lg border border-line bg-white px-3" value={party} onChange={e=>setParty(Number(e.target.value))}>
+            {Array.from({length:10},(_,i)=><option value={i+1} key={i}>{i+1}</option>)}
+          </select>
+          {party>1 && <span className="text-xs leading-5 text-ink-muted">The manager must confirm capacity. This request grants no additional accounts access or training clearance.</span>}
+        </label>}
         <div>
           <label htmlFor="bk-purpose" className="mb-1.5 block text-[13px] font-medium">
             Purpose of use
           </label>
           <Textarea
             id="bk-purpose"
-            maxLength={5000}
+            maxLength={party>1?4950:5000}
             value={purpose}
             onChange={(e) => setPurpose(e.target.value)}
             placeholder="Describe your project and what you will do in this session."
@@ -358,7 +346,7 @@ export function BookingPanel({ resource, bookingsHref }: { resource: Resource; b
       ) : null}
 
       <div className="border-line-muted mt-5 flex items-center justify-between border-t pt-4 text-sm">
-        <span className="text-ink-muted">{duration} h · Estimated cost</span>
+        <span className="text-ink-muted">{duration * weeks} h · Estimated cost</span>
         <span className="font-semibold">{cost === 0 ? 'No charge' : `£${cost.toFixed(2)}`}</span>
       </div>
 
@@ -381,9 +369,9 @@ export function BookingPanel({ resource, bookingsHref }: { resource: Resource; b
           className="mt-4 w-full"
           pending={isSubmitting || checking}
           pendingLabel={checking ? 'Checking availability…' : 'Submitting…'}
-          disabled={unavailable || busy || !!availabilityError || availability?.hardConflict || availability?.resourceAvailable === false}
+          disabled={!timeRange || unavailable || busy || !!availabilityError || availability?.hardConflict || availability?.resourceAvailable === false}
         >
-          {availability?.hardConflict
+          {replaces ? 'Replace booking' : availability?.hardConflict
             ? 'Choose another time'
             : resource.approval === 'Automatic confirmation'
               ? 'Confirm booking'

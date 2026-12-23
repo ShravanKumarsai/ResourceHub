@@ -31,7 +31,15 @@ export interface InstitutionBookingEntry {
   owner_name: string | null
 }
 
-export async function getInstitutionDashboardData() {
+const pageSize = 25
+
+function pageNumber(value: string | string[] | undefined) {
+  return typeof value === 'string' && /^[1-9][0-9]{0,5}$/.test(value) ? Number(value) : 1
+}
+
+export async function getInstitutionDashboardData(query: Record<string, string | string[] | undefined> = {}) {
+  const resourcePage = pageNumber(query.resources)
+  const bookingPage = pageNumber(query.bookings)
   const { supabase, user, institution } = await requireInstitutionAdmin()
 
   const [
@@ -60,7 +68,8 @@ export async function getInstitutionDashboardData() {
       )
       .eq('institution_id', institution.id)
       .order('created_at', { ascending: false })
-      .limit(200),
+      .order('id')
+      .range((resourcePage - 1) * pageSize, resourcePage * pageSize - 1),
     supabase
       .from('bookings')
       .select(
@@ -69,7 +78,8 @@ export async function getInstitutionDashboardData() {
       )
       .eq('institution_id', institution.id)
       .order('created_at', { ascending: false })
-      .limit(200),
+      .order('id')
+      .range((bookingPage - 1) * pageSize, bookingPage * pageSize - 1),
     supabase
       .from('incidents')
       .select('id', { count: 'exact', head: true })
@@ -129,6 +139,7 @@ export async function getInstitutionDashboardData() {
 
   return {
     institution,
+    pages: { resourcePage, bookingPage, pageSize },
     email: user.email ?? '',
     membershipCounts:
       activeMemberships.error || pendingMemberships.error

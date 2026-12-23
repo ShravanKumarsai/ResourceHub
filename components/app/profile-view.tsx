@@ -1,3 +1,5 @@
+import { AccountPrivacy } from '@/components/app/account-privacy'
+import { AccountSecurity } from '@/components/auth/account-security'
 import { ProfileEditor } from '@/components/app/profile-editor'
 import { requireInstitutionAdmin } from '@/lib/auth/institution-admin'
 import { requireWorkspaceRole } from '@/lib/auth/workspace'
@@ -8,7 +10,7 @@ import type { Role } from '@/lib/types'
 
 const MEMBERSHIP_ROLE_LABEL: Record<string, string> = {
   student: 'Student / researcher',
-  resource_owner: 'Resource owner',
+  resource_owner: 'Equipment manager',
   institution_admin: 'Institution admin',
 }
 
@@ -155,28 +157,32 @@ export async function ProfileView({ role }: { role: Role }) {
     ['Department', profile?.department ?? 'Not set'],
   ]
 
-  const otherWorkspace =
-    role === 'student'
-      ? { label: 'Open resource owner workspace', href: '/owner/dashboard' }
-      : role === 'owner'
-        ? { label: 'Open student workspace', href: '/student/dashboard' }
-        : null
+  const otherWorkspace = { label: 'Manage workspaces', href: '/auth/status' }
 
   return (
-    <ProfileEditor
-      userEmail={user.email ?? ''}
-      initialProfile={{
-        display_name: profile?.display_name ?? null,
-        title: profile?.title ?? null,
-        department: profile?.department ?? null,
-      }}
-      fallbackName={fallbackName}
-      roleLabel={ROLE_LABEL[role]}
-      institutionName={institutionName}
-      roleNames={roleNames}
-      statCards={statCards}
-      accountRows={accountRows}
-      otherWorkspace={otherWorkspace}
-    />
+    <>
+      <ProfileEditor
+        userEmail={user.email ?? ''}
+        initialProfile={{
+          display_name: profile?.display_name ?? null,
+          title: profile?.title ?? null,
+          department: profile?.department ?? null,
+        }}
+        fallbackName={fallbackName}
+        roleLabel={ROLE_LABEL[role]}
+        institutionName={institutionName}
+        roleNames={roleNames}
+        statCards={statCards}
+        accountRows={accountRows}
+        otherWorkspace={otherWorkspace}
+      />
+      <AccountSecurity
+        canEnroll={process.env.RESOURCEHUB_TOTP_ENROLLMENT === 'true'}
+        factors={(user.factors ?? [])
+          .filter(factor => factor.factor_type === 'totp' && factor.status === 'verified')
+          .map(factor => factor.id)}
+      />
+      <AccountPrivacy />
+    </>
   )
 }

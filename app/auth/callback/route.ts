@@ -1,4 +1,5 @@
 import { NextResponse, type NextRequest } from 'next/server'
+import { withResource } from '@/lib/auth/access'
 import { completeRegistration } from '@/lib/auth/registration'
 import { getOptionalSupabaseConfig } from '@/lib/supabase/config'
 import { createClient } from '@/lib/supabase/server'
@@ -34,6 +35,12 @@ export async function GET(request: NextRequest) {
     )
     if (error || !data.user) return redirectTo('/login?auth_error=1')
     if (recovery) return redirectTo('/reset-password')
+    if (data.session?.provider_token || ['google', 'azure'].includes(data.user.app_metadata.provider ?? '')) {
+      const resource = request.cookies.get('rh_oauth_resource')?.value
+      const response = redirectTo(withResource('/auth/workspace', resource))
+      response.cookies.set('rh_oauth_resource', '', { path: '/auth/callback', maxAge: 0 })
+      return response
+    }
     return redirectTo(await completeRegistration(supabase, data.user, params))
   } finally {
     subscription.unsubscribe()

@@ -1,3 +1,4 @@
+import { AppConnection } from '@/components/site/app-connection'
 import type { Metadata, Viewport } from 'next'
 import { GeistSans } from 'geist/font/sans'
 import { GeistMono } from 'geist/font/mono'
@@ -14,7 +15,7 @@ export const metadata: Metadata = {
     default: 'ResourceHub | Shared engineering resources across institutions',
     template: '%s | ResourceHub',
   },
-  icons: { icon: '/icon.svg' },
+  icons: { icon: '/icon.svg', apple: '/resourcehub-192.png' },
   description:
     'ResourceHub lets students, researchers, and institutions find, book, and manage laboratory equipment, workshops, and computing resources across participating universities.',
 }
@@ -30,6 +31,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
     <html lang="en" data-scroll-behavior="smooth" className={`${GeistSans.variable} ${GeistMono.variable} bg-white`}>
       <body className="min-h-dvh font-sans antialiased">
         <TooltipProvider>
+          <AppConnection />
           {children}
           <Toaster position="top-right" />
         </TooltipProvider>

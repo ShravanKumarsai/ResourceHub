@@ -1,6 +1,7 @@
 import 'server-only'
 import { cache } from 'react'
-import { isResourceId } from './resource-id'
+import { interpretSearch, readFilters, type Filters, type SearchPage } from './catalogue'
+import { isResourceId, shortlistIds } from './resource-id'
 import { isMissingAuthSession, requireAuthenticatedUser } from '@/lib/auth/server'
 import { requireWorkspaceRole } from '@/lib/auth/workspace'
 import { createClient } from '@/lib/supabase/server'
@@ -84,7 +85,8 @@ async function mapResources(rows: ResourceListingRow[], supabase: Awaited<Return
       archivedAt: row.archived_at,
       name: row.name,
       category: normalizeCategoryValue(row.category),
-      institution,
+      institution: institution.trim().toLowerCase() === 'your institution name'
+        ? 'Institution name pending' : institution,
       location: row.location,
       description: row.description,
       imagePath: row.image_path,
@@ -187,10 +189,17 @@ export async function getResourceViewer() {
   }
 }
 
-export async function listMyFavoriteResourceIds() {
+export async function listMyFavoriteResourceIds(ids?: string[]) {
+  if (ids && !ids.length) return []
   const { supabase, user } = await getResourceViewer()
   if (!user) return []
 
+  if (ids) {
+    const {data, error} = await supabase.from('resource_favorites')
+      .select('resource_id').eq('user_id', user.id).in('resource_id', ids)
+    if (error) throw error
+    return data.map(row => row.resource_id)
+  }
   const rows = await readPages((from, to) =>
     supabase
       .from('resource_favorites')
@@ -332,4 +341,50 @@ export async function listResourceCategories(): Promise<string[]> {
   }
 
   return [...uniqueCategories.values()].sort((a, b) => a.localeCompare(b))
+}
+
+
+type CatalogueRow = Omit<ResourceListingRow, 'owner_name' | 'description' | 'instructions' | 'use_cases'>
+
+export async function getCataloguePage(filters: Filters) {
+  const supabase = await createClient()
+  const { data, error } = await supabase.rpc('search_resource_catalogue', {
+    filters: { ...interpretSearch(filters) },
+  })
+  if (error || !data) throw error ?? new Error('Missing catalogue response')
+  const { rows, ...page } = data as unknown as SearchPage & { rows: CatalogueRow[] }
+  const resources = await mapResources(rows.map(row => ({
+    ...row, owner_name: '', description: '', instructions: [], use_cases: [],
+  })), supabase)
+  return { ...page, resources }
+}
+
+// Share a single request between the hero, categories and latest cards.
+export const getLandingInventory = cache(() => getCataloguePage(readFilters(new URLSearchParams())).catch(() => null))
+
+export async function getPublicShortlist(items: string[], supabase: Awaited<ReturnType<typeof createClient>>) {
+  const ids = shortlistIds(items)
+  if (!ids.length) return []
+  const { data, error } = await supabase.from('resources').select(PUBLIC_RESOURCE_COLUMNS)
+    .in('id', ids).eq('listed', true).is('archived_at', null).eq('institutions.is_active', true)
+    .overrideTypes<ResourceListingRow[], { merge: false }>()
+  if (error) throw error
+  const resources = await mapResources(data, supabase)
+  return resources.sort((a,b) => ids.indexOf(a.id)-ids.indexOf(b.id))
+}
+
+export async function getRecentResources(items: string[]) {
+  const ids = shortlistIds(items)
+  const supabase = await createClient()
+  const recent = await getPublicShortlist(ids, supabase)
+  const first = recent[0]
+  if (!first) return { recent: [], suggestions: [] }
+  const related = await supabase.from('resources').select(PUBLIC_RESOURCE_COLUMNS)
+    .eq('listed', true).is('archived_at', null).eq('institutions.is_active', true)
+    .eq('category', first.category).neq('availability','unavailable')
+    .not('id', 'in', '('+ids.join(',')+')')
+    .order('created_at', {ascending:false}).limit(3)
+    .overrideTypes<ResourceListingRow[], { merge: false }>()
+  const suggestions = await mapResources(related.data ?? [], supabase)
+  return { recent, suggestions }
 }

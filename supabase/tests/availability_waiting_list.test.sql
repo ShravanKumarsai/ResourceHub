@@ -343,6 +343,52 @@ SELECT is((SELECT status FROM public.waiting_list_entries WHERE requester_user_i
 RESET ROLE;
 
 SELECT set_config('request.jwt.claim.sub', '00000000-0000-4000-8000-000000009811', true);
+-- A released interval has only one temporary holder, even for overlapping requests.
+INSERT INTO public.bookings (
+  id, institution_id, resource_id, requester_membership_id, requester_user_id,
+  starts_at, ends_at, purpose, status
+) VALUES (
+  '00000000-0000-4000-8000-000000009825','00000000-0000-4000-8000-000000009815',
+  '00000000-0000-4000-8000-000000009821','00000000-0000-4000-8000-000000009817',
+  '00000000-0000-4000-8000-000000009811','2035-01-03 12:00Z','2035-01-03 14:00Z',
+  'Temporary queue test booking','approved');
+SELECT set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000009812',true);
+SELECT public.join_resource_waiting_list('00000000-0000-4000-8000-000000009821','2035-01-03 12:00Z','2035-01-03 13:00Z');
+SELECT set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000009811',true);
+SELECT public.join_resource_waiting_list('00000000-0000-4000-8000-000000009821','2035-01-03 12:30Z','2035-01-03 13:30Z');
+SELECT public.cancel_resource_booking('00000000-0000-4000-8000-000000009825');
+SELECT is((SELECT status FROM public.list_my_resource_waiting_list()),'waiting','Only the first overlapping request receives an offer');
+SELECT throws_ok($$select public.request_resource_booking('00000000-0000-4000-8000-000000009821',
+  '2035-01-03 12:30Z','2035-01-03 13:30Z','Cannot jump the queue')$$,
+  '23P01','This time is held for a waiting-list offer.','Direct requests cannot skip a hold');
+SELECT ok(not has_function_privilege('authenticated','public.process_waiting_list_expiry()','EXECUTE'),
+  'Only the scheduler may run expiration');
+UPDATE public.waiting_list_entries SET offer_expires_at = now() - interval '1 second' WHERE status = 'offered';
+SELECT public.process_waiting_list_expiry();
+SELECT is((SELECT status FROM public.list_my_resource_waiting_list()),'offered','Expiring an offer advances the queue');
+SELECT ok((SELECT offer_expires_at > now() FROM public.list_my_resource_waiting_list()),'Offers show the deadline');
+SELECT throws_ok($$select public.reschedule_resource_booking('00000000-0000-4000-8000-000000009824',
+  '00000000-0000-4000-8000-000000009821','2035-01-06 12:00Z','2035-01-06 13:00Z','bad')$$,
+  '22023','Booking details are invalid.','A failed replacement fails the entire reschedule');
+SELECT is((select status from public.bookings where id='00000000-0000-4000-8000-000000009824'),'pending',
+  'The original is intact after rollback');
+SELECT lives_ok($$select public.reschedule_resource_booking('00000000-0000-4000-8000-000000009824',
+  '00000000-0000-4000-8000-000000009821','2035-01-06 12:00Z','2035-01-06 13:00Z','Rebook after a lesson')$$,
+  'A valid replacement succeeds');
+SELECT is((select status from public.bookings where id='00000000-0000-4000-8000-000000009824'),'cancelled',
+  'Successful replacement retires the old slot');
+SELECT throws_ok($$select public.set_booking_hours('00000000-0000-4000-8000-000000009815',9,17,15,10)$$,
+  '42501','Institution administrator required.','Students cannot change the opening hours');
+INSERT INTO resourcehub_private.institution_accountability_settings(institution_id,opening_hour,closing_hour,step_minutes,timezone)
+  VALUES('00000000-0000-4000-8000-000000009815',9,17,15,'Asia/Kolkata');
+SELECT is((SELECT count(*) FROM public.resource_day_slots('00000000-0000-4000-8000-000000009821','2035-01-05')),
+  32::bigint,'The grid follows the configured interval and opening hours');
+SELECT is((SELECT starts_at FROM public.resource_day_slots('00000000-0000-4000-8000-000000009821','2035-01-05')
+  WHERE label='09:00'),'2035-01-05 03:30Z'::timestamptz,'The grid converts institution-local times to actual instants');
+SELECT throws_ok($$select public.request_resource_booking('00000000-0000-4000-8000-000000009821',
+  '2035-01-05 12:00Z','2035-01-05 13:00Z','Booking outside local hours')$$,
+  '22023','Outside booking hours.','Local hours are enforced in the database');
+
 UPDATE public.resources
 SET availability = 'unavailable'
 WHERE id = '00000000-0000-4000-8000-000000009821';

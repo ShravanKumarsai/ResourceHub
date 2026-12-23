@@ -1,6 +1,7 @@
 'use client'
 
 import { useState } from 'react'
+import Link from 'next/link'
 import { CalendarDays, PackageOpen, Search } from 'lucide-react'
 import { DashboardQueryError } from '@/components/dashboard/dashboard-state'
 import type {
@@ -65,7 +66,7 @@ function ResourceAdministration({
       </header>
 
       <p className="text-ink-muted mb-4 text-xs leading-5">
-        Read-only records visible under the existing resource policy: public listings and any resources you personally own. The list is limited to the latest 200 and is not a complete private inventory.
+        Public listings and resources you own. Search and filters apply to this page.
       </p>
       {loadError ? (
         <DashboardQueryError title="Institution resources could not be loaded" />
@@ -205,7 +206,7 @@ function BookingAdministration({
       </header>
 
       <p className="text-ink-muted mb-4 text-xs leading-5">
-        Read-only booking records are scoped to this institution. Booking condition reports and other participant-only details are not shown to administrators.
+        Search and filters apply to this page. Condition reports remain private to participants.
       </p>
       {loadError ? (
         <DashboardQueryError title="Institution bookings could not be loaded" />
@@ -242,7 +243,7 @@ function BookingAdministration({
           </div>
           <p className="text-ink-muted mt-3 text-xs" aria-live="polite">
             Showing {filtered.length} of {bookings.length} loaded bookings
-            {bookingCount !== null ? ` (${bookingCount} in total)` : ''}. The list is limited to the latest 200 records.
+            {bookingCount !== null ? ` (${bookingCount} in total)` : ''}.
           </p>
 
           {filtered.length ? (
@@ -290,7 +291,29 @@ function BookingAdministration({
   )
 }
 
+type Pages = { resourcePage: number; bookingPage: number; pageSize: number }
+
+function Pager({ pages, kind, count }: { pages: Pages; kind: 'resources' | 'bookings'; count: number | null }) {
+  const page = kind === 'resources' ? pages.resourcePage : pages.bookingPage
+  const last = Math.max(1, Math.ceil((count ?? 0) / pages.pageSize))
+  if (page === 1 && last === 1) return null
+  function link(to: number, label: string) {
+    const params = new URLSearchParams({ resources: String(pages.resourcePage), bookings: String(pages.bookingPage) })
+    params.set(kind, String(to))
+    return <Link href={'/institution/dashboard?' + params + '#' + kind} prefetch={false}
+      className="inline-flex min-h-11 items-center rounded-full border border-line bg-white px-4 text-sm font-medium text-teal hover:bg-teal-soft">{label}</Link>
+  }
+  return (
+    <nav aria-label={'Institution ' + kind + ' pages'} className="flex flex-wrap items-center justify-between gap-2 text-sm">
+      {page > 1 && link(Math.min(last, page - 1), 'Previous')}
+      <span className="text-ink-muted" role="status">{page > last ? 'Page unavailable' : 'Page ' + page + ' of ' + last}</span>
+      {page < last && link(page + 1, 'Next')}
+    </nav>
+  )
+}
+
 export function InstitutionOperations({
+  pages,
   resources,
   resourceCount,
   resourcesLoadError,
@@ -300,6 +323,7 @@ export function InstitutionOperations({
 }: {
   resources: InstitutionResourceEntry[]
   resourceCount: number | null
+  pages: Pages
   resourcesLoadError: boolean
   bookings: InstitutionBookingEntry[]
   bookingCount: number | null
@@ -307,16 +331,18 @@ export function InstitutionOperations({
 }) {
   return (
     <>
-      <ResourceAdministration
+      <ResourceAdministration key={pages.resourcePage}
         resources={resources}
         resourceCount={resourceCount}
         loadError={resourcesLoadError}
       />
-      <BookingAdministration
+      <Pager pages={pages} kind="resources" count={resourceCount} />
+      <BookingAdministration key={pages.bookingPage}
         bookings={bookings}
         bookingCount={bookingCount}
         loadError={bookingsLoadError}
       />
+      <Pager pages={pages} kind="bookings" count={bookingCount} />
     </>
   )
 }

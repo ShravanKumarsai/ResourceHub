@@ -1,3 +1,6 @@
+import { RecordVisit } from '@/components/explore/recent'
+import { AssetOperations } from '@/components/resource/asset-operations'
+import { readEquipment } from '@/lib/asset-operations'
 import { notFound } from 'next/navigation'
 import Link from 'next/link'
 import { ArrowLeft, ChevronRight, MapPin, ShieldAlert, UserRound } from 'lucide-react'
@@ -56,12 +59,14 @@ export async function ResourceDetail({
   if (!resource) notFound()
 
   const access = await resourceAccess(resource).catch(() => null)
+  const rules = access?.canBook ? await readEquipment(resource.id).catch(() => null) : null
   const catalogue = embedded ? '/student/explore' : '/explore'
   const listHref = catalogueHref(catalogue, from)
   const CategoryIcon = Object.hasOwn(CATEGORY_ICON, resource.category) ? CATEGORY_ICON[resource.category] : null
 
   return (
     <div className={embedded ? '' : 'container-page py-8 lg:py-10'}>
+      <RecordVisit id={resource.id} />
       <nav aria-label="Breadcrumb" className="text-ink-muted mb-5 flex items-center gap-1.5 text-[13px]">
         <Link href={listHref} className="hover:text-navy shrink-0 hover:underline">
           Explore resources
@@ -122,7 +127,12 @@ export async function ResourceDetail({
           ) : !access.signedIn ? (
             <PublicBookingCard resource={resource} />
           ) : access.canBook ? (
-            <BookingPanel resource={resource} bookingsHref="/student/bookings" />
+            !rules ? <p role="alert">Unable to verify equipment rules. Reload before booking.</p> :
+              <div className="space-y-3">
+                {rules.required && <AssetOperations id={resource.id} initial={rules}/>}
+                {(!rules.required || resource.approval==='Owner approval' || (rules.ready && rules.status==='verified')) &&
+                  <BookingPanel resource={resource} bookingsHref="/student/bookings" />}
+              </div>
           ) : (
             <SectionCard title="Student membership required">
               <p className="text-ink-muted text-sm leading-6">
@@ -174,8 +184,7 @@ export async function ResourceDetail({
           <SectionCard title="Safety requirements">
             <div className="bg-status-pending-bg text-status-pending mb-4 flex gap-2.5 rounded-lg p-3 text-[13px] leading-5">
               <ShieldAlert className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
-              Review these requirements before requesting a booking. Owners may decline requests that
-              do not meet them.
+              Review the requirements with the manager before operating equipment. Missing instructions do not mean training is optional.
             </div>
             <BulletList items={resource.safety} />
           </SectionCard>

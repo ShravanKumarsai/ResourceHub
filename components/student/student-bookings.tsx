@@ -1,6 +1,7 @@
 'use client'
 
 import Link from 'next/link'
+import { CalendarActions } from './student-bookings-calendar'
 import { useEffect, useMemo, useState } from 'react'
 import { CalendarX } from 'lucide-react'
 import { toast } from 'sonner'
@@ -13,6 +14,14 @@ import { NativeSelect } from '@/components/ui/native-select'
 import { BOOKING_STATUS_LABEL, formatDate } from '@/lib/format'
 import { createClient } from '@/lib/supabase/client'
 import type { Booking, BookingStatus, WaitingListEntry } from '@/lib/types'
+
+type QueuedSlot = WaitingListEntry & {
+  expires?: string | null
+  localDate?: string
+  localStart?: string
+  localEnd?: string
+}
+type BookingTimes = Record<string, { start: string; end: string }>
 
 const FILTERS: { value: 'all' | BookingStatus; label: string }[] = [
   { value: 'all', label: 'All' },
@@ -79,6 +88,10 @@ async function loadStudentBookingData() {
     ends_at: string
     created_at: string
     queue_position: number | null
+    offer_expires_at?: string | null
+    local_date?: string
+    local_start?: string
+    local_end?: string
     status: string
   }[] = []
 
@@ -177,7 +190,7 @@ async function loadStudentBookingData() {
     return mapped
   })
 
-  const waitingList: WaitingListEntry[] = waitingRows.map((entry) => ({
+  const waitingList: QueuedSlot[] = waitingRows.map((entry) => ({
     id: entry.entry_id,
     resourceId: entry.resource_id,
     userId: userData.user.id,
@@ -188,14 +201,22 @@ async function loadStudentBookingData() {
     status: entry.status as WaitingListEntry['status'],
     createdAt: entry.created_at,
     position: entry.queue_position,
+    expires: entry.offer_expires_at,
+    localDate: entry.local_date,
+    localStart: entry.local_start,
+    localEnd: entry.local_end,
   }))
 
-  return { bookings, waitingList, resourceNames, waitingListError }
+  const times: BookingTimes = Object.fromEntries((bookingsData ?? []).map(row =>
+    [row.id, { start: row.starts_at, end: row.ends_at }],
+  ))
+  return { bookings, times, waitingList, resourceNames, waitingListError }
 }
 
 export function StudentBookings() {
   const [bookings, setBookings] = useState<Booking[]>([])
-  const [waitingList, setWaitingList] = useState<WaitingListEntry[]>([])
+  const [waitingList, setWaitingList] = useState<QueuedSlot[]>([])
+  const [times, setTimes] = useState<BookingTimes>({})
   const [resourceNames, setResourceNames] = useState<Record<string, string>>({})
   const [statusFilter, setStatusFilter] = useState<'all' | BookingStatus>('all')
   const [dateFilter, setDateFilter] = useState<(typeof DATE_FILTERS)[number]['value']>('all')
@@ -207,7 +228,7 @@ export function StudentBookings() {
   const [now, setNow] = useState(Date.now)
   const today = new Date(now).toISOString().slice(0, 10)
   const queued = waitingList.filter((entry) =>
-    ['waiting', 'offered'].includes(entry.status) && Date.parse(`${entry.date}T${entry.start}:00Z`) > now,
+    (!entry.expires || Date.parse(entry.expires) > now) && ['waiting', 'offered'].includes(entry.status) && Date.parse(`${entry.date}T${entry.start}:00Z`) > now,
   )
 
   useEffect(() => {
@@ -224,6 +245,7 @@ export function StudentBookings() {
         const result = await loadStudentBookingData()
         if (!active) return
         setBookings(result.bookings)
+        setTimes(result.times)
         setWaitingList(result.waitingList)
         setResourceNames(result.resourceNames)
         setWaitingListError(result.waitingListError)
@@ -363,12 +385,24 @@ export function StudentBookings() {
             role="student"
             resourceNameMap={resourceNames}
             renderActions={(b) => {
+              const time = times[b.id]
               const cancellable = (b.status === 'pending' || b.status === 'approved') && Date.parse(`${b.date}T${b.start}:00Z`) > now
               return (
                 <>
                   {b.decisionNote ? (
                     <p className="text-ink-muted max-w-xs text-xs sm:text-right">Owner note: {b.decisionNote}</p>
                   ) : null}
+                  {time && (b.status === 'approved' || b.status === 'pending') && (
+                    <p className="text-ink-muted w-full text-[13px] sm:text-right">Your time · {new Intl.DateTimeFormat(undefined,
+                      {dateStyle:'medium',timeStyle:'short'}).formatRange(new Date(time.start),new Date(time.end))}</p>
+                  )}
+                  {time && b.status === 'approved' && Date.parse(time.end) > now && (
+                    <CalendarActions id={b.id} title={resourceNames[b.resourceId] ?? 'ResourceHub session'} {...time} />
+                  )}
+                  {cancellable && (
+                    <Link className={buttonVariants({variant:'outline',size:'sm'})}
+                      href={`/student/explore/${b.resourceId}?replace=${b.id}#booking`}>Reschedule</Link>
+                  )}
                   {cancellable ? (
                     <ConfirmAction
                       title="Cancel this booking?"
@@ -398,7 +432,7 @@ export function StudentBookings() {
         )}
       </SectionCard>
 
-      <SectionCard title={`Waiting list (${queued.length})`} description="When a slot opens, submit a booking request. An offer does not reserve the slot.">
+      <SectionCard title={`Waiting list (${queued.length})`} description="Openings are held for one student at a time. Submit your request before the deadline. Equipment managers may still need to approve it.">
         {waitingListError ? (
           <p role="status" className="mb-3 rounded-lg bg-status-pending-bg p-3 text-sm text-status-pending">
             {waitingListError}
@@ -411,11 +445,16 @@ export function StudentBookings() {
                 <div>
                   <p className="text-sm font-medium">{resourceNames[entry.resourceId] ?? 'Resource'}</p>
                   <p className="text-ink-muted mt-1 text-xs">{formatDate(entry.date)} · {entry.start}–{entry.end} UTC</p>
+                  {entry.status === 'offered' && entry.expires && (
+                    <p className="mt-1 text-sm font-medium text-teal">
+                      Held for you until {new Date(entry.expires).toLocaleString()} (your time)
+                    </p>
+                  )}
                 </div>
                 <div className="flex flex-wrap items-center gap-2">
                   {entry.status === 'offered' ? (
                     <Link
-                      href={`/student/explore/${entry.resourceId}?${new URLSearchParams({ date: entry.date, start: entry.start, end: entry.end })}#booking`}
+                      href={`/student/explore/${entry.resourceId}?${new URLSearchParams({ date: entry.localDate ?? entry.date, start: entry.localStart ?? entry.start, end: entry.localEnd ?? entry.end })}#booking`}
                       className={buttonVariants({ size: 'sm' })}
                     >
                       Request slot

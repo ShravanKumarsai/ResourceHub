@@ -1,6 +1,6 @@
 import Image from 'next/image'
-import Link from 'next/link'
-import { ArrowUpRight, ScanLine } from 'lucide-react'
+import { Suspense } from 'react'
+import { CategorySelector, InventoryLink, Suggestions } from './inventory'
 import { HeroSearch } from './hero-search'
 import styles from './landing.module.css'
 
@@ -27,13 +27,12 @@ export function Hero() {
           <p className="mt-5 max-w-[480px] text-[16px] leading-[1.55] text-pretty text-white/80 sm:text-[18px]">
             Explore specialist equipment, workshops and lab spaces shared by universities and research institutions.
           </p>
-          <HeroSearch />
+          <HeroSearch
+            categoryInput={<Suspense fallback={null}><CategorySelector /></Suspense>}
+            suggestions={<Suspense fallback={null}><Suggestions /></Suspense>}
+          />
         </div>
-        <Link className={styles.spotlight} href="/explore?q=microscope">
-          <ScanLine size={17} aria-hidden />
-          Optical microscope
-          <ArrowUpRight size={15} aria-hidden />
-        </Link>
+        <Suspense fallback={null}><InventoryLink /></Suspense>
       </div>
     </section>
   )

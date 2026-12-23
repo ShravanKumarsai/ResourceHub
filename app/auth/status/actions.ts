@@ -25,7 +25,7 @@ export async function submitMembershipRequestAction(
   }
 
   if (requestedRole !== 'student' && requestedRole !== 'resource_owner') {
-    return { status: 'error', message: 'Choose Student or Resource Manager.' }
+    return { status: 'error', message: 'Choose Student or Equipment manager.' }
   }
 
   const { data: institution, error: institutionError } = await supabase

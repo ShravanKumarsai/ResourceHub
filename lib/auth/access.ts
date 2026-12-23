@@ -53,3 +53,25 @@ export function workspaceDestination(workspace: WorkspaceId, resource: unknown) 
   if (workspace === 'resource_manager') return '/owner/dashboard'
   return isUuid(resource) ? `/student/explore/${resource}` : '/student/dashboard'
 }
+
+// Preferences only select among current grants. Always fetch active institutions first.
+export function selectWorkspace(
+  memberships: MembershipAccessRow[],
+  options: { preferred?: unknown; resource?: unknown } = {},
+) {
+  const available = authorizedWorkspaces(memberships)
+  if (isUuid(options.resource) && available.includes('student')) return 'student'
+  if (isWorkspace(options.preferred) && available.includes(options.preferred)) return options.preferred
+  return available.length === 1 ? available[0] : null
+}
+
+export function withResource(path: string, resource: unknown) {
+  if (!isUuid(resource)) return path
+  return path + (path.includes('?') ? '&' : '?') + 'resource=' + resource
+}
+
+export function authorizedWorkspaces(memberships: MembershipAccessRow[]) {
+  return (Object.keys(WORKSPACE_ROLE) as WorkspaceId[]).filter(
+    (workspace) => resolveWorkspaceAccess(memberships, workspace).status === 'authorized',
+  )
+}

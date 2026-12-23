@@ -4,6 +4,7 @@ import Link from 'next/link'
 import { useEffect, useState } from 'react'
 import { toast } from 'sonner'
 import { ProgressButton } from '@/components/app/action-progress'
+import { withResource } from '@/lib/auth/access'
 import { completeRegistration } from '@/lib/auth/registration'
 import { Input } from '@/components/ui/input'
 import { NativeSelect } from '@/components/ui/native-select'
@@ -15,7 +16,7 @@ interface InstitutionOption {
   name: string
 }
 
-export function RegisterForm() {
+export function RegisterForm({ resource }: { resource?: string }) {
   const [name, setName] = useState('')
   const [email, setEmail] = useState('')
   const [institutionId, setInstitutionId] = useState('')
@@ -71,7 +72,11 @@ export function RegisterForm() {
     if (password.length < 8) next.password = 'Use at least 8 characters.'
     if (!institutionId) next.institution = 'Choose an active institution.'
     setErrors(next)
-    if (Object.keys(next).length) return
+    const firstError = Object.keys(next)[0]
+    if (firstError) {
+      document.getElementById('reg-' + firstError)?.focus()
+      return
+    }
 
     setIsSubmitting(true)
     try {
@@ -86,6 +91,7 @@ export function RegisterForm() {
           data: {
             institution_id: institutionId,
             requested_role: requestedRole,
+            signup_resource: resource,
             display_name: cleanedName,
             full_name: cleanedName,
             name: cleanedName,
@@ -215,7 +221,7 @@ export function RegisterForm() {
             required
           >
             <option value="student">Student / Researcher</option>
-            <option value="resource_owner">Resource Manager</option>
+            <option value="resource_owner">Equipment manager</option>
           </NativeSelect>
         </div>
         <div>
@@ -260,7 +266,7 @@ export function RegisterForm() {
 
       <p className="text-ink-muted mt-6 text-center text-sm">
         Already registered?{' '}
-        <Link href="/login" className="text-teal font-medium hover:underline">
+        <Link href={withResource('/login', resource)} className="text-teal font-medium hover:underline">
           Log in
         </Link>
       </p>

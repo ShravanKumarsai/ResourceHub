@@ -15,7 +15,7 @@ function useLogout() {
     setIsSigningOut(true)
 
     try {
-      const { error } = await createClient().auth.signOut()
+      const { error } = await createClient().auth.signOut({ scope: 'local' })
       if (error) {
         toast.error('Could not sign out. Please try again.')
         return
@@ -51,5 +51,33 @@ export function LogoutMenuItem() {
       <LogOut aria-hidden="true" />
       {isSigningOut ? 'Signing out…' : 'Log out'}
     </DropdownMenuItem>
+  )
+}
+
+export function RemoteLogoutButton() {
+  const [pending, setPending] = useState(false)
+  const [result, setResult] = useState('')
+  async function signOutOthers() {
+    if (pending) return
+    setPending(true)
+    setResult('')
+    try {
+      const { error } = await createClient().auth.signOut({ scope: 'others' })
+      if (error) throw error
+      setResult('Other sessions cannot renew. Existing access tokens work until they expire.')
+    } catch {
+      setResult('Could not sign out other devices. Please try again.')
+    } finally {
+      setPending(false)
+    }
+  }
+  return (
+    <div>
+      <Button type="button" variant="outline" disabled={pending} onClick={signOutOthers} className="min-h-11 max-w-full whitespace-normal">
+        <LogOut aria-hidden />
+        {pending ? 'Signing out…' : 'Sign out other devices'}
+      </Button>
+      {result && <p role="status" className="mt-2 text-sm text-ink-muted">{result}</p>}
+    </div>
   )
 }

@@ -14,6 +14,7 @@ export function ResourceCard({
   showFavorite = false,
   initialSaved = false,
   showInstitution = true,
+  compare,
 }: {
   resource: Resource
   href?: string
@@ -21,6 +22,7 @@ export function ResourceCard({
   showFavorite?: boolean
   initialSaved?: boolean
   showInstitution?: boolean
+  compare?: { selected: boolean; disabled: boolean; toggle: () => void }
 }) {
   const content = (
     <>
@@ -39,7 +41,7 @@ export function ResourceCard({
           <AvailabilityBadge availability={resource.availability} className="bg-white" />
         </div>
       </div>
-      <div className="flex flex-1 flex-col gap-3 p-4">
+      <div className="flex flex-1 flex-col gap-3 wrap-anywhere p-4">
         <div>
           <p className="eyebrow">{resource.category}</p>
           <h3
@@ -56,13 +58,16 @@ export function ResourceCard({
           <span>
             {showInstitution ? resource.institution : null}
             {showInstitution ? (
-              <span className="text-ink-muted/80"> · {resource.location}</span>
+              <span className="text-ink-muted"> · {resource.location}</span>
             ) : (
               resource.location
             )}
           </span>
         </p>
         <ul className="flex flex-wrap gap-1.5">
+          {resource.training.length > 0 && (
+            <li className="bg-teal-soft text-teal rounded-md px-2 py-1 text-xs font-medium">Training listed</li>
+          )}
           {resource.highlights.map((h) => (
             <li key={h} className="bg-surface text-navy rounded-md px-2 py-1 text-xs font-medium">
               {h}
@@ -94,6 +99,13 @@ export function ResourceCard({
         </Link>
       ) : (
         <div className="flex h-full flex-col">{content}</div>
+      )}
+      {compare && (
+        <label className="border-line-muted flex min-h-11 cursor-pointer items-center gap-2 border-t px-4 text-sm has-disabled:cursor-default has-disabled:text-ink-muted">
+          <input type="checkbox" checked={compare.selected} disabled={compare.disabled}
+            onChange={compare.toggle} className="accent-primary size-4" />
+          Compare <span className="sr-only">{resource.name}, {resource.location}</span>
+        </label>
       )}
       {showFavorite ? (
         <div className="absolute top-3 right-3 z-10">

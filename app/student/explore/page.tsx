@@ -2,14 +2,14 @@ import type { Metadata } from 'next'
 import Link from 'next/link'
 import { Bookmark } from 'lucide-react'
 import { Suspense } from 'react'
-import { CatalogueResults } from '@/components/explore/catalogue-results'
+import { CatalogueResults, type CatalogueProps } from '@/components/explore/catalogue-results'
 import { CatalogueSkeleton } from '@/components/explore/catalogue-skeleton'
 import { PageHeader } from '@/components/page-header'
 import { buttonVariants } from '@/components/ui/button'
 
 export const metadata: Metadata = { title: 'Explore resources' }
 
-export default function StudentExplorePage() {
+export default function StudentExplorePage({ searchParams }: CatalogueProps) {
   return (
     <div className="space-y-6">
       <PageHeader
@@ -23,7 +23,7 @@ export default function StudentExplorePage() {
         }
       />
       <Suspense fallback={<CatalogueSkeleton />}>
-        <CatalogueResults student />
+        <CatalogueResults searchParams={searchParams} student />
       </Suspense>
     </div>
   )

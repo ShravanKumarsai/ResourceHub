@@ -70,7 +70,7 @@
   position: relative;
   display: flex;
   align-items: center;
-  height: 26px;
+  height: 44px;
   width: 144px;
   padding-left: 18px;
   margin: 0 19px 0 10px;
@@ -102,11 +102,13 @@
   color: #ffffffba;
 }
 .examples span { margin-right: 4px; }
+.examples { flex-wrap: wrap; }
+.examples a { max-width: 100%; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .examples a, .spotlight {
   border-radius: 30px;
   border: 1px solid #ffffff38;
   background: #ffffff0d;
-  padding: 5px 13px;
+  padding: 7px 13px;
   color: #ffffffed;
   transition: background .25s, border-color .25s, scale .25s;
 }
@@ -142,13 +144,20 @@
 @media (width < 640px) {
   .lens { object-position: 68% 50%; }
   .copy { padding-block: 48px 40px; }
-  .search { padding: 6px 6px 6px 16px; }
+  .search { padding: 6px 6px 6px 16px; border-radius: 24px; flex-wrap: wrap; }
+  .search label { min-width: 56%; }
   .submit { width: 44px; height: 44px; padding: 0; }
-  .category { width: 30px; margin: 0 10px 0 3px; padding: 0; }
-  .category select { position: absolute; inset: 0; opacity: 0; }
+  .category {
+    order: 1;
+    width: 100%;
+    margin: 5px 10px 0 0;
+    padding: 0;
+    border: 0;
+    border-top: 1px solid var(--color-line);
+  }
   .category:focus-within { outline: 2px solid var(--color-teal); }
   .examples { gap: 5px; font-size: 12px; }
-  .examples a { padding: 5px 10px; }
+  .examples a { padding: 8px 12px; }
 }
 @media (width < 370px) {
   .examples span { display: none; }

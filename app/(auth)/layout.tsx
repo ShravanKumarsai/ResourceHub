@@ -14,7 +14,7 @@ export default function AuthLayout({ children }: { children: React.ReactNode }) 
           </Link>
         </div>
       </header>
-      <main className="flex flex-1 items-start justify-center px-4 py-8 sm:py-14">{children}</main>
+      <main id="main" className="flex flex-1 items-start justify-center px-4 py-8 sm:py-14">{children}</main>
     </div>
   )
 }

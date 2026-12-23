@@ -3,7 +3,7 @@
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { useState } from 'react'
-import { Archive, ArchiveRestore, Layers, Pencil, Plus } from 'lucide-react'
+import { Archive, ArchiveRestore, Copy, FileUp, Layers, Pencil, Plus } from 'lucide-react'
 import { toast } from 'sonner'
 import { EmptyState, PageHeader } from '@/components/page-header'
 import { ConfirmAction } from '@/components/app/confirm-action'
@@ -16,6 +16,7 @@ import {
   restoreResource,
   updateResourceListing,
 } from '@/app/owner/resources/actions'
+import { duplicateDraft } from '@/app/owner/resources/new/actions'
 import { AVAILABILITY_LABEL, formatPrice } from '@/lib/format'
 import type { Resource, Availability } from '@/lib/types'
 
@@ -31,6 +32,26 @@ export function OwnerResources({ resources }: { resources: Resource[] }) {
       toast.success(values.availability ? 'Availability updated' : values.listed ? 'Resource published' : 'Resource unlisted')
     } catch (error) {
       toast.error(error instanceof Error ? error.message : 'Could not update this resource.')
+    } finally {
+      setUpdating(null)
+    }
+  }
+
+  async function duplicate(id: string) {
+    if (updating) return
+    setUpdating(id)
+    try {
+      const copy = await duplicateDraft(id)
+      if (!copy) throw new Error('Resource unavailable.')
+      if (copy.skipped) {
+        toast.info('A copy already exists at this location. Rename it before making another copy.')
+        router.refresh()
+      } else {
+        toast.success('Private draft created. Review training, availability and fees before publishing.')
+        router.push('/owner/resources/' + copy.id)
+      }
+    } catch {
+      toast.error('Could not confirm the copy. Check your drafts before trying again.')
     } finally {
       setUpdating(null)
     }
@@ -62,10 +83,16 @@ export function OwnerResources({ resources }: { resources: Resource[] }) {
         title="My resources"
         description="Manage listings, availability, and visibility for the equipment and spaces you oversee."
         actions={
-          <Link href="/owner/resources/new" className={buttonVariants()}>
-            <Plus />
-            Add resource
-          </Link>
+          <div className="flex flex-wrap gap-2">
+            <Link href="/owner/resources/new/import" className={buttonVariants({ variant: 'outline' })}>
+              <FileUp aria-hidden />
+              Import CSV
+            </Link>
+            <Link href="/owner/resources/new" className={buttonVariants()}>
+              <Plus aria-hidden />
+              Add resource
+            </Link>
+          </div>
         }
       />
 
@@ -153,28 +180,36 @@ export function OwnerResources({ resources }: { resources: Resource[] }) {
                     </Link>
                   </div>
                 </div>
-                {r.archivedAt ? (
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    disabled={updating !== null}
-                    onClick={() => void changeArchiveState(r)}
-                  >
-                    <ArchiveRestore />
-                    Restore as draft
-                  </Button>
-                ) : (
-                  <ConfirmAction
-                    title={`Archive ${r.name}?`}
-                    description="This removes the listing from search and stops new bookings. You can restore it as a draft with its history intact."
-                    action="archive"
-                    disabled={updating !== null}
-                    onConfirm={() => void changeArchiveState(r)}
-                  >
-                    <Archive />
-                    Archive resource
-                  </ConfirmAction>
-                )}
+                <div className="flex flex-wrap gap-2">
+                  {!r.archivedAt && (
+                    <Button variant="outline" size="sm" aria-label={`Duplicate ${r.name} as draft`}
+                      disabled={updating !== null} onClick={() => void duplicate(r.id)}>
+                      <Copy aria-hidden /> Duplicate as draft
+                    </Button>
+                  )}
+                  {r.archivedAt ? (
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      disabled={updating !== null}
+                      onClick={() => void changeArchiveState(r)}
+                    >
+                      <ArchiveRestore />
+                      Restore as draft
+                    </Button>
+                  ) : (
+                    <ConfirmAction
+                      title={`Archive ${r.name}?`}
+                      description="This removes the listing from search and stops new bookings. You can restore it as a draft with its history intact."
+                      action="archive"
+                      disabled={updating !== null}
+                      onConfirm={() => void changeArchiveState(r)}
+                    >
+                      <Archive />
+                      Archive resource
+                    </ConfirmAction>
+                  )}
+                </div>
               </div>
             </article>
           ))}

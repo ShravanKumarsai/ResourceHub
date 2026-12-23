@@ -6,10 +6,15 @@ import { requireWorkspaceRole } from '@/lib/auth/workspace'
 
 const INVALID_TIME_MESSAGE = 'Choose a valid future time range before submitting.'
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i
-const reservationControlsEnabled = process.env.RESERVATION_CONTROLS_ENABLED === 'true'
 
 function toRpcErrorMessage(error: { message?: string; code?: string }) {
   const message = error?.message ?? ''
+  if (message === 'Maintenance is scheduled for this time.') return 'Maintenance is scheduled for this time. Choose another slot.'
+  if (message === 'Safety clearance required.') return 'Safety clearance required. Contact the equipment manager before booking.'
+  if (message === 'This time is held for a waiting-list offer.') return 'This time is held for a waiting-list offer. Choose another slot.'
+  if (message === 'Outside booking hours.') return 'The schedule has changed. Refresh to see the new opening hours.'
+  if (message === 'This booking cannot be rescheduled.') return 'This booking can no longer be moved. Check My bookings.'
+  if (message === 'Choose a different time.') return 'Choose a different date or time to reschedule.'
   if (error.code === 'PGRST202') return 'Availability and waiting-list support is not enabled in the database yet.'
   if (message.toLowerCase().includes('authentication required')) return 'You need to be signed in to complete this action.'
   if (message.toLowerCase().includes('booking details are invalid')) return 'Booking details are invalid. Check the date, time range and purpose.'
@@ -43,6 +48,8 @@ export async function submitBookingRequest(input: {
   endsAt: string
   purpose: string
   idempotencyKey: string
+  replaces?: string
+  extraWeeks?: string[]
 }) {
   const { supabase, user } = await requireWorkspaceRole('student')
 
@@ -61,66 +68,32 @@ export async function submitBookingRequest(input: {
     throw new Error('Describe the purpose of your booking in at least 15 characters.')
   }
 
-  if (
-    !startsAt || !endsAt || endsAt <= startsAt ||
-    (!reservationControlsEnabled && startsAt <= new Date())
-  ) {
-    throw new Error(INVALID_TIME_MESSAGE)
+  if (!startsAt || !endsAt || endsAt <= startsAt) return { error: INVALID_TIME_MESSAGE }
+  if (input.replaces !== undefined && (typeof input.replaces !== 'string' || !UUID_PATTERN.test(input.replaces))) {
+    return { error: 'The original booking is invalid.' }
   }
 
-  if (!reservationControlsEnabled) {
-    const { data: resource, error: resourceError } = await supabase
-      .from('resources')
-      .select('id, institution_id, availability, max_duration_hours, approval_mode, listed')
-      .eq('id', input.resourceId)
-      .eq('listed', true)
-      .maybeSingle()
-
-    if (resourceError) throw resourceError
-    if (!resource || resource.availability === 'unavailable') {
-      throw new Error('This resource is not currently available for bookings.')
-    }
-
-    const durationHours = (endsAt.getTime() - startsAt.getTime()) / 3600000
-    if (durationHours > resource.max_duration_hours) {
-      throw new Error(`Sessions are limited to ${resource.max_duration_hours} hours for this resource.`)
-    }
-
-    const { data: existingBookings, error: lookupError } = await supabase
-      .from('bookings')
-      .select('id, starts_at, ends_at, status')
-      .eq('resource_id', input.resourceId)
-      .eq('requester_user_id', user.id)
-      .in('status', ['pending', 'approved', 'in_use'])
-
-    if (lookupError) throw lookupError
-
-    const hasOverlap = (existingBookings ?? []).some((booking) => {
-      const bookingStart = new Date(booking.starts_at)
-      const bookingEnd = new Date(booking.ends_at)
-      return bookingStart < endsAt && startsAt < bookingEnd
-    })
-
-    if (hasOverlap) {
-      return { error: 'You already have an overlapping booking request for this resource.' }
-    }
+  const extra = input.extraWeeks ?? []
+  if (!Array.isArray(extra) || extra.length > 2 || (input.replaces && extra.length) ||
+      extra.some(key => typeof key !== 'string' || !UUID_PATTERN.test(key))) {
+    return { error: 'Select one to three sessions.' }
   }
-
+  // Keep all capacity, conflict and permission checks in one database transaction.
   const rpcArgs = {
     p_resource_id: input.resourceId,
     p_starts_at: input.startsAt,
     p_ends_at: input.endsAt,
     p_purpose: purpose,
   }
-  const { data, error } = await supabase.rpc(
-    'request_resource_booking',
-    reservationControlsEnabled
-      ? { ...rpcArgs, p_idempotency_key: input.idempotencyKey }
-      : rpcArgs,
-  )
+  const { data, error } = input.replaces
+    ? await supabase.rpc('reschedule_resource_booking', { ...rpcArgs, p_booking_id: input.replaces })
+    : extra.length
+      ? await supabase.rpc('request_weekly_sessions', { ...rpcArgs, p_keys: [input.idempotencyKey, ...extra] })
+      : await supabase.rpc('request_resource_booking', { ...rpcArgs, p_idempotency_key: input.idempotencyKey })
 
   if (error) {
-    return { error: toRpcErrorMessage(error) }
+    const reason = error.message === 'Clock change in series.' ? 'A clock change affects the selected time.' : toRpcErrorMessage(error)
+    return { error: extra.length ? 'Could not reserve the weekly series. ' + reason : reason }
   }
 
   if (!data) return { error: 'No reference returned. Check My bookings before trying again.' }

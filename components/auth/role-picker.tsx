@@ -1,56 +1,44 @@
-'use client'
+import Link from 'next/link'
+import { ArrowUpRight, BriefcaseBusiness, Building2, GraduationCap } from 'lucide-react'
+import { workspaceDestination, type WorkspaceId } from '@/lib/auth/access'
+import { LogoutButton } from './logout-actions'
 
-import { BriefcaseBusiness, Building2, GraduationCap } from 'lucide-react'
-import type { WorkspaceId } from '@/lib/auth/access'
-import { cn } from '@/lib/utils'
+const WORKSPACES = {
+  student: { label: 'Student / researcher', hint: 'Find equipment and manage bookings', icon: GraduationCap },
+  resource_manager: { label: 'Equipment manager', hint: 'Review requests and manage equipment', icon: BriefcaseBusiness },
+  institution_admin: { label: 'Institution admin', hint: 'Review memberships and booking rules', icon: Building2 },
+}
 
-const OPTIONS = [
-  { value: 'student', label: 'Student', hint: 'Students and researchers', icon: GraduationCap },
-  { value: 'resource_manager', label: 'Manager', hint: 'Resource managers', icon: BriefcaseBusiness },
-  { value: 'institution_admin', label: 'Admin', hint: 'Institution administrators', icon: Building2 },
-] as const
-
-export function RolePicker({
-  value,
-  onChange,
-  disabled,
-}: {
-  value: WorkspaceId
-  onChange: (workspace: WorkspaceId) => void
-  disabled?: boolean
-}) {
+export function RolePicker({ available }: { available: WorkspaceId[] }) {
   return (
-    <fieldset disabled={disabled}>
-      <legend className="mb-2 text-sm font-medium">Workspace</legend>
-      <div className="grid grid-cols-3 gap-1 rounded-2xl bg-surface p-1">
-        {OPTIONS.map(({ value: option, label, hint, icon: Icon }) => (
-          <label
-            key={option}
-            className={cn(
-              'flex cursor-pointer flex-col items-center justify-center gap-1.5 rounded-xl border py-3 text-[13px] font-medium transition duration-200',
-              'has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-teal motion-safe:active:scale-95',
-              value === option
-                ? 'border-line bg-card text-teal shadow-sm'
-                : 'border-transparent text-ink-muted hover:text-ink',
-            )}
-            title={hint}
-          >
-            <input
-              type="radio"
-              name="workspace"
-              value={option}
-              checked={value === option}
-              onChange={() => onChange(option)}
-              className="sr-only"
-            />
-            <Icon className="size-5" aria-hidden="true" />
-            {label}
-          </label>
-        ))}
+    <section className="w-full max-w-lg rounded-3xl border border-line bg-card p-6 shadow-sm sm:p-8">
+      <h1 className="text-2xl font-semibold tracking-tight">Choose a workspace</h1>
+      <p className="mt-2 text-sm text-ink-muted">We’ll remember your choice on this device. Switch anytime from your account menu.</p>
+      <nav aria-label="Your workspaces" className="my-6 grid gap-3">
+        {available.map(workspace => {
+          const { icon: Icon, label, hint } = WORKSPACES[workspace]
+          return (
+            <Link
+              key={workspace}
+              href={workspaceDestination(workspace, null)}
+              className="flex items-center gap-3 rounded-2xl border border-line p-4 hover:bg-surface focus-visible:ring-2 focus-visible:ring-teal motion-safe:transition-colors"
+            >
+              <Icon className="size-5 shrink-0 text-teal" aria-hidden />
+              <span>
+                <span className="block font-semibold">{label}</span>
+                <span className="mt-1 block text-sm text-ink-muted">{hint}</span>
+              </span>
+              <ArrowUpRight className="ml-auto size-4 shrink-0" aria-hidden />
+            </Link>
+          )
+        })}
+      </nav>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <Link href="/auth/status" className="inline-flex min-h-11 items-center text-sm font-medium text-teal hover:underline">
+          Manage memberships
+        </Link>
+        <LogoutButton />
       </div>
-      <p className="text-ink-muted mt-2 text-xs" aria-live="polite">
-        {OPTIONS.find((option) => option.value === value)?.hint} with an approved membership
-      </p>
-    </fieldset>
+    </section>
   )
 }
