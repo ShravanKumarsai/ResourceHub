@@ -34,7 +34,10 @@ jobs:
       # The CLI's postgres role cannot open passwordless worker sessions.
       - name: Configure local concurrency test
         run: |
-          sed -i 's/ user=postgres application_name=/ host=127.0.0.1 port=5432 user=postgres password=postgres application_name=/g' supabase/tests/reservation_controls_concurrency.test.sql
+          # Loopback uses trust in the CLI image. dblink needs a password-authenticated session.
+          database=$(docker ps --filter 'name=supabase_db_' --format '{{.Names}}')
+          test "$database" = "supabase_db_ResourceHub-improved"
+          sed -i "s/ user=postgres application_name=/ host=$database port=5432 user=postgres password=postgres application_name=/g" supabase/tests/reservation_controls_concurrency.test.sql
       - run: supabase test db
       - name: Test concurrent membership decisions
         env:
