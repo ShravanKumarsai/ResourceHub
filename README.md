@@ -70,8 +70,8 @@ In-app notifications remain separate from outbound delivery.
 
 ## Database migrations
 
-The ResourceHUB deployment includes the 21 migrations through
-`20261223113334_search_resource_catalogue.sql`. See the [rollout verification](docs/SECURITY_REVIEW.md).
+The ResourceHUB deployment includes the 22 migrations through
+`20261223120609_resource_week_schedule.sql`. See the [rollout verification](docs/SECURITY_REVIEW.md).
 For other environments, compare migration history and schema before applying
 pending migrations in timestamp order.
 

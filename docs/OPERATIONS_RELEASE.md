@@ -13,6 +13,16 @@
 | Mobile | [Low-data catalogue](https://resourcehub-delta.vercel.app/lite) or [हिन्दी](https://resourcehub-delta.vercel.app/hi) | Install from a supported browser. An offline screen explains how to reconnect. Booking, account actions and live availability require a connection. Listing content and account flows remain in their original language. |
 | Projects | [Research shortlists](https://resourcehub-delta.vercel.app/explore/compare) | Compare up to four public listings across campuses. Named lists live in this browser. A shared URL contains listing IDs, excludes the project name, and rechecks publication. Each institution decides access. |
 
+## Planning a booking
+
+With an active student membership, open a resource at your institution and choose **View weekly schedule**. The schedule shows seven dates starting today in the lab’s time zone. Move by week, choose a starting date or use **Today** to return. **Refresh schedule** checks for recent changes.
+
+Each confirmed or in-use session appears separately. Sessions crossing midnight appear on both dates. Green **Open** windows combine consecutive free slots. Select a window to start at its first available time, then adjust the start and end in the day picker. This selection reserves nothing. The app rechecks availability before booking. Pending requests can still be requested, while temporary holds and maintenance restrict access.
+
+The schedule excludes borrower names, booking IDs, purposes and maintenance notes. The example below uses a test lab and synthetic bookings.
+
+![A confirmed session from 10:00 to 12:00 on Thursday leaves two open windows. Friday has a maintenance break at noon.](weekly-schedule.png)
+
 ## Operational rules
 
 1. An administrator should replace placeholder institution names in the dashboard. Managers should distinguish similar machines by lab and asset tag. Catalogue cards identify location. No listing is merged or deleted automatically.
@@ -31,7 +41,7 @@
 
 ## Release checks and remaining work
 
-The isolated local staging stack used synthetic student, manager and administrator accounts. Checks covered sign-up, recovery, role boundaries, TOTP, account export, remote sign-out, booking and rescheduling, waiting-list redemption, equipment review, handover and incident evidence, draft import and reports. CI runs 37 application tests, eight Chromium tests and 336 database assertions plus a separate concurrent administrator test.
+The isolated local staging stack used synthetic student, manager and administrator accounts. Checks covered sign-up, recovery, role boundaries, TOTP, account export, remote sign-out, booking and rescheduling, waiting-list redemption, equipment review, handover and incident evidence, draft import and reports. CI runs 40 application tests, eight Chromium tests and 348 database assertions plus a separate concurrent administrator test.
 
 At rollout, seven of nine resources required mandatory training review, including both publicly listed machines. No upcoming approved bookings or open offers were found during the preflight check. Confirm instructions and training with the lab before processing requests.
 

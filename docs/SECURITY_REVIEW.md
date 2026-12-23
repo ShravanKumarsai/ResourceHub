@@ -1,14 +1,19 @@
 # ResourceHub security and rollout
 
-Codeverse-Hackathon → ResourceHUB records 21 migrations. The latest are
+Codeverse-Hackathon → ResourceHUB records 22 migrations. The latest are
 `20261223105601_equipment_safeguards`, `20261223113324_fair_offers_and_scheduling`
-and `20261223113334_search_resource_catalogue`. The migration suite passed
-336 assertions across 12 files on disposable Supabase. The separate
+`20261223113334_search_resource_catalogue` and `20261223120609_resource_week_schedule`. The migration suite passed
+348 assertions across 12 files on disposable Supabase. The separate
 administrator concurrency test also passed. See the [operations guide](OPERATIONS_RELEASE.md).
 
 - Public image downloads still use bucket URLs. Anonymous clients do not need
   permission to list storage metadata. Access to submitted handover and
   incident evidence uses the stored object paths. Both evidence buckets are private.
+- The weekly schedule accepts a single listing and up to seven days per call.
+  The public function runs as the caller. The private helper checks active
+  student membership and returns only dates, lab time zone, times and states.
+  Signed-out visitors cannot execute the function. Booking table grants and
+  row policies are unchanged.
 - The booking trigger is enabled. The waiting-list RPC includes status and is
   executable by authenticated clients only among application users. The
   private notification event ledger has RLS enabled.
