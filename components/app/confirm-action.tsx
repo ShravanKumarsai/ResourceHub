@@ -21,13 +21,14 @@ type Props = {
   action: string
   onConfirm: () => void
   children: React.ReactNode
+  destructive?: boolean
   disabled?: boolean
   size?: 'sm' | 'default'
   className?: string
 }
 
 /** A completed hold commits on release. A tap or keyboard click gets a separate confirmation step. */
-export function ConfirmAction({ title, description, action, onConfirm, children, disabled, size = 'sm', className }: Props) {
+export function ConfirmAction({ title, description, action, onConfirm, children, disabled, destructive, size = 'sm', className }: Props) {
   const [open, setOpen] = useState(false)
   const [armed, setArmed] = useState(false)
   const [holding, setHolding] = useState(false)
@@ -61,7 +62,7 @@ export function ConfirmAction({ title, description, action, onConfirm, children,
 
   return (
     <Dialog open={open} onOpenChange={changeOpen}>
-      <DialogTrigger render={<Button type="button" variant="outline" size={size} className={className} disabled={disabled} />}>
+      <DialogTrigger render={<Button type="button" variant={destructive ? 'destructive' : 'outline'} size={size} className={className} disabled={disabled} />}>
         {children}
       </DialogTrigger>
       <DialogContent className="sm:max-w-md">
@@ -76,7 +77,7 @@ export function ConfirmAction({ title, description, action, onConfirm, children,
           <Button type="button" variant="ghost" onClick={() => changeOpen(false)}>Go back</Button>
           <button
             type="button"
-            className={buttonVariants({ className: `relative isolate overflow-hidden ${styles.hold}` })}
+            className={buttonVariants({ variant: destructive ? 'destructive' : 'default', className: `relative isolate overflow-hidden ${styles.hold}` })}
             style={{ '--hold-duration': `${HOLD_MS}ms` } as React.CSSProperties}
             data-holding={holding || undefined}
             aria-describedby={hintId}

@@ -243,6 +243,7 @@ export type Database = {
     }
     Views: Record<string, never>
     Functions: {
+      delete_owned_resource: { Args: { p_resource_id: string }; Returns: string[] }
       training_tasks: { Args: { p_manager: boolean }; Returns: { resource_id: string; title: string; action_needed: string }[] }
       search_resource_catalogue: { Args: { filters: Json }; Returns: Json }
       equipment_operations: { Args: { p_id: string; p_action?: string; p_payload?: Json }; Returns: Json }

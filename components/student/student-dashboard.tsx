@@ -2,27 +2,19 @@ import { AvailabilityBadge } from '@/components/status-badge'
 import type { Availability } from '@/lib/types'
 import Link from 'next/link'
 import { ArrowRight, CalendarCheck, Clock, FlaskConical, Search, ShieldAlert } from 'lucide-react'
-import { EmptyState, SectionCard } from '@/components/page-header'
+import { indiaTime } from '@/lib/format'
+import { EmptyState, PageHeader, SectionCard } from '@/components/page-header'
 import { buttonVariants } from '@/components/ui/button'
 import { DashboardQueryError } from '@/components/dashboard/dashboard-state'
 import { requireWorkspaceRole } from '@/lib/auth/workspace'
 import { logSupabaseError } from '@/lib/supabase/dev-error'
-
-function formatDateTime(value: string | null | undefined) {
-  if (!value) return '—'
-  const date = new Date(value)
-  if (Number.isNaN(date.getTime())) return '—'
-  return new Intl.DateTimeFormat('en-GB', {
-    dateStyle: 'medium',
-    timeStyle: 'short',
-  }).format(date)
-}
 
 function formatDateOnly(value: string | null | undefined) {
   if (!value) return '—'
   const date = new Date(value)
   if (Number.isNaN(date.getTime())) return '—'
   return new Intl.DateTimeFormat('en-GB', {
+    timeZone: 'Asia/Kolkata',
     dateStyle: 'medium',
   }).format(date)
 }
@@ -77,23 +69,11 @@ export async function StudentDashboard() {
 
   return (
     <div className="space-y-6">
-      <div className="surface-panel overflow-hidden">
-        <div className="bg-gradient-to-r from-navy via-[#1d4c63] to-[#1c7d87] p-6 text-white sm:p-7">
-          <div className="flex flex-col gap-5 md:flex-row md:items-end md:justify-between">
-            <div>
-              <p className="text-[11px] font-semibold tracking-[0.14em] text-white/70 uppercase">Student workspace</p>
-              <h1 className="mt-3 text-3xl font-semibold tracking-tight sm:text-[34px]">Welcome back, {profileName}</h1>
-              <p className="mt-2 max-w-xl text-sm leading-6 text-white/75">
-                Your live bookings, approvals, and outstanding activity are all aligned with your current ResourceHub membership.
-              </p>
-            </div>
-            <Link href="/student/explore" className="inline-flex w-fit items-center gap-2 rounded-xl bg-white px-4 py-2.5 text-sm font-medium text-navy shadow-sm transition-opacity hover:opacity-95">
-              <Search />
-              Explore resources
-            </Link>
-          </div>
-        </div>
-      </div>
+      <PageHeader
+        title={`Welcome back, ${profileName}`}
+        description="Check your next session, review requests or find equipment."
+        actions={<Link href="/student/explore" className={buttonVariants()}><Search aria-hidden /> Explore resources</Link>}
+      />
 
       {profileResult.error ? (
         <DashboardQueryError title="Your profile could not be loaded" />
@@ -138,7 +118,7 @@ export async function StudentDashboard() {
                     </div>
                     <div className="text-right text-sm">
                       <p>{formatDateOnly(booking.starts_at)}</p>
-                      <p className="text-ink-muted">{formatDateTime(booking.starts_at)} to {formatDateTime(booking.ends_at)}</p>
+                      <p className="text-ink-muted">{indiaTime(booking.starts_at)}–{indiaTime(booking.ends_at)} IST</p>
                     </div>
                   </li>
                 )
@@ -154,7 +134,7 @@ export async function StudentDashboard() {
             <section className="rounded-xl bg-navy p-5 text-white">
               <p className="text-xs font-semibold tracking-[0.08em] text-white/70 uppercase">{nextSession.status === 'in_use' ? 'In use' : 'Next session'}</p>
               <h2 className="mt-2 text-lg font-semibold text-white">{(nextSession.resources as { name?: string } | null)?.name ?? 'Resource'}</h2>
-              <p className="mt-1 text-sm text-white/80">{formatDateOnly(nextSession.starts_at)}, {formatDateTime(nextSession.starts_at)}–{formatDateTime(nextSession.ends_at)}</p>
+              <p className="mt-1 text-sm text-white/80">{formatDateOnly(nextSession.starts_at)}, {indiaTime(nextSession.starts_at)}–{indiaTime(nextSession.ends_at)} IST</p>
               <Link href={nextSession.status === "in_use" ? "/student/handover" : "/student/bookings"} className="mt-4 inline-flex h-9 items-center gap-2 rounded-lg bg-white px-3.5 text-sm font-medium text-navy hover:bg-white/90">
                 View booking
                 <ArrowRight className="size-4" aria-hidden="true" />

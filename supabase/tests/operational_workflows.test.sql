@@ -242,7 +242,7 @@ select throws_ok(
 );
 select lives_ok(
   $$select public.set_institution_accountability_settings(
-    '00000000-0000-4000-8000-000000009611', 2, null, 'UTC'
+    '00000000-0000-4000-8000-000000009611', 2, null, 'Asia/Kolkata'
   )$$,
   'An institution administrator can configure the late-return threshold'
 );

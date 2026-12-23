@@ -14,8 +14,7 @@ export function PageHeader({
   return (
     <div className={cn('flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between', className)}>
       <div className="max-w-2xl">
-        <p className="eyebrow mb-2">ResourceHub workspace</p>
-        <h1 className="text-2xl font-semibold text-balance sm:text-[30px] sm:leading-10">{title}</h1>
+        <h1 className="text-[28px] leading-tight font-semibold tracking-[-.05em] text-balance sm:text-[36px]">{title}</h1>
         {description ? (
           <p className="text-ink-muted mt-2 text-[15px] leading-6 text-pretty">{description}</p>
         ) : null}
@@ -45,7 +44,7 @@ export function SectionCard({
       {title ? (
         <header className="soft-divider flex flex-wrap items-center justify-between gap-3 px-5 py-4">
           <div>
-            <h2 className="text-base font-semibold">{title}</h2>
+            <h2 className="text-lg font-semibold tracking-[-.035em]">{title}</h2>
             {description ? <p className="text-ink-muted mt-0.5 text-[13px]">{description}</p> : null}
           </div>
           {actions}
@@ -68,11 +67,11 @@ export function EmptyState({
   action?: React.ReactNode
 }) {
   return (
-    <div className="border-line bg-canvas flex flex-col items-center rounded-xl border border-dashed px-6 py-12 text-center">
-      <div className="bg-teal-soft text-teal flex size-11 items-center justify-center rounded-full">
+    <div className="border-line bg-white flex flex-col items-center rounded-xl border px-6 py-12 text-center">
+      <div className="bg-surface text-ink flex size-12 items-center justify-center rounded-xl">
         <Icon className="size-5" />
       </div>
-      <h3 className="mt-4 text-base font-semibold">{title}</h3>
+      <h3 className="mt-4 text-lg font-semibold tracking-[-.035em]">{title}</h3>
       <p className="text-ink-muted mt-1 max-w-sm text-sm leading-6 text-pretty">{description}</p>
       {action ? <div className="mt-5">{action}</div> : null}
     </div>

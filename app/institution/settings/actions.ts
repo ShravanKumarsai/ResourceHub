@@ -29,7 +29,7 @@ export async function updateAccountabilitySettings(input: {
         input.maxUsageDurationMinutes < 1 ||
         input.maxUsageDurationMinutes > 10080)) ||
     typeof input.timezone !== 'string' ||
-    input.timezone.trim().length > 100
+    input.timezone !== 'Asia/Kolkata'
   ) {
     throw new Error('Accountability settings are invalid.')
   }

@@ -96,7 +96,7 @@ export function WeekSchedule({ resource, unavailable }: { resource: string; unav
         </Button>
       </div>
       <p className="text-ink-muted mt-1 text-[13px] leading-5">
-        {zone && <>Lab time · {zone}. </>}
+        {zone && <>Lab time · {zone === 'Asia/Kolkata' ? 'IST (India)' : zone}. </>}
         {unavailable ? 'New requests are currently paused.' : enabled
           ? 'Select an open window, then set your end time.'
           : 'Times may change before you book.'}

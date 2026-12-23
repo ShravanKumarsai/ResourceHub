@@ -14,7 +14,7 @@ import { isUuid } from '@/lib/auth/access'
 const messageDate = new Intl.DateTimeFormat('en-GB', {
   dateStyle: 'medium',
   timeStyle: 'short',
-  timeZone: 'UTC',
+  timeZone: 'Asia/Kolkata',
 })
 
 type JsonObject = { [key: string]: Json | undefined }
@@ -231,7 +231,7 @@ export function NotificationList({
                   {unread && <span className="sr-only">Unread. </span>}{notification.title}
                 </h3>
                 <time className="mt-1 block text-xs text-muted-foreground" dateTime={notification.created_at}>
-                  {messageDate.format(new Date(notification.created_at))} UTC
+                  {messageDate.format(new Date(notification.created_at))} IST
                 </time>
                 <p className="mt-2 text-sm leading-6 text-muted-foreground">{notification.body}</p>
                 <HandoverNotificationDetails details={notification.details} />

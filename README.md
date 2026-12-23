@@ -68,10 +68,20 @@ provider configuration, and the protected scheduled endpoint. They are
 optional and are not considered operational until configured and tested.
 In-app notifications remain separate from outbound delivery.
 
+## Equipment directory
+
+Read the [design review and screenshots](docs/DESIGN.md). Campus schedules and reports
+use IST (Asia/Kolkata) and hourly rates are in INR. The migration preserves
+booking instants and does not convert monetary amounts. Check for nonzero
+legacy rates before rolling it out to another installation.
+
+In **Equipment**, the listing owner can permanently delete unused equipment.
+Use **Archive** for resources with protected history.
+
 ## Database migrations
 
-The ResourceHUB deployment includes the 22 migrations through
-`20261223120609_resource_week_schedule.sql`. See the [rollout verification](docs/SECURITY_REVIEW.md).
+The ResourceHUB deployment includes the 23 migrations through
+`20261223160842_india_and_manager_deletion.sql`. See the [rollout verification](docs/SECURITY_REVIEW.md).
 For other environments, compare migration history and schema before applying
 pending migrations in timestamp order.
 

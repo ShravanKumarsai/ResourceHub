@@ -1,11 +1,17 @@
 # ResourceHub security and rollout
 
-Codeverse-Hackathon → ResourceHUB records 22 migrations. The latest are
-`20261223105601_equipment_safeguards`, `20261223113324_fair_offers_and_scheduling`
-`20261223113334_search_resource_catalogue` and `20261223120609_resource_week_schedule`. The migration suite passed
-348 assertions across 12 files on disposable Supabase. The separate
+Codeverse-Hackathon → ResourceHUB records 23 migrations. The latest is
+`20261223160842_india_and_manager_deletion`. The migration suite passed
+358 assertions across 12 files on disposable Supabase. The separate
 administrator concurrency test also passed. See the [operations guide](OPERATIONS_RELEASE.md).
 
+- Listing deletion runs through an authenticated invoker RPC. Its private
+  helper checks ownership and current membership, takes the booking retirement
+  lock and preserves historical records. Direct delete privileges remain revoked.
+  After commit, Storage permits only the deleting manager to clear the selected
+  photo IDs for ten minutes. Expired permissions are pruned on the next deletion.
+  Storage failures produce a warning. An administrator should check for remaining
+  objects under the retired UUID and use the Storage API to remove them.
 - Public image downloads still use bucket URLs. Anonymous clients do not need
   permission to list storage metadata. Access to submitted handover and
   incident evidence uses the stored object paths. Both evidence buckets are private.
@@ -17,7 +23,7 @@ administrator concurrency test also passed. See the [operations guide](OPERATION
 - The booking trigger is enabled. The waiting-list RPC includes status and is
   executable by authenticated clients only among application users. The
   private notification event ledger has RLS enabled.
-- All tables in `public` and `resourcehub_private` have RLS. Fifteen lack
+- All tables in `public` and `resourcehub_private` have RLS. Sixteen lack
   row policies and deny direct access by default for ordinary users.
   In the public schema, anonymous callers may execute one security-definer
   function, `get_public_landing_stats`. Authenticated callers may execute 36

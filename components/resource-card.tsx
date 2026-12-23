@@ -1,5 +1,5 @@
 import Link from 'next/link'
-import { MapPin } from 'lucide-react'
+import { ArrowUpRight, MapPin } from 'lucide-react'
 import { AvailabilityBadge } from '@/components/status-badge'
 import { ResourceImage } from '@/components/resource/resource-image'
 import { FavoriteButton } from '@/components/resource/favorite-button'
@@ -11,6 +11,7 @@ export function ResourceCard({
   resource,
   href,
   className,
+  wide = false,
   showFavorite = false,
   initialSaved = false,
   showInstitution = true,
@@ -19,6 +20,7 @@ export function ResourceCard({
   resource: Resource
   href?: string
   className?: string
+  wide?: boolean
   showFavorite?: boolean
   initialSaved?: boolean
   showInstitution?: boolean
@@ -26,14 +28,14 @@ export function ResourceCard({
 }) {
   const content = (
     <>
-      <div className="bg-surface relative aspect-[16/10] overflow-hidden">
+      <div className={cn("bg-surface relative aspect-[16/10] overflow-hidden", wide && "md:aspect-auto md:min-h-60 md:w-[40%]")}>
         <ResourceImage
           src={resource.image}
           alt={resource.name}
           sizes="(min-width: 1280px) 33vw, (min-width: 768px) 50vw, 100vw"
           className={
             href
-              ? 'object-cover transition-transform duration-300 group-hover:scale-[1.02]'
+              ? 'object-cover motion-safe:transition-transform duration-300 motion-safe:group-hover:scale-[1.04]'
               : 'object-cover'
           }
         />
@@ -41,12 +43,13 @@ export function ResourceCard({
           <AvailabilityBadge availability={resource.availability} className="bg-white" />
         </div>
       </div>
-      <div className="flex flex-1 flex-col gap-3 wrap-anywhere p-4">
+      <div className={cn("flex min-w-0 flex-1 flex-col gap-3 wrap-anywhere p-4", wide && "md:p-7")}>
         <div>
           <p className="eyebrow">{resource.category}</p>
           <h3
             className={cn(
-              'text-ink mt-1 text-[15px] leading-[22px] font-semibold text-pretty',
+              'text-ink mt-1 text-lg leading-6 tracking-[-.035em] font-semibold text-pretty',
+              wide && 'md:text-2xl md:leading-tight',
               href && 'group-hover:text-teal',
             )}
           >
@@ -64,7 +67,8 @@ export function ResourceCard({
             )}
           </span>
         </p>
-        <ul className="flex flex-wrap gap-1.5">
+        {wide && <p className="line-clamp-2 text-sm leading-6 text-ink-muted">{resource.description}</p>}
+        {(resource.training.length > 0 || resource.highlights.length > 0) && <ul className="flex flex-wrap gap-1.5">
           {resource.training.length > 0 && (
             <li className="bg-teal-soft text-teal rounded-md px-2 py-1 text-xs font-medium">Training listed</li>
           )}
@@ -73,10 +77,11 @@ export function ResourceCard({
               {h}
             </li>
           ))}
-        </ul>
-        <div className="border-line-muted mt-auto flex items-center justify-between border-t pt-3 text-[13px]">
+        </ul>}
+        <div className="border-line-muted mt-auto flex flex-wrap items-center justify-between gap-2 border-t pt-3 text-[13px]">
           <span className="text-ink font-medium">{formatPrice(resource.hourlyRate)}</span>
           <span className="text-ink-muted">{resource.approval}</span>
+          {wide && <span className="inline-flex items-center gap-1 font-medium text-teal">View details <ArrowUpRight size={16} aria-hidden /></span>}
         </div>
       </div>
     </>
@@ -93,7 +98,7 @@ export function ResourceCard({
       {href ? (
         <Link
           href={href}
-          className="group flex h-full flex-col focus-visible:ring-2 focus-visible:ring-teal focus-visible:ring-offset-2"
+          className={cn("group flex h-full flex-col focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-teal", wide && "md:flex-row")}
         >
           {content}
         </Link>
@@ -108,7 +113,7 @@ export function ResourceCard({
         </label>
       )}
       {showFavorite ? (
-        <div className="absolute top-3 right-3 z-10">
+        <div className={cn("absolute top-3 right-3 z-10", wide && "md:right-[calc(60%+12px)]")}>
           <FavoriteButton resourceId={resource.id} initialSaved={initialSaved} compact />
         </div>
       ) : null}

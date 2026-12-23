@@ -75,14 +75,14 @@ VALUES
     '00000000-0000-4000-8000-000000009821',
     '00000000-0000-4000-8000-000000009817',
     '00000000-0000-4000-8000-000000009811',
-    '2035-01-02 10:00:00+00', '2035-01-02 12:00:00+00',
+    '2035-01-02 10:00:00+05:30', '2035-01-02 12:00:00+05:30',
     'Confirmed availability test booking', 'approved'),
   ('00000000-0000-4000-8000-000000009824',
     '00000000-0000-4000-8000-000000009815',
     '00000000-0000-4000-8000-000000009821',
     '00000000-0000-4000-8000-000000009817',
     '00000000-0000-4000-8000-000000009811',
-    '2035-01-02 13:00:00+00', '2035-01-02 14:00:00+00',
+    '2035-01-02 13:00:00+05:30', '2035-01-02 14:00:00+05:30',
     'Pending availability test booking', 'pending');
 
 -- The schedule has the same authorization as the picker and no identities.
@@ -103,22 +103,22 @@ select is((select count(*) from public.resource_week_schedule('00000000-0000-400
   1::bigint,'The last week stops at the picker horizon');
 select is((select periods from public.resource_week_schedule('00000000-0000-4000-8000-000000009821','2035-01-02')
   where day='2035-01-02'), (select jsonb_agg(jsonb_build_object('state',kind,'start',a,'end',b) order by a)
-  from (values ('Open','2035-01-02 08:00Z'::timestamptz,'2035-01-02 10:00Z'::timestamptz),
-    ('Confirmed','2035-01-02 10:00Z','2035-01-02 12:00Z'),('Open','2035-01-02 12:00Z','2035-01-02 13:00Z'),
-    ('Pending','2035-01-02 13:00Z','2035-01-02 14:00Z'),('Open','2035-01-02 14:00Z','2035-01-02 20:00Z')
+  from (values ('Open','2035-01-02 08:00+05:30'::timestamptz,'2035-01-02 10:00+05:30'::timestamptz),
+    ('Confirmed','2035-01-02 10:00+05:30','2035-01-02 12:00+05:30'),('Open','2035-01-02 12:00+05:30','2035-01-02 13:00+05:30'),
+    ('Pending','2035-01-02 13:00+05:30','2035-01-02 14:00+05:30'),('Open','2035-01-02 14:00+05:30','2035-01-02 20:00+05:30')
   ) as expected(kind,a,b)), 'Another student sees only time and status, with open gaps and a separate pending request');
 reset role;
 
 insert into public.bookings(institution_id,resource_id,requester_membership_id,requester_user_id,starts_at,ends_at,purpose,status)
 select institution_id,resource_id,requester_membership_id,requester_user_id,
-  '2035-02-01 23:15Z','2035-02-02 01:15Z','Overnight measurement run','approved'
+  '2035-02-01 23:15+05:30','2035-02-02 01:15+05:30','Overnight measurement run','approved'
 from public.bookings where id='00000000-0000-4000-8000-000000009823';
 insert into resourcehub_private.maintenance_windows(resource_id,starts_at,ends_at,note)
-values ('00000000-0000-4000-8000-000000009821','2035-02-02 11:00Z','2035-02-02 12:00Z','Private staff note');
+values ('00000000-0000-4000-8000-000000009821','2035-02-02 11:00+05:30','2035-02-02 12:00+05:30','Private staff note');
 select is((select count(*) from public.resource_week_schedule('00000000-0000-4000-8000-000000009821','2035-02-01')
   where periods @> '[{"state":"Confirmed"}]'),2::bigint,'Overnight sessions appear on both dates even outside picker hours');
 select ok((select periods @> '[{"state":"Maintenance"}]' and periods::text not like '%Private staff note%'
-  and (periods->0->>'end')::timestamptz='2035-02-02 01:15Z'::timestamptz
+  and (periods->0->>'end')::timestamptz='2035-02-02 01:15+05:30'::timestamptz
   from public.resource_week_schedule('00000000-0000-4000-8000-000000009821','2035-02-02') where day='2035-02-02'),
   'Maintenance is distinguished without notes and the precise overnight end is preserved');
 
@@ -199,8 +199,8 @@ SELECT is(
   (SELECT has_confirmed_conflict
    FROM public.get_resource_booking_availability(
      '00000000-0000-4000-8000-000000009821',
-     '2035-01-02 11:00:00+00',
-     '2035-01-02 11:30:00+00'
+     '2035-01-02 11:00:00+05:30',
+     '2035-01-02 11:30:00+05:30'
    )),
   true,
   'Availability detects an overlapping confirmed booking'
@@ -209,8 +209,8 @@ SELECT is(
   (SELECT has_pending_conflict
    FROM public.get_resource_booking_availability(
      '00000000-0000-4000-8000-000000009821',
-     '2035-01-02 13:15:00+00',
-     '2035-01-02 13:45:00+00'
+     '2035-01-02 13:15:00+05:30',
+     '2035-01-02 13:45:00+05:30'
    )),
   true,
   'Availability reports overlapping pending requests as a soft conflict'
@@ -219,8 +219,8 @@ SELECT is(
   (SELECT has_confirmed_conflict OR has_pending_conflict
    FROM public.get_resource_booking_availability(
      '00000000-0000-4000-8000-000000009821',
-     '2035-01-02 12:00:00+00',
-     '2035-01-02 13:00:00+00'
+     '2035-01-02 12:00:00+05:30',
+     '2035-01-02 13:00:00+05:30'
    )),
   false,
   'Adjacent half-open intervals do not conflict'
@@ -229,8 +229,8 @@ SELECT is(
   (SELECT resource_available AND NOT has_confirmed_conflict AND NOT has_pending_conflict
    FROM public.get_resource_booking_availability(
      '00000000-0000-4000-8000-000000009821',
-     '2035-01-02 15:00:00+00',
-     '2035-01-02 16:00:00+00'
+     '2035-01-02 15:00:00+05:30',
+     '2035-01-02 16:00:00+05:30'
    )),
   true,
   'An unblocked time is reported as available'
@@ -238,8 +238,8 @@ SELECT is(
 SELECT throws_ok(
   $$SELECT * FROM public.get_resource_booking_availability(
     '00000000-0000-4000-8000-000000009821',
-    '2035-01-02 12:00:00+00',
-    '2035-01-02 11:00:00+00'
+    '2035-01-02 12:00:00+05:30',
+    '2035-01-02 11:00:00+05:30'
   )$$,
   '22023',
   'The requested time range is invalid.',
@@ -249,8 +249,8 @@ SELECT set_config('request.jwt.claim.sub', '00000000-0000-4000-8000-000000009813
 SELECT throws_ok(
   $$SELECT * FROM public.get_resource_booking_availability(
     '00000000-0000-4000-8000-000000009821',
-    '2035-01-02 11:00:00+00',
-    '2035-01-02 11:30:00+00'
+    '2035-01-02 11:00:00+05:30',
+    '2035-01-02 11:30:00+05:30'
   )$$,
   '42501',
   'Active student membership required.',
@@ -261,16 +261,16 @@ SELECT set_config('request.jwt.claim.sub', '00000000-0000-4000-8000-000000009811
 SELECT lives_ok(
   $$SELECT public.join_resource_waiting_list(
     '00000000-0000-4000-8000-000000009821',
-    '2035-01-02 11:00:00+00',
-    '2035-01-02 11:30:00+00'
+    '2035-01-02 11:00:00+05:30',
+    '2035-01-02 11:30:00+05:30'
   )$$,
   'An eligible student can join the queue for a confirmed conflict'
 );
 SELECT throws_ok(
   $$SELECT public.join_resource_waiting_list(
     '00000000-0000-4000-8000-000000009821',
-    '2035-01-02 11:00:00+00',
-    '2035-01-02 11:30:00+00'
+    '2035-01-02 11:00:00+05:30',
+    '2035-01-02 11:30:00+05:30'
   )$$,
   '23505',
   'Already joined this waiting list.',
@@ -289,8 +289,8 @@ SELECT set_config('request.jwt.claim.sub', '00000000-0000-4000-8000-000000009812
 SELECT lives_ok(
   $$SELECT public.join_resource_waiting_list(
     '00000000-0000-4000-8000-000000009821',
-    '2035-01-02 11:00:00+00',
-    '2035-01-02 11:30:00+00'
+    '2035-01-02 11:00:00+05:30',
+    '2035-01-02 11:30:00+05:30'
   )$$,
   'A second eligible student can join the same exact-time queue'
 );
@@ -304,8 +304,8 @@ SELECT is(
 SELECT throws_ok(
   $$SELECT public.join_resource_waiting_list(
     '00000000-0000-4000-8000-000000009822',
-    '2035-01-02 11:00:00+00',
-    '2035-01-02 11:30:00+00'
+    '2035-01-02 11:00:00+05:30',
+    '2035-01-02 11:30:00+05:30'
   )$$,
   '42501',
   'Active student membership required.',
@@ -314,8 +314,8 @@ SELECT throws_ok(
 SELECT throws_ok(
   $$SELECT public.join_resource_waiting_list(
     '00000000-0000-4000-8000-000000009821',
-    '2035-01-02 12:00:00+00',
-    '2035-01-02 13:00:00+00'
+    '2035-01-02 12:00:00+05:30',
+    '2035-01-02 13:00:00+05:30'
   )$$,
   '22023',
   'The requested time is not blocked by a confirmed booking.',
@@ -370,7 +370,7 @@ SELECT is((SELECT count(*) FROM public.notifications WHERE title = 'Waiting-list
 SELECT lives_ok(
   $$SELECT public.request_resource_booking(
     '00000000-0000-4000-8000-000000009821',
-    '2035-01-02 11:00:00+00', '2035-01-02 11:30:00+00', 'Request the newly available session'
+    '2035-01-02 11:00:00+05:30', '2035-01-02 11:30:00+05:30', 'Request the newly available session'
   )$$, 'An offered student can submit an ordinary booking request'
 );
 SELECT is((SELECT count(*) FROM public.list_my_resource_waiting_list()), 0::bigint,
@@ -390,16 +390,16 @@ INSERT INTO public.bookings (
 ) VALUES (
   '00000000-0000-4000-8000-000000009825','00000000-0000-4000-8000-000000009815',
   '00000000-0000-4000-8000-000000009821','00000000-0000-4000-8000-000000009817',
-  '00000000-0000-4000-8000-000000009811','2035-01-03 12:00Z','2035-01-03 14:00Z',
+  '00000000-0000-4000-8000-000000009811','2035-01-03 12:00+05:30','2035-01-03 14:00+05:30',
   'Temporary queue test booking','approved');
 SELECT set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000009812',true);
-SELECT public.join_resource_waiting_list('00000000-0000-4000-8000-000000009821','2035-01-03 12:00Z','2035-01-03 13:00Z');
+SELECT public.join_resource_waiting_list('00000000-0000-4000-8000-000000009821','2035-01-03 12:00+05:30','2035-01-03 13:00+05:30');
 SELECT set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000009811',true);
-SELECT public.join_resource_waiting_list('00000000-0000-4000-8000-000000009821','2035-01-03 12:30Z','2035-01-03 13:30Z');
+SELECT public.join_resource_waiting_list('00000000-0000-4000-8000-000000009821','2035-01-03 12:30+05:30','2035-01-03 13:30+05:30');
 SELECT public.cancel_resource_booking('00000000-0000-4000-8000-000000009825');
 SELECT is((SELECT status FROM public.list_my_resource_waiting_list()),'waiting','Only the first overlapping request receives an offer');
 SELECT throws_ok($$select public.request_resource_booking('00000000-0000-4000-8000-000000009821',
-  '2035-01-03 12:30Z','2035-01-03 13:30Z','Cannot jump the queue')$$,
+  '2035-01-03 12:30+05:30','2035-01-03 13:30+05:30','Cannot jump the queue')$$,
   '23P01','This time is held for a waiting-list offer.','Direct requests cannot skip a hold');
 SELECT ok(not has_function_privilege('authenticated','public.process_waiting_list_expiry()','EXECUTE'),
   'Only the scheduler may run expiration');
@@ -408,19 +408,19 @@ SELECT public.process_waiting_list_expiry();
 SELECT is((SELECT status FROM public.list_my_resource_waiting_list()),'offered','Expiring an offer advances the queue');
 SELECT ok((SELECT offer_expires_at > now() FROM public.list_my_resource_waiting_list()),'Offers show the deadline');
 SELECT throws_ok($$select public.reschedule_resource_booking('00000000-0000-4000-8000-000000009824',
-  '00000000-0000-4000-8000-000000009821','2035-01-06 12:00Z','2035-01-06 13:00Z','bad')$$,
+  '00000000-0000-4000-8000-000000009821','2035-01-06 12:00+05:30','2035-01-06 13:00+05:30','bad')$$,
   '22023','Booking details are invalid.','A failed replacement fails the entire reschedule');
 SELECT is((select status from public.bookings where id='00000000-0000-4000-8000-000000009824'),'pending',
   'The original is intact after rollback');
 SELECT lives_ok($$select public.reschedule_resource_booking('00000000-0000-4000-8000-000000009824',
-  '00000000-0000-4000-8000-000000009821','2035-01-06 12:00Z','2035-01-06 13:00Z','Rebook after a lesson')$$,
+  '00000000-0000-4000-8000-000000009821','2035-01-06 12:00+05:30','2035-01-06 13:00+05:30','Rebook after a lesson')$$,
   'A valid replacement succeeds');
 SELECT is((select status from public.bookings where id='00000000-0000-4000-8000-000000009824'),'cancelled',
   'Successful replacement retires the old slot');
 SELECT throws_ok($$select public.set_booking_hours('00000000-0000-4000-8000-000000009815',9,17,15,10)$$,
   '42501','Institution administrator required.','Students cannot change the opening hours');
-INSERT INTO resourcehub_private.institution_accountability_settings(institution_id,opening_hour,closing_hour,step_minutes,timezone)
-  VALUES('00000000-0000-4000-8000-000000009815',9,17,15,'Asia/Kolkata');
+UPDATE resourcehub_private.institution_accountability_settings SET opening_hour=9, closing_hour=17, step_minutes=15
+  WHERE institution_id='00000000-0000-4000-8000-000000009815';
 SELECT is((SELECT count(*) FROM public.resource_day_slots('00000000-0000-4000-8000-000000009821','2035-01-05')),
   32::bigint,'The grid follows the configured interval and opening hours');
 SELECT is((SELECT starts_at FROM public.resource_day_slots('00000000-0000-4000-8000-000000009821','2035-01-05')

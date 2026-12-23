@@ -48,7 +48,7 @@ function CheckGroup<T extends string>({
             type="checkbox"
             checked={selected.includes(value)}
             onChange={() => onToggle(value)}
-            className="accent-primary mt-0.5 size-4 shrink-0 cursor-pointer motion-safe:transition-transform active:scale-85"
+            className="accent-teal mt-0.5 size-4 shrink-0 cursor-pointer motion-safe:transition-transform active:scale-85"
           />
           <span className="flex-1 wrap-anywhere">{labels?.[value] ??
             (value.toLowerCase() === 'your institution name' ? 'Institution name pending' : value)}</span>
@@ -75,7 +75,7 @@ function FilterPanel({
 }) {
   const group = useId()
   return (
-    <div className="space-y-5">
+    <div className="divide-line-muted divide-y [&>*]:pb-3 [&>*]:mt-4">
       <CheckGroup
         legend="Category"
         options={categories}
@@ -213,8 +213,8 @@ export function ResourceCatalogue({
   return (
     <div className="grid gap-7 lg:grid-cols-[248px_minmax(0,1fr)]">
       <aside className="hidden lg:block" aria-label="Filters">
-        <div className="border-line bg-card sticky top-24 max-h-[calc(100dvh-7rem)] overflow-y-auto rounded-2xl border px-5 pb-5">
-          <div className="border-line-muted bg-card sticky top-0 z-10 mb-4 flex items-center justify-between border-b py-4">
+        <div className="border-line bg-card sticky top-24 max-h-[calc(100dvh-7rem)] overflow-y-auto rounded-xl border px-5 pb-5">
+          <div className="border-line-muted bg-card sticky top-0 z-10 flex items-center justify-between border-b py-4">
             <h2 className="flex items-center gap-2 font-semibold"><SlidersHorizontal className="size-4" aria-hidden />Filters</h2>
             {chips.length ? (
               <button type="button" onClick={clearFilters} className="text-primary text-[13px] font-medium hover:underline">
@@ -246,7 +246,7 @@ export function ResourceCatalogue({
                 }
               }}
               placeholder="Search equipment, spaces or institutions"
-              className="border-line bg-card h-12 rounded-xl px-11"
+              className="border-line bg-card h-12 rounded-lg px-11"
             />
             {filters.q ? (
               <Button variant="ghost" size="icon-sm" aria-label="Clear search"
@@ -264,7 +264,7 @@ export function ResourceCatalogue({
             <div className="min-w-0 flex-1 sm:w-48">
               <NativeSelect
                 aria-label="Sort results"
-                className="bg-card h-12 rounded-xl"
+                className="bg-card h-12 rounded-lg"
                 value={filters.sort}
                 onChange={(e) => update({ sort: e.target.value as Filters['sort'] })}
               >
@@ -275,7 +275,7 @@ export function ResourceCatalogue({
               </NativeSelect>
             </div>
             <Sheet>
-              <SheetTrigger render={<Button variant="outline" className="h-12 rounded-xl lg:hidden" />}>
+              <SheetTrigger render={<Button variant="outline" className="h-12 rounded-lg lg:hidden" />}>
                 <SlidersHorizontal aria-hidden />
                 Filters
                 {chips.length ? <span className="bg-primary text-primary-foreground rounded-full px-1.5 text-xs">{chips.length}</span> : null}
@@ -344,10 +344,11 @@ export function ResourceCatalogue({
           </div>
         ) : (
           <>
-            <div className="mt-5 grid gap-5 sm:grid-cols-2 xl:grid-cols-3">
+            <div className={visible.length === 1 ? 'mt-5' : 'mt-5 grid gap-5 sm:grid-cols-2 xl:grid-cols-3'}>
               {visible.map((r) => (
                 <ResourceCard
                   key={r.id}
+                  wide={visible.length === 1}
                   resource={r}
                   href={`${basePath}/${r.id}${query ? `?from=${encodeURIComponent(query)}` : ''}`}
                   showFavorite={savedResourceIds !== null}

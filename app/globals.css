@@ -49,17 +49,17 @@
   --color-sidebar-ring: var(--sidebar-ring);
 
   /* ResourceHub institutional palette */
-  --color-lime: #c2fa8d;
-  --color-navy: #102e28;
-  --color-navy-deep: #06251f;
-  --color-teal: #086a52;
-  --color-teal-soft: #e2f5eb;
-  --color-canvas: #f6f8f7;
-  --color-surface: #edf3f0;
-  --color-ink: #122822;
-  --color-ink-muted: #526560;
-  --color-line: #dbe4df;
-  --color-line-muted: #e9efec;
+  --color-lime: #ffb58b;
+  --color-navy: #191a18;
+  --color-navy-deep: #10110f;
+  --color-teal: #a53b09;
+  --color-teal-soft: #ffede2;
+  --color-canvas: #f7f7f4;
+  --color-surface: #efefeb;
+  --color-ink: #191a18;
+  --color-ink-muted: #5d605c;
+  --color-line: #dedfd9;
+  --color-line-muted: #eaeae5;
 
   --color-status-pending: #92540b;
   --color-status-pending-bg: #fff4df;
@@ -68,7 +68,7 @@
   --color-status-rejected: #b93838;
   --color-status-rejected-bg: #fcecec;
   --color-status-completed: #526777;
-  --color-status-completed-bg: #edf3f0;
+  --color-status-completed-bg: #efefeb;
   --color-status-info: #2869a6;
   --color-status-info-bg: #eaf3fc;
   --color-status-critical: #991b1b;
@@ -76,8 +76,8 @@
   --radius-sm: 4px;
   --radius-md: 6px;
   --radius-lg: 8px;
-  --radius-xl: 14px;
-  --radius-2xl: 18px;
+  --radius-xl: 12px;
+  --radius-2xl: 15px;
   --radius-3xl: 22px;
   --radius-4xl: 24px;
 }
@@ -85,37 +85,37 @@
 :root {
   color-scheme: light;
   --background: #ffffff;
-  --foreground: #122822;
+  --foreground: #191a18;
   --card: #ffffff;
-  --card-foreground: #122822;
+  --card-foreground: #191a18;
   --popover: #ffffff;
-  --popover-foreground: #122822;
-  --primary: #075843;
+  --popover-foreground: #191a18;
+  --primary: #20211f;
   --primary-foreground: #ffffff;
-  --secondary: #edf3f0;
-  --secondary-foreground: #102e28;
-  --muted: #f6f8f7;
-  --muted-foreground: #526560;
-  --accent: #e2f5eb;
-  --accent-foreground: #102e28;
+  --secondary: #efefeb;
+  --secondary-foreground: #191a18;
+  --muted: #f7f7f4;
+  --muted-foreground: #5d605c;
+  --accent: #ffede2;
+  --accent-foreground: #191a18;
   --destructive: #b93838;
-  --border: #dbe4df;
-  --input: #c3d0ca;
-  --ring: #086a52;
-  --chart-1: #102e28;
-  --chart-2: #086a52;
-  --chart-3: #526560;
+  --border: #dedfd9;
+  --input: #c9cbc3;
+  --ring: #a53b09;
+  --chart-1: #191a18;
+  --chart-2: #a53b09;
+  --chart-3: #5d605c;
   --chart-4: #92540b;
-  --chart-5: #dbe4df;
+  --chart-5: #dedfd9;
   --radius: 0.5rem;
   --sidebar: #ffffff;
-  --sidebar-foreground: #102e28;
-  --sidebar-primary: #102e28;
+  --sidebar-foreground: #191a18;
+  --sidebar-primary: #191a18;
   --sidebar-primary-foreground: #ffffff;
-  --sidebar-accent: #e2f5eb;
-  --sidebar-accent-foreground: #102e28;
-  --sidebar-border: #dbe4df;
-  --sidebar-ring: #086a52;
+  --sidebar-accent: #ffede2;
+  --sidebar-accent-foreground: #191a18;
+  --sidebar-border: #dedfd9;
+  --sidebar-ring: #a53b09;
 }
 
 @layer base {
@@ -133,13 +133,13 @@
   h2,
   h3,
   h4 {
-    @apply text-ink tracking-tight;
+    @apply text-ink tracking-[-.035em];
   }
   button:not(:disabled), select:not(:disabled), [role="button"]:not([aria-disabled="true"]) {
     cursor: pointer;
   }
   ::selection {
-    background: rgba(93, 199, 151, 0.32);
+    background: #ffdbbd;
   }
   :focus-visible {
     outline: 2px solid var(--color-teal);
@@ -158,13 +158,13 @@
     @apply text-ink-muted text-xs;
   }
   .surface-panel {
-    @apply rounded-2xl border border-line bg-white/90 shadow-[0_20px_45px_-35px_rgba(15,33,51,0.45)] backdrop-blur-sm;
+    @apply rounded-xl border border-line bg-white shadow-[0_2px_4px_#191a1805];
   }
   .soft-divider {
     @apply border-b border-line-muted;
   }
   .panel-muted {
-    @apply rounded-2xl border border-line bg-surface/60;
+    @apply rounded-xl border border-line bg-surface/60;
   }
 }
 

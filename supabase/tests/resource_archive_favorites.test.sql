@@ -296,5 +296,34 @@ SELECT ok(
   'Booking creation and archival use the same resource retirement lock'
 );
 
+select is((select timezone from resourcehub_private.institution_accountability_settings
+  where institution_id='00000000-0000-4000-8000-000000009711'),'Asia/Kolkata','New institutions use IST');
+select ok(not has_function_privilege('anon','public.delete_owned_resource(uuid)','execute'),
+  'Anonymous users cannot delete resources');
+insert into storage.objects(bucket_id,name) values
+('resource-images','00000000-0000-4000-8000-000000009733/00000000-0000-4000-8000-000000009751.png');
+set local role authenticated;
+select set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000009702',true);
+select throws_ok($$select public.delete_owned_resource('00000000-0000-4000-8000-000000009733')$$,
+  '42501','Resource not found or not owned.','Students cannot delete listings');
+select set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000009701',true);
+select throws_ok($$select public.delete_owned_resource('00000000-0000-4000-8000-000000009733')$$,
+  '42501','Resource not found or not owned.','Other managers cannot delete this listing');
+select throws_ok($$select public.delete_owned_resource('00000000-0000-4000-8000-000000009732')$$,
+  '23514','Resource has protected history.','Bookings prevent deletion');
+select throws_ok($$select public.delete_owned_resource('00000000-0000-4000-8000-000000009731')$$,
+  '23514','Resource has protected history.','Past bookings are preserved');
+select set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000009703',true);
+select is(public.delete_owned_resource('00000000-0000-4000-8000-000000009733'),
+  array['00000000-0000-4000-8000-000000009733/00000000-0000-4000-8000-000000009751.png'],
+  'An active manager deletes their unused resource and gets the image for cleanup');
+select is((select count(*) from storage.objects where name like '00000000-0000-4000-8000-000000009733/%'),
+  1::bigint,'Storage can locate the file for removal after commit');
+select set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000009701',true);
+select is((select count(*) from storage.objects where name like '00000000-0000-4000-8000-000000009733/%'),
+  0::bigint,'The cleanup permission is not shared');
+reset role;
+select is((select count(*) from public.resources where id='00000000-0000-4000-8000-000000009733'),
+  0::bigint,'The deleted listing no longer exists');
 SELECT * FROM finish();
 ROLLBACK;

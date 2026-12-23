@@ -11,6 +11,7 @@ authorized on the server and/or by existing RLS policies:
 | Authentication and membership requests | Supabase-backed | Requested roles stay pending until reviewed; active approved memberships gate workspaces. |
 | Resource discovery and detail | Supabase-backed | Publicly listed, non-archived resources are queried from PostgreSQL. |
 | Resource creation and management | Supabase-backed | Server actions verify the authenticated Resource Manager and ownership. |
+| Permanent listing deletion | Supabase-backed | Only active managers can delete their own unused equipment. [Design and checks](DESIGN.md) |
 | Resource archive and restore | Supabase-backed | `20261101040000_resource_archive_favorites.sql` adds the archive state and RPCs. |
 | Booking requests, decisions and cancellation | Supabase-backed | Existing booking RPCs, server authorization and database constraints remain authoritative. Limits apply to new requests. |
 | Availability and waiting list | Supabase-backed | `20261101030000_availability_waiting_list.sql` is required for server-side conflict flags, persisted joins, cancellation and queue position. |
@@ -42,8 +43,8 @@ queue position from a failed database request.
 
 ## Database migrations
 
-The ResourceHUB deployment includes the 22 migrations through
-`20261223120609_resource_week_schedule.sql`. See the [rollout verification](SECURITY_REVIEW.md).
+The ResourceHUB deployment includes the 23 migrations through
+`20261223160842_india_and_manager_deletion.sql`. See the [rollout verification](SECURITY_REVIEW.md).
 For other environments, compare migration history and schema before applying
 pending migrations in timestamp order.
 

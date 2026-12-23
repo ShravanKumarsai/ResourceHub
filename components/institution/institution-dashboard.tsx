@@ -2,13 +2,9 @@ import Link from 'next/link'
 import {
   ArrowDownRight,
   ArrowRight,
-  BadgeCheck,
-  Building2,
   CalendarDays,
-  Check,
   Clock3,
   LayoutDashboard,
-  LockKeyhole,
   PackageOpen,
   Settings2,
   ShieldCheck,
@@ -139,16 +135,16 @@ export function InstitutionDashboard({
           <div>
             <p className="eyebrow">INSTITUTION ADMINISTRATION</p>
             <h1 className="mt-2 text-3xl font-semibold tracking-tight sm:text-[38px] sm:leading-tight">
-              Welcome to your workspace
+              {institution.name}
             </h1>
             <p className="text-ink-muted mt-2 max-w-2xl text-sm leading-6 sm:text-[15px]">
               Review membership requests, bookings and equipment across your institution.
             </p>
           </div>
-          <div className="inline-flex w-fit items-center gap-2 rounded-full border border-status-approved/20 bg-status-approved-bg px-3 py-2 text-xs font-semibold text-status-approved">
-            <Check className="size-3.5" aria-hidden="true" />
-            Administrator access verified
-          </div>
+          <Link href="/institution/reports" prefetch={false}
+            className="inline-flex min-h-11 w-fit shrink-0 items-center gap-2 rounded-lg bg-navy px-5 text-sm font-semibold text-white hover:bg-navy-deep">
+            View reports <ArrowRight size={16} aria-hidden />
+          </Link>
         </div>
 
         {institution.name.trim().toLowerCase() === 'your institution name' && (
@@ -157,36 +153,6 @@ export function InstitutionDashboard({
             <a className="font-semibold text-teal underline underline-offset-4" href="#settings">Update name</a>
           </div>
         )}
-        <div className="mt-7 overflow-hidden rounded-3xl bg-gradient-to-br from-navy via-[#1b5267] to-teal p-6 text-white shadow-[0_20px_50px_-36px_rgba(16,37,56,0.85)] sm:p-8">
-          <div className="relative flex flex-col gap-6 sm:flex-row sm:items-center sm:justify-between">
-            <div className="max-w-2xl">
-              <p className="text-[11px] font-semibold tracking-[0.14em] text-white/65 uppercase">Institution overview</p>
-              <h2 className="mt-3 text-2xl font-semibold tracking-tight sm:text-[28px]">{institution.name}</h2>
-              <p className="mt-2 max-w-xl text-sm leading-6 text-white/75">
-                Track reservation hours, cancellations and incident reports.
-              </p>
-            </div>
-            <Link href="/institution/reports" prefetch={false}
-              className="inline-flex min-h-11 shrink-0 items-center gap-2 rounded-full bg-white px-5 text-sm font-semibold text-navy hover:bg-teal-soft">
-              View reports <ArrowRight size={16} aria-hidden />
-            </Link>
-          </div>
-          <div className="mt-7 flex flex-wrap items-center gap-x-6 gap-y-3 border-t border-white/15 pt-5 text-xs text-white/75">
-            <span className="inline-flex items-center gap-2">
-              <BadgeCheck className="size-4 text-teal-200" aria-hidden="true" />
-              Active institution
-            </span>
-            <span className="inline-flex items-center gap-2">
-              <Building2 className="size-4 text-teal-200" aria-hidden="true" />
-              {institution.slug}
-            </span>
-            <span className="inline-flex items-center gap-2">
-              <LockKeyhole className="size-4 text-teal-200" aria-hidden="true" />
-              Role verified on the server
-            </span>
-          </div>
-        </div>
-
         {membershipCounts === null ? (
           <div className="mt-6">
             <DashboardQueryError

@@ -377,3 +377,26 @@ function revalidateResourcePaths(resourceId: string) {
   revalidatePath(`/resources/${resourceId}`)
   revalidatePath(`/student/explore/${resourceId}`)
 }
+
+export async function deleteResource(resourceId: string) {
+  const { supabase } = await requireWorkspaceRole('resource_manager')
+  if (typeof resourceId !== 'string' || !isUuid(resourceId)) return { error: 'Invalid resource.' }
+  const { data: images, error } = await supabase.rpc('delete_owned_resource', { p_resource_id: resourceId })
+  if (error) {
+    if (error.code === '23514' || error.code === '23503') {
+      return { error: 'This resource has bookings, a waiting list or safety records. Resolve active bookings, then archive it to keep its history.' }
+    }
+    return { error: error.code === '42501' ? 'Only the active manager who owns this resource can delete it.' : 'Could not delete this resource. Try again.' }
+  }
+  revalidateResourcePaths(resourceId)
+  if (images?.length) {
+    try {
+      const result = await supabase.storage.from('resource-images').remove(images)
+      if (!result.error && result.data?.length === images.length) return { success: true }
+    } catch {
+      // Storage is a separate transaction. Never report a committed deletion as failed.
+    }
+    return { warning: 'Resource deleted. Image removal could not be verified. Contact your administrator.' }
+  }
+  return { success: true }
+}

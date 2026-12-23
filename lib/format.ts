@@ -6,10 +6,33 @@ import type {
   IncidentStatus,
 } from './types'
 
+export const INDIA_ZONE = 'Asia/Kolkata'
+const calendarDay = new Intl.DateTimeFormat('sv-SE', {
+  timeZone: INDIA_ZONE, year: 'numeric', month: '2-digit', day: '2-digit',
+})
+const clock = new Intl.DateTimeFormat('en-GB', {
+  timeZone: INDIA_ZONE, hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
+})
+const rupees = new Intl.NumberFormat('en-IN', {
+  style: 'currency', currency: 'INR', minimumFractionDigits: 0, maximumFractionDigits: 2,
+})
+
+export function indiaDate(value: Date | string | number = Date.now()) {
+  return calendarDay.format(new Date(value))
+}
+
+export function indiaTime(value: Date | string | number) {
+  return clock.format(new Date(value))
+}
+
+export function formatINR(rate: number) {
+  return rupees.format(rate)
+}
+
 export function formatDate(iso: string, opts?: { weekday?: boolean; year?: boolean }) {
-  const d = new Date(`${iso.slice(0, 10)}T00:00:00Z`)
+  const d = new Date(iso)
   return d.toLocaleDateString('en-GB', {
-    timeZone: 'UTC',
+    timeZone: INDIA_ZONE,
     weekday: opts?.weekday ? 'short' : undefined,
     day: 'numeric',
     month: 'short',
@@ -18,26 +41,22 @@ export function formatDate(iso: string, opts?: { weekday?: boolean; year?: boole
 }
 
 export function getTodayIso() {
-  const date = new Date()
-  const year = date.getFullYear()
-  const month = String(date.getMonth() + 1).padStart(2, '0')
-  const day = String(date.getDate()).padStart(2, '0')
-  return `${year}-${month}-${day}`
+  return indiaDate()
 }
 
 export function formatDateTime(iso: string) {
   const d = new Date(iso)
   const date = d.toLocaleDateString('en-GB', {
-    timeZone: 'UTC',
+    timeZone: INDIA_ZONE,
     day: 'numeric',
     month: 'short',
   })
   const time = d.toLocaleTimeString('en-GB', {
-    timeZone: 'UTC',
+    timeZone: INDIA_ZONE,
     hour: '2-digit',
     minute: '2-digit',
   })
-  return `${date}, ${time}`
+  return `${date}, ${time} IST`
 }
 
 export function durationHours(start: string, end: string) {
@@ -51,7 +70,7 @@ export function overlaps(aStart: string, aEnd: string, bStart: string, bEnd: str
 }
 
 export function formatPrice(rate: number) {
-  return rate === 0 ? 'No charge' : `£${rate} / hour`
+  return rate === 0 ? 'No charge' : `${formatINR(rate)} / hour`
 }
 
 export const BOOKING_STATUS_LABEL: Record<BookingStatus, string> = {

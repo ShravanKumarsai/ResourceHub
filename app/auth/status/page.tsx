@@ -135,9 +135,9 @@ export default async function AccountStatusPage({
                       : `Requested role: ${requestedRoleName ?? 'Not recorded for this legacy request'}`}
                   </p>
                   <p className="text-ink-muted mt-1 text-xs">
-                    Requested {new Date(membership.requested_at).toLocaleString('en-GB', { timeZone: 'UTC' })} UTC
+                    Requested {new Date(membership.requested_at).toLocaleString('en-GB', { timeZone: 'Asia/Kolkata' })} IST
                     {membership.reviewed_at
-                      ? ` · Reviewed ${new Date(membership.reviewed_at).toLocaleString('en-GB', { timeZone: 'UTC' })} UTC`
+                      ? ` · Reviewed ${new Date(membership.reviewed_at).toLocaleString('en-GB', { timeZone: 'Asia/Kolkata' })} IST`
                       : ''}
                   </p>
                   {membership.status === 'active' && institutionNames.has(membership.institution_id) ? (

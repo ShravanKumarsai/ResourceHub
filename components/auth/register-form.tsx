@@ -142,8 +142,8 @@ export function RegisterForm({ resource }: { resource?: string }) {
     ) : null
 
   return (
-    <div className="w-full max-w-xl overflow-hidden rounded-3xl border border-line bg-card p-6 shadow-sm sm:p-8">
-      <h1 className="text-3xl font-semibold tracking-tight">Create your account</h1>
+    <div className="w-full max-w-xl overflow-hidden bg-card py-6 sm:py-10">
+      <h1 className="text-[30px] leading-tight font-semibold tracking-[-.05em] sm:text-[36px]">Create your account</h1>
       <p className="text-ink-muted mt-2 text-sm leading-6 sm:text-[15px]">
         Choose your institution and role. An administrator will review your membership request.
       </p>

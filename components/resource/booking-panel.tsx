@@ -12,7 +12,7 @@ import { getBookingAvailability, joinWaitingListRequest, submitBookingRequest } 
 import { BookingStatusBadge } from '@/components/status-badge'
 import { Button, buttonVariants } from '@/components/ui/button'
 import { Textarea } from '@/components/ui/textarea'
-import { formatDate, formatPrice } from '@/lib/format'
+import { formatINR, formatDate, formatPrice } from '@/lib/format'
 import type { Resource } from '@/lib/types'
 
 export function PublicBookingCard({ resource }: { resource: Resource }) {
@@ -207,7 +207,7 @@ export function BookingPanel({ resource, bookingsHref }: { resource: Resource; b
             <dd className="text-right font-medium">
               {formatDate(date, { weekday: true })}
               <br />
-              {start} – {end} {zone}
+              {start} – {end} {zone === 'Asia/Kolkata' ? 'IST' : zone}
             </dd>
           </div>
           <div className="flex items-center justify-between">
@@ -355,7 +355,7 @@ export function BookingPanel({ resource, bookingsHref }: { resource: Resource; b
 
       <div className="border-line-muted mt-5 flex items-center justify-between border-t pt-4 text-sm">
         <span className="text-ink-muted">{duration * weeks} h · Estimated cost</span>
-        <span className="font-semibold">{cost === 0 ? 'No charge' : `£${cost.toFixed(2)}`}</span>
+        <span className="font-semibold">{cost === 0 ? 'No charge' : formatINR(cost)}</span>
       </div>
 
       {availability?.canJoinWaitingList ? (

@@ -50,7 +50,7 @@ export async function CompactCatalogue({ lang, searchParams }: CompactProps & { 
   const state = hi ? hindiStatus : AVAILABILITY_LABEL
   const link = (page: number) => path + '?' + catalogueQuery({ ...filters, page }) + '#results'
   const alternative = (hi ? '/lite' : '/hi') + '?' + catalogueQuery(filters)
-  const currency = new Intl.NumberFormat(hi ? 'hi-IN' : 'en-GB', { style: 'currency', currency: 'GBP' })
+  const currency = new Intl.NumberFormat(hi ? 'hi-IN' : 'en-IN', { style: 'currency', currency: 'INR', minimumFractionDigits: 0 })
   return (
     <div lang={lang} className="mx-auto max-w-4xl px-4 pb-14 sm:px-6">
       <a href="#results" className="sr-only focus:not-sr-only">{hi ? 'नतीजों पर जाएँ' : 'Skip to results'}</a>
