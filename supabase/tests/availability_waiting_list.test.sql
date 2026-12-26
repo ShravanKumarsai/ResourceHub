@@ -95,12 +95,18 @@ select set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000009813'
 select throws_ok($$select * from public.resource_week_schedule('00000000-0000-4000-8000-000000009821')$$,
   '42501','Schedule unavailable.','Membership in a different institution is insufficient');
 select set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000009812',true);
-select throws_ok($$select * from public.resource_week_schedule('00000000-0000-4000-8000-000000009821',current_date-1)$$,
+-- The picker rolls over at midnight in India even when the test runner uses UTC.
+select throws_ok($$select * from public.resource_week_schedule('00000000-0000-4000-8000-000000009821',
+  (statement_timestamp() at time zone 'Asia/Kolkata')::date-1)$$,
   '22023','Date outside the booking calendar.','Cannot browse historical weeks');
 select is((select count(*) from public.resource_week_schedule('00000000-0000-4000-8000-000000009821')),
   7::bigint,'Week view defaults to seven local dates');
-select is((select count(*) from public.resource_week_schedule('00000000-0000-4000-8000-000000009821',current_date+3650)),
+select is((select count(*) from public.resource_week_schedule('00000000-0000-4000-8000-000000009821',
+  (statement_timestamp() at time zone 'Asia/Kolkata')::date+3650)),
   1::bigint,'The last week stops at the picker horizon');
+select throws_ok($$select * from public.resource_week_schedule('00000000-0000-4000-8000-000000009821',
+  (statement_timestamp() at time zone 'Asia/Kolkata')::date+3651)$$,
+  '22023','Date outside the booking calendar.','Cannot browse beyond the last bookable day in IST');
 select is((select periods from public.resource_week_schedule('00000000-0000-4000-8000-000000009821','2035-01-02')
   where day='2035-01-02'), (select jsonb_agg(jsonb_build_object('state',kind,'start',a,'end',b) order by a)
   from (values ('Open','2035-01-02 08:00+05:30'::timestamptz,'2035-01-02 10:00+05:30'::timestamptz),
