@@ -19,7 +19,14 @@ Open **Collect & return** or follow the link from **My bookings**. Students can 
 
 Select the checks you completed, choose a condition and add any notes or private evidence. Damage requires a description of at least ten characters. After checkout, use **Return by** to plan your return. An institution may set a shorter usage limit than the booking duration. Bring the resource back and choose **Return resource** to file the final report. Recent returns show the saved time in IST and whether the deadline was met.
 
-Managers review collection and return reports in **Handover history**. A missed deadline appears as overdue before the scheduled job records a late flag. Refresh if another device recently changed the booking.
+### Manager inspections
+
+1. Follow **Review handovers** on the manager dashboard or open **Handover → Needs review**. Each card shows the student's report, scheduled times and any attached evidence.
+2. At collection, check the equipment with the student. Choose **Verify checkout** and select the condition you observed. Your assessment is shared with the student and cannot be edited after saving.
+3. Once the student reports a return, receive the equipment and inspect it again. Choose **Confirm return**. If the checkout was never verified, the record shows that gap. You can still confirm receipt. A missed deadline appears as overdue even before the scheduled job records a late flag.
+4. Describe any damage or different assessment in at least ten characters. Both assessments remain visible. Follow the incident process separately for damage or safety concerns. **Returns confirmed** lists signed returns. Refresh the list if a student has just submitted a report.
+
+Only the assigned manager with an active role can sign, and nobody can sign their own booking. The student's return report ends the booking and sets the return time. Manager confirmation is an independent inspection, so review delays never change a student's late status. Earlier reports have no manager signature until explicitly reviewed.
 
 ## Planning a booking
 
@@ -51,7 +58,7 @@ The schedule excludes borrower names, booking IDs, purposes and maintenance note
 
 The isolated local staging stack used synthetic student, manager and administrator accounts. Checks covered sign-up, recovery, role boundaries, TOTP, account export, remote sign-out, booking and rescheduling, waiting-list redemption, equipment review, handover and incident evidence, draft import and reports. CI runs the application tests, public Chromium tests and database assertions plus a separate concurrent administrator test.
 
-To repeat the two-tab handover test, point RESOURCEHUB_TEST_URL at a 127.0.0.1 production build backed by disposable local Supabase. Use a synthetic student with an approved session already in progress and at least five minutes remaining. Supply RH_TEST_STUDENT_EMAIL, RH_TEST_STUDENT_PASSWORD and RH_TEST_HANDOVER_BOOKING in the environment and run `pnpm exec playwright test e2e/handover.spec.ts`. This test completes the booking and records a simulated damage report. Use a new fixture on each run.
+To repeat the two-tab handover test, point RESOURCEHUB_TEST_URL at a 127.0.0.1 production build backed by disposable local Supabase. Use a synthetic student with an approved session already in progress and at least five minutes remaining. Supply RH_TEST_STUDENT_EMAIL, RH_TEST_STUDENT_PASSWORD and RH_TEST_HANDOVER_BOOKING in the environment and run `pnpm exec playwright test e2e/handover.spec.ts`. To exercise both inspections, also set RH_TEST_OWNER_EMAIL and RH_TEST_OWNER_PASSWORD for the assigned manager. This test completes the booking and records a simulated damage report. Use a new fixture on each run.
 
 At rollout, seven of nine resources required mandatory training review, including both publicly listed machines. No upcoming approved bookings or open offers were found during the preflight check. Confirm instructions and training with the lab before processing requests.
 

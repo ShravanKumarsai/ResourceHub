@@ -33,10 +33,17 @@ function stringList(value: Json | undefined) {
   return Array.isArray(value) ? value.filter((item): item is string => typeof item === 'string') : []
 }
 
-function HandoverNotificationDetails({ details }: { details: Json }) {
+function HandoverNotificationDetails({ details, recipientId }: { details: Json; recipientId: string }) {
   if (!isJsonObject(details)) return null
 
   const isHandover = details.type === 'handover_summary'
+  const student = details.studentId === recipientId
+  if (details.type === 'manager_inspection') {
+    return <Link href="/student/handover" className="mt-2 inline-flex text-sm font-medium underline">View collection and return</Link>
+  }
+  if (details.type === 'checkout_request' && isUuid(details.bookingId)) {
+    return <Link href={`/owner/handover?bookingId=${details.bookingId}`} className="mt-2 inline-flex text-sm font-medium underline">Review checkout</Link>
+  }
   if (!isHandover && details.type !== 'late_return') return null
   const bookingId = details.bookingId
   const studentId = details.studentId
@@ -117,7 +124,7 @@ function HandoverNotificationDetails({ details }: { details: Json }) {
           })}
         </div>
       ) : null}
-      {isUuid(bookingId) ? (
+      {student ? <Link href="/student/handover" className="mt-2 inline-flex underline">View collection and return</Link> : isUuid(bookingId) ? (
         <Link
           href={`/owner/handover?bookingId=${bookingId}`}
           className="mt-3 inline-flex text-xs font-medium text-teal underline underline-offset-2"
@@ -125,7 +132,7 @@ function HandoverNotificationDetails({ details }: { details: Json }) {
           View handover history
         </Link>
       ) : null}
-      {isUuid(studentId) ? (
+      {!student && isUuid(studentId) ? (
         <Link
           href={`/owner/handover?studentUserId=${studentId}`}
           className="ml-4 mt-3 inline-flex text-xs font-medium text-teal underline underline-offset-2"
@@ -234,7 +241,7 @@ export function NotificationList({
                   {messageDate.format(new Date(notification.created_at))} IST
                 </time>
                 <p className="mt-2 text-sm leading-6 text-muted-foreground">{notification.body}</p>
-                <HandoverNotificationDetails details={notification.details} />
+                <HandoverNotificationDetails details={notification.details} recipientId={recipientId} />
               </div>
               {unread && (
                 <Button

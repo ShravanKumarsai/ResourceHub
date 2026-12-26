@@ -1,5 +1,9 @@
 'use server'
 
+import { revalidatePath } from 'next/cache'
+import { CONDITION_LABEL } from '@/lib/format'
+import type { ConditionRating } from '@/lib/types'
+import { PENDING_REVIEW, type InspectionPhase } from '@/lib/handover'
 import { requireWorkspaceRole } from '@/lib/auth/workspace'
 import type { Database } from '@/lib/supabase/database.types'
 
@@ -16,6 +20,7 @@ export type HandoverHistoryFilters = {
   fromDate: string
   toDate: string
   returnStatus: 'all' | 'on_time' | 'late'
+  review: 'all' | 'pending' | 'confirmed'
   completion: 'all' | 'completed' | 'outstanding'
   sort: 'newest' | 'oldest' | 'latest_return'
   page: number
@@ -30,7 +35,11 @@ export type HandoverCondition = {
   evidence: Array<{ path: string; url: string }>
 }
 
+export type Inspection = { at: string; rating: string; notes: string }
 export type ManagerHandover = {
+  checkoutReview: Inspection | null
+  returnReview: Inspection | null
+  ownBooking: boolean
   id: string
   bookingId: string
   resourceId: string
@@ -82,6 +91,7 @@ export async function loadManagedHandoverHistory(
     filters.page < 0 ||
     filters.page > 10000 ||
     !['all', 'on_time', 'late'].includes(filters.returnStatus) ||
+    !['all', 'pending', 'confirmed'].includes(filters.review) ||
     !['all', 'completed', 'outstanding'].includes(filters.completion) ||
     !['newest', 'oldest', 'latest_return'].includes(filters.sort) ||
     (filters.resourceId && !UUID_PATTERN.test(filters.resourceId)) ||
@@ -135,11 +145,13 @@ export async function loadManagedHandoverHistory(
   let query = supabase
     .from('handover_records')
     .select(
-      'id, booking_id, institution_id, resource_id, student_user_id, checked_out_at, checked_in_at, check_in_deadline, timezone, returned_on_time, student_comments',
+      'id, booking_id, institution_id, resource_id, student_user_id, checked_out_at, checked_in_at, check_in_deadline, timezone, returned_on_time, student_comments, checkout_verified_at, checkout_rating, checkout_notes, return_confirmed_at, return_rating, return_notes',
       { count: 'exact' },
     )
     .in('resource_id', resourceIds)
 
+  if (filters.review === 'pending') query = query.neq('student_user_id', user.id).or(PENDING_REVIEW)
+  if (filters.review === 'confirmed') query = query.not('return_confirmed_at', 'is', null)
   if (filters.studentUserId) query = query.eq('student_user_id', filters.studentUserId)
   if (filters.bookingId) query = query.eq('booking_id', filters.bookingId)
   if (fromDate) query = query.gte('checked_out_at', fromDate)
@@ -274,6 +286,11 @@ export async function loadManagedHandoverHistory(
       studentEmail: requester?.email ?? null,
       scheduledStart: booking.starts_at,
       scheduledEnd: booking.ends_at,
+      ownBooking: row.student_user_id === user.id,
+      checkoutReview: row.checkout_verified_at && row.checkout_rating
+        ? { at: row.checkout_verified_at, rating: row.checkout_rating, notes: row.checkout_notes ?? '' } : null,
+      returnReview: row.return_confirmed_at && row.return_rating
+        ? { at: row.return_confirmed_at, rating: row.return_rating, notes: row.return_notes ?? '' } : null,
       checkedOutAt: row.checked_out_at,
       checkedInAt: row.checked_in_at,
       deadline: row.check_in_deadline,
@@ -295,4 +312,36 @@ export async function loadManagedHandoverHistory(
     pageSize: PAGE_SIZE,
     total: count ?? 0,
   }
+}
+
+export async function reviewHandover(input: {
+  bookingId: string
+  phase: InspectionPhase
+  rating: ConditionRating
+  notes: string
+}): Promise<{ ok: true } | { error: string }> {
+  const { supabase } = await requireWorkspaceRole('resource_manager')
+  if (!input || typeof input.bookingId !== 'string' || !UUID_PATTERN.test(input.bookingId)
+    || !['checkout', 'return'].includes(input.phase)
+    || typeof input.rating !== 'string' || !Object.hasOwn(CONDITION_LABEL, input.rating)
+    || typeof input.notes !== 'string' || input.notes.length > 2000) {
+    return { error: 'Check the condition and notes, then try again.' }
+  }
+  const { data, error } = await supabase.rpc('review_resource_handover', {
+    p_booking_id: input.bookingId,
+    p_phase: input.phase,
+    p_rating: input.rating,
+    p_notes: input.notes.trim(),
+  })
+  if (error || !data) {
+    if (error?.code === '55000') return { error: 'This handover has changed. Close the form and refresh the list.' }
+    if (error?.code === '42501') return { error: 'Only the assigned manager can inspect this resource.' }
+    if (error?.code === '22023') return { error: 'Describe the damage or difference in at least 10 characters.' }
+    return { error: 'Could not confirm the inspection. Refresh the list before trying again.' }
+  }
+  revalidatePath('/owner/handover')
+  revalidatePath('/owner/dashboard')
+  revalidatePath('/student/handover')
+  revalidatePath('/student/notifications')
+  return { ok: true }
 }

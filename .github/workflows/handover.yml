@@ -1,0 +1,36 @@
+name: Handover with local Supabase
+on:
+  push:
+    branches: [main, 'codex/**']
+    paths:
+      - 'app/bookings/**'
+      - 'app/*/handover/**'
+      - 'components/app/*handover*'
+      - 'components/app/inspection-dialog.tsx'
+      - 'components/app/condition-dialog.tsx'
+      - 'e2e/handover*'
+      - 'supabase/migrations/**'
+      - '.github/workflows/handover.yml'
+permissions:
+  contents: read
+jobs:
+  student-and-manager:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - uses: pnpm/action-setup@v4
+      - run: pnpm install --frozen-lockfile
+      - uses: supabase/setup-cli@v1
+        with:
+          version: latest
+      - run: supabase start -x studio,imgproxy,edge-runtime,logflare,vector,realtime,supavisor
+      - run: node e2e/handover-fixture.mjs
+      - run: pnpm build
+      - run: pnpm exec playwright install --with-deps chromium
+      - run: pnpm exec playwright test e2e/handover.spec.ts --workers=1 --retries=0
+      - if: always()
+        run: supabase stop --no-backup

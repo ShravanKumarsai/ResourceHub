@@ -10,7 +10,8 @@ import { ConditionDialog, type ReportInput } from '@/components/app/condition-di
 import { EmptyState, PageHeader, SectionCard } from '@/components/page-header'
 import { Button, buttonVariants } from '@/components/ui/button'
 import { RouteLink } from '@/components/ui/route-link'
-import { formatDateTime } from '@/lib/format'
+import type { ConditionRating } from '@/lib/types'
+import { CONDITION_LABEL, formatDateTime } from '@/lib/format'
 import { createClient } from '@/lib/supabase/client'
 
 export type Session = {
@@ -21,7 +22,13 @@ export type Session = {
   ends_at: string
   status: 'approved' | 'in_use'
   resources: { name: string } | null
-  loan: { checked_out_at: string; check_in_deadline: string } | null
+  loan: {
+    checked_out_at: string
+    check_in_deadline: string
+    checkout_verified_at: string | null
+    checkout_rating: ConditionRating | null
+    checkout_notes: string | null
+  } | null
 }
 
 function sessionTime(row: Session) {
@@ -106,7 +113,7 @@ export function HandoverView({ sessions, initialTime }: { sessions: Session[] | 
       if (submitted) throw new Error('Save could not be confirmed. Close this form and refresh before trying again.')
       throw error
     }
-    toast.success(phase === 'check_out' ? 'Checked out' : 'Return recorded', {
+    toast.success(phase === 'check_out' ? 'Checked out' : 'Return reported', {
       description: dialog.resources?.name ?? 'Condition report saved.',
     })
   }
@@ -129,6 +136,10 @@ export function HandoverView({ sessions, initialTime }: { sessions: Session[] | 
                 <p className="font-semibold">{row.resources?.name ?? 'Resource'}</p>
                 <p className="text-ink-muted mt-1 text-[13px]">{sessionTime(row)}</p>
                 {row.loan && <p className="mt-2">Checked out {formatDateTime(row.loan.checked_out_at)}</p>}
+                {row.loan && (row.loan.checkout_verified_at && row.loan.checkout_rating ? <>
+                  <p className="mt-1">Checkout verified · {CONDITION_LABEL[row.loan.checkout_rating]} · {formatDateTime(row.loan.checkout_verified_at)}</p>
+                  {row.loan.checkout_notes && <p className="whitespace-pre-wrap text-ink-muted">{row.loan.checkout_notes}</p>}
+                </> : <p className="mt-1 text-ink-muted">Awaiting manager verification. You can still return this resource.</p>)}
                 {deadline && <p className={overdue ? 'text-status-rejected font-semibold' : 'font-medium'}>
                   {overdue ? 'Overdue · Return was due' : 'Return by'} {formatDateTime(deadline)}
                 </p>}

@@ -183,6 +183,25 @@ select is(
   '00000000-0000-4000-8000-000000009601',
   'The handover actor comes from the authenticated session'
 );
+select throws_ok($$select public.review_resource_handover('00000000-0000-4000-8000-000000009641','checkout','good','')$$,
+  '42501',null,'Students cannot verify their own collection');
+select throws_ok($$update public.handover_records set checkout_rating='good'$$,
+  '42501',null,'Direct inspection writes are forbidden');
+select set_config('request.jwt.claim.sub', '00000000-0000-4000-8000-000000009603', true);
+select throws_ok($$select public.review_resource_handover('00000000-0000-4000-8000-000000009641','checkout','good','')$$,
+  '42501',null,'An unrelated manager cannot sign');
+select set_config('request.jwt.claim.sub', '00000000-0000-4000-8000-000000009602', true);
+select throws_ok($$select public.review_resource_handover('00000000-0000-4000-8000-000000009641','return','good','')$$,
+  '55000',null,'Receipt requires a student return');
+select throws_ok($$select public.review_resource_handover('00000000-0000-4000-8000-000000009641','checkout','minor_wear','')$$,
+  '22023',null,'A different condition requires an explanation');
+select lives_ok($$select public.review_resource_handover('00000000-0000-4000-8000-000000009641','checkout','good','')$$,
+  'The assigned manager can verify collection');
+select throws_ok($$select public.review_resource_handover('00000000-0000-4000-8000-000000009641','checkout','good','')$$,
+  '55000',null,'A second checkout verification cannot overwrite the first');
+select set_config('request.jwt.claim.sub', '00000000-0000-4000-8000-000000009601', true);
+select is((select checkout_verified_by::text from public.handover_records where booking_id='00000000-0000-4000-8000-000000009641'),
+  '00000000-0000-4000-8000-000000009602','Students see the authenticated manager verification');
 select lives_ok(
   $$select public.record_booking_condition_report(
     '00000000-0000-4000-8000-000000009641',
@@ -198,6 +217,18 @@ select is(
 );
 
 select set_config('request.jwt.claim.sub', '00000000-0000-4000-8000-000000009602', true);
+select throws_ok($$select public.review_resource_handover('00000000-0000-4000-8000-000000009641','return','damaged','broken')$$,
+  '22023',null,'Damage requires detailed notes');
+select lives_ok($$select public.review_resource_handover('00000000-0000-4000-8000-000000009641','return','damaged','Cracked cover on the housing')$$,
+  'Manager records a different condition independently');
+select throws_ok($$select public.review_resource_handover('00000000-0000-4000-8000-000000009641','return','good','')$$,
+  '55000',null,'Return confirmation is immutable');
+select is((select return_rating from public.handover_records where booking_id='00000000-0000-4000-8000-000000009641'),
+  'damaged','Manager inspection is retained');
+select is((select rating from public.condition_reports where booking_id='00000000-0000-4000-8000-000000009641' and phase='check_in'),
+  'good','Original student condition is unchanged');
+select is((select count(*) from public.handover_records where booking_id='00000000-0000-4000-8000-000000009641'
+  and returned_on_time and checked_in_at <= return_confirmed_at),1::bigint,'Review preserves actual return time and timeliness');
 select throws_ok(
   $$select public.record_booking_condition_report(
     '00000000-0000-4000-8000-000000009642',
@@ -560,11 +591,32 @@ select is((select count(*) from storage.objects where bucket_id in ('handover-ev
 select set_config('request.jwt.claim.sub', '00000000-0000-4000-8000-000000009606', true);
 select is((select count(*) from storage.objects where bucket_id in ('handover-evidence', 'incident-evidence')),
   2::bigint, 'Active institution administrators can inspect submitted evidence only');
+select set_config('request.jwt.claim.sub', '00000000-0000-4000-8000-000000009601', true);
+select lives_ok($$select public.record_booking_condition_report(
+  '00000000-0000-4000-8000-000000009642','check_in','good','',array['Cleaned equipment'])$$,
+  'Overdue student can still return without checkout verification');
+select set_config('request.jwt.claim.sub', '00000000-0000-4000-8000-000000009602', true);
+select throws_ok($$select public.review_resource_handover('00000000-0000-4000-8000-000000009642','checkout','good','')$$,
+  '55000',null,'Cannot sign a stale checkout after a return');
+select lives_ok($$select public.review_resource_handover('00000000-0000-4000-8000-000000009642','return','good','')$$,
+  'Manager can acknowledge a late return without collection verification');
+select ok((select checkout_verified_at is null and return_confirmed_at is not null and not returned_on_time
+  from public.handover_records where booking_id='00000000-0000-4000-8000-000000009642'),
+  'No fabricated checkout or changed late status');
+select is((select count(*) from public.notifications where title='Return ready to confirm'),2::bigint,
+  'Return reports request manager confirmation');
+select set_config('request.jwt.claim.sub', '00000000-0000-4000-8000-000000009601', true);
+select is((select count(*) from public.notifications where title='Return confirmed'),2::bigint,
+  'Students get one confirmation per inspection despite repeat submissions');
+select set_config('request.jwt.claim.sub', '00000000-0000-4000-8000-000000009606', true);
 reset role;
 update public.institutions set is_active = false where id = '00000000-0000-4000-8000-000000009611';
 set local role authenticated;
 select is((select count(*) from storage.objects where bucket_id in ('handover-evidence', 'incident-evidence')),
   0::bigint, 'Disabling an institution removes manager access to evidence');
+select set_config('request.jwt.claim.sub', '00000000-0000-4000-8000-000000009602', true);
+select throws_ok($$select public.review_resource_handover('00000000-0000-4000-8000-000000009642','return','good','')$$,
+  '42501',null,'Inactive institutions cannot sign reviews');
 reset role;
 
 select * from finish();

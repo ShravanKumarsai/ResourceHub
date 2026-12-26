@@ -6,9 +6,11 @@ import { loadManagedHandoverHistory, type HandoverHistoryFilters, type ManagerHa
 import { Button } from '@/components/ui/button'
 import { NativeSelect } from '@/components/ui/native-select'
 import { formatDateTime } from '@/lib/format'
+import { InspectionDialog } from './inspection-dialog'
 import { Input } from '@/components/ui/input'
 
 const INITIAL_FILTERS: HandoverHistoryFilters = {
+  review: 'all',
   resourceId: '',
   institutionId: '',
   studentUserId: '',
@@ -25,12 +27,12 @@ function formatAt(value: string | null) {
   return value ? formatDateTime(value) : 'Not recorded'
 }
 
-function conditionDetails(label: string, value: ManagerHandover['checkOut']) {
+function conditionDetails(label: string, value: ManagerHandover['checkOut'], review: ManagerHandover['checkoutReview']) {
   if (!value) return null
   return (
     <section className="rounded-lg bg-canvas p-3">
       <h3 className="text-sm font-semibold">{label} condition</h3>
-      <p className="text-ink-muted mt-1 text-xs">Condition: {value.rating.replace(/_/g, ' ')}</p>
+      <p className="text-ink-muted mt-1 text-xs">Student · {value.rating.replace(/_/g, ' ')}</p>
       <p className="text-ink-muted mt-1 text-xs">Checklist: {value.checklist.join(', ')}</p>
       {value.notes ? (
         <p className="text-ink-muted mt-2 whitespace-pre-wrap text-xs">
@@ -54,11 +56,21 @@ function conditionDetails(label: string, value: ManagerHandover['checkOut']) {
           ))}
         </ul>
       ) : null}
+      {review && (
+        <div className="mt-3 border-t pt-2 text-xs">
+          <p className="font-semibold">Manager · {review.rating.replace(/_/g, ' ')}</p>
+          {review.rating !== value.rating && <p className="mt-1 font-medium text-status-rejected">Condition differs from student report</p>}
+          {review.notes && <p className="mt-1 whitespace-pre-wrap">{review.notes}</p>}
+          <p className="mt-1 text-ink-muted">{label === 'Return' ? 'Return confirmed' : 'Checkout verified'} · {formatAt(review.at)}</p>
+        </div>
+      )}
     </section>
   )
 }
 
-function HandoverCard({ record, now }: { record: ManagerHandover; now: number }) {
+function HandoverCard({ record, now, inspect }: { record: ManagerHandover; now: number; inspect: () => void }) {
+  const pending = record.checkedInAt ? !record.returnReview : !record.checkoutReview
+  const report = record.checkedInAt ? record.checkIn : record.checkOut
   const overdue = !record.checkedInAt && Date.parse(record.deadline) < now
   const attentionRequired = record.lateFlagCount >= record.lateFlagThreshold
   const returnLabel = record.checkedInAt
@@ -73,8 +85,9 @@ function HandoverCard({ record, now }: { record: ManagerHandover; now: number })
     <article className="border-line wrap-anywhere rounded-xl border bg-white p-4 sm:p-5">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <p className="eyebrow">{record.institutionName} · {record.resourceName}</p>
-          <h2 className="text-navy mt-1 text-base font-semibold">Booking {record.bookingId}</h2>
+          <p className="eyebrow">{record.institutionName}</p>
+          <h2 className="text-navy mt-1 text-base font-semibold">{record.resourceName}</h2>
+          <p className="mt-1 text-xs text-ink-muted">Booking {record.bookingId}</p>
         </div>
         <span
           className={`rounded-full px-2.5 py-1 text-xs font-medium ${
@@ -135,14 +148,26 @@ function HandoverCard({ record, now }: { record: ManagerHandover; now: number })
         </p>
       ) : null}
       <div className="mt-4 grid grid-cols-1 gap-3 md:grid-cols-2">
-        {conditionDetails('Collection', record.checkOut)}
-        {conditionDetails('Return', record.checkIn)}
+        {conditionDetails('Collection', record.checkOut, record.checkoutReview)}
+        {conditionDetails('Return', record.checkIn, record.returnReview)}
       </div>
+      {record.checkedInAt && !record.checkoutReview && <p className="mt-3 text-xs text-ink-muted">Checkout was not verified before the return.</p>}
+      {pending && (
+        <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t pt-4 text-sm">
+          {record.ownBooking ? <p>You cannot review your own booking.</p>
+            : !report ? <p role="alert">Student report unavailable. Refresh to retry.</p>
+            : <>
+              <p>{record.checkedInAt ? 'Student reported a return. Inspect the resource before confirming.' : 'Check the resource with the student at collection.'}</p>
+              <Button onClick={inspect}>{record.checkedInAt ? 'Confirm return' : 'Verify checkout'}</Button>
+            </>}
+        </div>
+      )}
     </article>
   )
 }
 
 export function ManagerHandoverHistory() {
+  const [inspection, setInspection] = useState<ManagerHandover | null>(null)
   const [now, setNow] = useState(Date.now)
   useEffect(() => {
     const timer = window.setInterval(() => setNow(Date.now()), 15000)
@@ -179,8 +204,9 @@ export function ManagerHandoverHistory() {
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search)
-    const initialFilters = {
+    const initialFilters: HandoverHistoryFilters = {
       ...INITIAL_FILTERS,
+      review: params.get('review') === 'pending' ? 'pending' : 'all',
       studentUserId: params.get('studentUserId') ?? '',
       bookingId: params.get('bookingId') ?? '',
     }
@@ -211,11 +237,21 @@ export function ManagerHandoverHistory() {
         <p className="eyebrow">Operations</p>
         <h1 className="text-navy mt-2 text-3xl font-semibold">Handover history</h1>
         <p className="text-ink-muted mt-2 text-sm leading-6">
-          Read-only collection and return records for resources you manage.
+          Verify collection when a student checks out. Confirm receipt and condition when they return the resource.
         </p>
       </header>
 
-      <form className="border-line grid grid-cols-1 gap-3 rounded-xl border bg-white p-4 sm:grid-cols-2 lg:grid-cols-4" onSubmit={applyFilters}>
+      <div className="flex flex-wrap items-center gap-2">
+        {([['all','All records'],['pending','Needs review'],['confirmed','Returns confirmed']] as const).map(([review, label]) => (
+          <Button key={review} variant={filters.review === review ? 'default' : 'outline'} size="sm"
+            disabled={loading} aria-pressed={filters.review === review}
+            onClick={() => void loadPage({ ...filters, review, page: 0 })}>{label}</Button>
+        ))}
+        <Button variant="ghost" size="sm" disabled={loading} onClick={() => void loadPage(filters)}>Refresh</Button>
+      </div>
+      <details className="surface-panel p-4">
+        <summary className="cursor-pointer text-sm font-semibold">Filter handovers</summary>
+      <form className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4" onSubmit={applyFilters}>
         {institutionIds.length > 1 ? (
           <div>
             <label htmlFor="handover-institution" className="mb-1.5 block text-xs font-medium">Institution</label>
@@ -294,9 +330,9 @@ export function ManagerHandoverHistory() {
             value={filters.completion}
             onChange={(event) => updateFilter('completion', event.target.value as HandoverHistoryFilters['completion'])}
           >
-            <option value="all">Completed and outstanding</option>
-            <option value="completed">Completed</option>
-            <option value="outstanding">Outstanding</option>
+            <option value="all">All student reports</option>
+            <option value="completed">Return reported</option>
+            <option value="outstanding">Checked out</option>
           </NativeSelect>
         </div>
         <div>
@@ -316,6 +352,12 @@ export function ManagerHandoverHistory() {
           <Button type="button" variant="ghost" disabled={loading} onClick={() => void loadPage(INITIAL_FILTERS)}>Clear filters</Button>
         </div>
       </form>
+      </details>
+      {inspection && <InspectionDialog record={inspection} close={() => setInspection(null)} saved={() => {
+        setInspection(null)
+        const page = filters.review === 'pending' && handovers.length === 1 ? Math.max(0, filters.page - 1) : filters.page
+        void loadPage({ ...filters, page })
+      }} />}
 
       {error ? (
         <div role="alert" className="rounded-lg border border-red-200 bg-red-50 p-4 text-sm text-red-700">
@@ -326,9 +368,9 @@ export function ManagerHandoverHistory() {
         <p role="status" className="text-ink-muted text-sm">Loading handover history…</p>
       ) : handovers.length ? (
         <>
-          <p className="text-ink-muted text-sm">{total} handover record(s)</p>
+          <p className="text-ink-muted text-sm">{total} {total === 1 ? 'handover record' : 'handover records'}</p>
           <div className="space-y-4">
-            {handovers.map((record) => <HandoverCard key={record.id} record={record} now={now} />)}
+            {handovers.map((record) => <HandoverCard key={record.id} record={record} now={now} inspect={() => setInspection(record)} />)}
           </div>
           <div className="flex flex-wrap items-center justify-between gap-2">
             <Button

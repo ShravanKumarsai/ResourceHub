@@ -10,6 +10,12 @@ export const metadata: Metadata = { title: 'Collect & return' }
 
 type Receipt = {
   booking_id: string
+  checkout_verified_at: string | null
+  checkout_rating: ConditionRating | null
+  checkout_notes: string | null
+  return_confirmed_at: string | null
+  return_rating: ConditionRating | null
+  return_notes: string | null
   checked_in_at: string
   returned_on_time: boolean
   resources: { name: string } | null
@@ -22,13 +28,13 @@ export default async function Page() {
   // Keep outstanding returns independent of the history limit and of the scheduled end.
   const [active, recent] = await Promise.all([
     supabase.from('bookings')
-      .select('id, institution_id, requester_user_id, starts_at, ends_at, status, resources(name), loan:handover_records!handover_records_booking_id_fkey(checked_out_at, check_in_deadline)')
+      .select('id, institution_id, requester_user_id, starts_at, ends_at, status, resources(name), loan:handover_records!handover_records_booking_id_fkey(checked_out_at, check_in_deadline, checkout_verified_at, checkout_rating, checkout_notes)')
       .eq('requester_user_id', user.id)
       .or(`status.eq.in_use,and(status.eq.approved,ends_at.gt.${now.toISOString()})`)
       .order('starts_at')
       .overrideTypes<Session[], { merge: false }>(),
     supabase.from('handover_records')
-      .select('booking_id, checked_in_at, returned_on_time, resources(name), report:condition_reports!handover_records_check_in_report_id_fkey(rating, notes)')
+      .select('booking_id, checked_in_at, returned_on_time, checkout_verified_at, checkout_rating, checkout_notes, return_confirmed_at, return_rating, return_notes, resources(name), report:condition_reports!handover_records_check_in_report_id_fkey(rating, notes)')
       .eq('student_user_id', user.id)
       .not('checked_in_at', 'is', null)
       .order('checked_in_at', { ascending: false })
@@ -47,8 +53,19 @@ export default async function Page() {
                 {recent.data.map(row => (
                   <li key={row.booking_id} className="wrap-anywhere py-3 text-sm first:pt-0 last:pb-0">
                     <p className="font-semibold">{row.resources?.name ?? 'Resource'} · {row.returned_on_time ? 'Returned on time' : 'Returned late'}</p>
-                    <p className="text-ink-muted mt-1">{formatDateTime(row.checked_in_at)}{row.report && ` · ${CONDITION_LABEL[row.report.rating]}`}</p>
+                    <p className="text-ink-muted mt-1">{formatDateTime(row.checked_in_at)}{row.report && ` · You reported ${CONDITION_LABEL[row.report.rating].toLowerCase()}`}</p>
                     {row.report?.notes && <p className="mt-1 whitespace-pre-wrap">{row.report.notes}</p>}
+                    <div className="mt-3 space-y-1 rounded-lg bg-canvas p-3 text-[13px]">
+                      {row.checkout_verified_at && row.checkout_rating && <>
+                        <p>Checkout verified · {CONDITION_LABEL[row.checkout_rating]} · {formatDateTime(row.checkout_verified_at)}</p>
+                        {row.checkout_notes && <p className="whitespace-pre-wrap">{row.checkout_notes}</p>}
+                      </>}
+                      {row.return_confirmed_at && row.return_rating ? <>
+                        <p className="font-semibold">Return confirmed · {CONDITION_LABEL[row.return_rating]} · {formatDateTime(row.return_confirmed_at)}</p>
+                        {row.return_notes && <p className="whitespace-pre-wrap">{row.return_notes}</p>}
+                        {row.report && row.report.rating !== row.return_rating && <p>The manager recorded a different condition. Contact them if you have questions.</p>}
+                      </> : <p>Awaiting manager confirmation. Your return time is already recorded.</p>}
+                    </div>
                     <p className="text-ink-muted mt-1 text-xs">Booking {row.booking_id}</p>
                   </li>
                 ))}
