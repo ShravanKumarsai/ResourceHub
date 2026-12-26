@@ -353,21 +353,27 @@ export async function reviewHandover(input: {
   return { ok: true }
 }
 
-export async function manageRepair(bookingId: string, action: 'confirm' | 'start' | 'finish', notes: string) {
+export async function manageRepair(
+  bookingId: string,
+  action: 'confirm' | 'start' | 'finish',
+  notes: string,
+  checked = false,
+): Promise<{ paused: boolean } | { error: string }> {
   const { supabase } = await requireWorkspaceRole('resource_manager')
   if (typeof bookingId !== 'string' || !UUID_PATTERN.test(bookingId)
+    || (action === 'finish' && checked !== true)
     || !['confirm', 'start', 'finish'].includes(action) || typeof notes !== 'string'
     || notes.length > (action === 'finish' ? 1000 : 2000)
     || (action !== 'start' && notes.trim().replace(/\s+/g, ' ').length < 10)) {
-    return { error: 'Check the details and include at least 10 characters in your notes.' } as const
+    return { error: 'Check the details and include at least 10 characters in your notes.' }
   }
   const { data, error } = await supabase.rpc('manage_return_repair', {
-    p_booking_id: bookingId, p_action: action, p_notes: notes.trim(),
+    p_booking_id: bookingId, p_action: action, p_notes: notes.trim(), p_safety_checked: checked,
   })
   if (error || data === null) {
-    if (error?.code === '42501') return { error: 'Only the assigned manager can manage this repair.' } as const
-    if (error?.code === '55000') return { error: 'This record has changed. Close the form and refresh.' } as const
-    return { error: 'Could not confirm the change. Refresh before trying again.' } as const
+    if (error?.code === '42501') return { error: 'Only the assigned manager can manage this repair.' }
+    if (error?.code === '55000') return { error: 'This record has changed. Close the form and refresh.' }
+    return { error: 'Could not confirm the change. Refresh before trying again.' }
   }
   for (const path of ['/owner/dashboard', '/owner/handover', '/owner/requests', '/owner/resources',
     '/student/dashboard', '/student/bookings', '/student/handover', '/student/notifications', '/student/explore', '/explore', '/']) {
@@ -375,5 +381,5 @@ export async function manageRepair(bookingId: string, action: 'confirm' | 'start
   }
   revalidatePath('/resources/[id]', 'page')
   revalidatePath('/student/explore/[id]', 'page')
-  return { paused: data } as const
+  return { paused: data }
 }

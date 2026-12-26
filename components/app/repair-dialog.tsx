@@ -25,7 +25,7 @@ export function RepairDialog({ record, close, saved }: {
     setSaving(true)
     setError('')
     try {
-      const result = await manageRepair(record.bookingId, finishing ? 'finish' : 'start', summary)
+      const result = await manageRepair(record.bookingId, finishing ? 'finish' : 'start', summary, checked)
       if ('error' in result) {
         setError(result.error)
         return

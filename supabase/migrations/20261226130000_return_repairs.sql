@@ -39,7 +39,7 @@ $function$;
 -- Lock in booking order (resource row, scheduling lock, handover).
 -- "confirm" commits the inspection and the hold in a single transaction.
 -- "start" covers previously confirmed reports, including disputed damage.
-create function public.manage_return_repair(p_booking_id uuid, p_action text, p_notes text)
+create function public.manage_return_repair(p_booking_id uuid, p_action text, p_notes text, p_safety_checked boolean default false)
 returns boolean language plpgsql security definer set search_path = '' as $$
 declare
   actor uuid := auth.uid();
@@ -72,7 +72,7 @@ begin
 
   moment := clock_timestamp();
   if p_action='finish' then
-    if length(p_notes)>1000 or length(btrim(regexp_replace(p_notes,'[[:space:]]+',' ','g')))<10 then
+    if p_safety_checked is not true or length(p_notes)>1000 or length(btrim(regexp_replace(p_notes,'[[:space:]]+',' ','g')))<10 then
       raise exception 'Describe the repair and safety check.' using errcode='22023';
     end if;
     update public.handover_records set repair_finished_at=moment, repair_finished_by=actor,
@@ -115,8 +115,8 @@ begin
   end if;
   return paused;
 end $$;
-revoke all on function public.manage_return_repair(uuid,text,text) from public,anon,service_role;
-grant execute on function public.manage_return_repair(uuid,text,text) to authenticated;
+revoke all on function public.manage_return_repair(uuid,text,text,boolean) from public,anon,service_role;
+grant execute on function public.manage_return_repair(uuid,text,text,boolean) to authenticated;
 
 -- Search, facet counts and pagination must agree with the booking controls.
 CREATE OR REPLACE FUNCTION public.search_resource_catalogue(filters jsonb)
@@ -195,4 +195,107 @@ begin
   ) into result from summary;
   return result;
 end;
+$function$;
+
+-- Do not prompt a student to travel to a session they cannot collect.
+-- Keep due and overdue reminders for loans already out.
+CREATE OR REPLACE FUNCTION public.queue_scheduled_booking_notifications()
+ RETURNS integer
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+DECLARE
+  v_created integer;
+BEGIN
+  WITH due AS (
+    SELECT
+      booking.id AS booking_id,
+      'booking_start_reminder'::text AS event_type,
+      booking.requester_user_id AS recipient_id,
+      booking.institution_id,
+      'Booking starts soon'::text AS title,
+      'Your approved resource booking starts within 24 hours.'::text AS body
+    FROM public.bookings AS booking
+    JOIN public.institutions AS institution
+      ON institution.id = booking.institution_id
+      AND institution.is_active
+    JOIN public.resources AS resource
+      ON resource.id = booking.resource_id
+      AND resource.archived_at IS NULL
+    WHERE booking.status = 'approved'
+      AND NOT resource.under_repair
+      AND booking.starts_at > pg_catalog.clock_timestamp()
+      AND booking.starts_at <= pg_catalog.clock_timestamp() + interval '24 hours'
+
+    UNION ALL
+
+    SELECT
+      booking.id,
+      'booking_return_reminder'::text,
+      booking.requester_user_id,
+      booking.institution_id,
+      'Booking ends soon'::text,
+      'Your in-use resource booking is due to end within one hour.'::text
+    FROM public.bookings AS booking
+    JOIN public.institutions AS institution
+      ON institution.id = booking.institution_id
+      AND institution.is_active
+    JOIN public.resources AS resource
+      ON resource.id = booking.resource_id
+      AND resource.archived_at IS NULL
+    WHERE booking.status = 'in_use'
+      AND booking.ends_at > pg_catalog.clock_timestamp()
+      AND booking.ends_at <= pg_catalog.clock_timestamp() + interval '1 hour'
+
+    UNION ALL
+
+    SELECT
+      booking.id,
+      'booking_overdue'::text,
+      booking.requester_user_id,
+      booking.institution_id,
+      'Resource return overdue'::text,
+      'Your in-use resource booking has passed its scheduled end time.'::text
+    FROM public.bookings AS booking
+    JOIN public.institutions AS institution
+      ON institution.id = booking.institution_id
+      AND institution.is_active
+    JOIN public.resources AS resource
+      ON resource.id = booking.resource_id
+      AND resource.archived_at IS NULL
+    WHERE booking.status = 'in_use'
+      AND booking.ends_at <= pg_catalog.clock_timestamp()
+  ),
+  queued AS (
+    INSERT INTO resourcehub_private.notification_scheduled_events (
+      booking_id, event_type, recipient_id, institution_id
+    )
+    SELECT DISTINCT
+      due.booking_id,
+      due.event_type,
+      due.recipient_id,
+      due.institution_id
+    FROM due
+    ON CONFLICT (booking_id, event_type, recipient_id) DO NOTHING
+    RETURNING booking_id, event_type, recipient_id, institution_id
+  )
+  INSERT INTO public.notifications (
+    recipient_id, institution_id, title, body
+  )
+  SELECT
+    queued.recipient_id,
+    queued.institution_id,
+    due.title,
+    due.body
+  FROM queued
+  JOIN due
+    ON due.booking_id = queued.booking_id
+    AND due.event_type = queued.event_type
+    AND due.recipient_id = queued.recipient_id
+    AND due.institution_id = queued.institution_id;
+
+  GET DIAGNOSTICS v_created = ROW_COUNT;
+  RETURN v_created;
+END;
 $function$;
