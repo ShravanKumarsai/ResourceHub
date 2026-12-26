@@ -22,6 +22,7 @@ type ResourceListingRow = Pick<
   | 'specifications'
   | 'highlights'
   | 'availability'
+  | 'under_repair'
   | 'hourly_rate'
   | 'max_duration_hours'
   | 'approval_mode'
@@ -37,7 +38,7 @@ type ResourceListingRow = Pick<
   }
 
 const PUBLIC_RESOURCE_COLUMNS =
-  'id, institution_id, owner_name, name, category, location, description, image_path, specifications, highlights, availability, hourly_rate, max_duration_hours, approval_mode, eligibility, training, safety, use_cases, instructions, listed, institutions!inner(name)' as const
+  'id, institution_id, owner_name, name, category, location, description, image_path, specifications, highlights, availability, under_repair, hourly_rate, max_duration_hours, approval_mode, eligibility, training, safety, use_cases, instructions, listed, institutions!inner(name)' as const
 
 function normalizeCategoryValue(value: string) {
   return value.replace(/\s+/g, ' ').trim()
@@ -95,7 +96,8 @@ async function mapResources(rows: ResourceListingRow[], supabase: Awaited<Return
         : '',
       specs: toSpecs(row.specifications),
       highlights: row.highlights,
-      availability: row.availability as Resource['availability'],
+      underRepair: row.under_repair,
+      availability: row.under_repair && !row.owner_user_id ? 'unavailable' : row.availability as Resource['availability'],
       hourlyRate: Number(row.hourly_rate),
       maxDurationHours: row.max_duration_hours,
       approval: row.approval_mode === 'automatic' ? 'Automatic confirmation' : 'Owner approval',
@@ -348,7 +350,7 @@ export async function getRecentResources(items: string[]) {
   if (!first) return { recent: [], suggestions: [] }
   const related = await supabase.from('resources').select(PUBLIC_RESOURCE_COLUMNS)
     .eq('listed', true).is('archived_at', null).eq('institutions.is_active', true)
-    .eq('category', first.category).neq('availability','unavailable')
+    .eq('category', first.category).neq('availability','unavailable').eq('under_repair', false)
     .not('id', 'in', '('+ids.join(',')+')')
     .order('created_at', {ascending:false}).limit(3)
     .overrideTypes<ResourceListingRow[], { merge: false }>()

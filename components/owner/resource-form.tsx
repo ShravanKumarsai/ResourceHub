@@ -308,6 +308,7 @@ export function ResourceForm({
           </Field>
 
           <Field id="rf-availability" label="Availability">
+            {resource?.underRepair && <p className="mb-2 text-sm text-status-pending">Under maintenance. This setting applies after repairs are complete.</p>}
             <NativeSelect id="rf-availability" value={availability} onChange={(e) => setAvailability(e.target.value as Availability)}>
               {(Object.keys(AVAILABILITY_LABEL) as Availability[]).map((option) => (
                 <option key={option} value={option}>

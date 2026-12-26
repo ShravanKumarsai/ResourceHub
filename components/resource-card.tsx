@@ -40,7 +40,7 @@ export function ResourceCard({
           }
         />
         <div className="absolute top-3 left-3">
-          <AvailabilityBadge availability={resource.availability} className="bg-white" />
+          <AvailabilityBadge underRepair={resource.underRepair} availability={resource.availability} className="bg-white" />
         </div>
       </div>
       <div className={cn("flex min-w-0 flex-1 flex-col gap-3 wrap-anywhere p-4", wide && "md:p-7")}>

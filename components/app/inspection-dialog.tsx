@@ -2,7 +2,7 @@
 
 import { useState } from 'react'
 import { toast } from 'sonner'
-import { reviewHandover, type ManagerHandover } from '@/app/bookings/handover-history'
+import { manageRepair, reviewHandover, type ManagerHandover } from '@/app/bookings/handover-history'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Textarea } from '@/components/ui/textarea'
@@ -15,10 +15,12 @@ export function InspectionDialog({ record, close, saved }: {
   saved: () => void
 }) {
   const [rating, setRating] = useState<ConditionRating>()
+  const [pause, setPause] = useState(true)
   const [notes, setNotes] = useState('')
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
   const returning = !!record.checkedInAt
+  const maintenance = returning && rating === 'damaged' && pause
   const report = returning ? record.checkIn : record.checkOut
   if (!report) return null
   const required = rating && (rating === 'damaged' || rating !== report.rating)
@@ -30,14 +32,16 @@ export function InspectionDialog({ record, close, saved }: {
     setSaving(true)
     setError('')
     try {
-      const result = await reviewHandover({
-        bookingId: record.bookingId, phase: returning ? 'return' : 'checkout', rating, notes,
-      })
+      const result = maintenance
+        ? await manageRepair(record.bookingId, 'confirm', notes)
+        : await reviewHandover({
+            bookingId: record.bookingId, phase: returning ? 'return' : 'checkout', rating, notes,
+          })
       if ('error' in result) {
         setError(result.error)
         return
       }
-      toast.success(returning ? 'Return confirmed' : 'Checkout verified')
+      toast.success(maintenance ? 'Return confirmed and bookings paused' : returning ? 'Return confirmed' : 'Checkout verified')
       saved()
     } catch {
       setError('Save could not be confirmed. Close the form and refresh before trying again.')
@@ -81,11 +85,23 @@ export function InspectionDialog({ record, close, saved }: {
               {required && 'Describe the damage or difference in at least 10 characters. '}The student can see this review.
             </p>
           </div>
+          {returning && rating === 'damaged' && (
+            <div className="rounded-lg bg-status-pending-bg p-3 text-sm">
+              <label className="flex items-start gap-2 font-semibold">
+                <input type="checkbox" className="mt-1 accent-teal" checked={pause} disabled={saving}
+                  onChange={event => setPause(event.target.checked)} />
+                Place under maintenance
+              </label>
+              <p className="mt-1" aria-live="polite">{pause
+                ? 'Pause bookings, approvals and checkout until repair. Existing reservations stay on file. Affected students will be notified.'
+                : 'This review will not block bookings. Leave unchecked only if the resource is safe to use.'}</p>
+            </div>
+          )}
           <p className="text-sm">{returning ? 'Confirm only after you receive and inspect the resource.' : 'Verify only after you see the student collect the resource.'} This review is final.</p>
           {error && <p role="alert" className="text-status-rejected">{error}</p>}
           <DialogFooter>
             <Button type="button" variant="outline" disabled={saving} onClick={close}>Cancel</Button>
-            <Button type="submit" disabled={!ready || saving}>{saving ? 'Saving…' : returning ? 'Confirm return' : 'Verify checkout'}</Button>
+            <Button type="submit" disabled={!ready || saving}>{saving ? 'Saving…' : maintenance ? 'Confirm & pause bookings' : returning ? 'Confirm return' : 'Verify checkout'}</Button>
           </DialogFooter>
         </form>
       </DialogContent>

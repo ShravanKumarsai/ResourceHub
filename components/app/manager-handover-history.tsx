@@ -6,6 +6,7 @@ import { loadManagedHandoverHistory, type HandoverHistoryFilters, type ManagerHa
 import { Button } from '@/components/ui/button'
 import { NativeSelect } from '@/components/ui/native-select'
 import { formatDateTime } from '@/lib/format'
+import { RepairDialog } from './repair-dialog'
 import { InspectionDialog } from './inspection-dialog'
 import { Input } from '@/components/ui/input'
 
@@ -68,7 +69,7 @@ function conditionDetails(label: string, value: ManagerHandover['checkOut'], rev
   )
 }
 
-function HandoverCard({ record, now, inspect }: { record: ManagerHandover; now: number; inspect: () => void }) {
+function HandoverCard({ record, now, inspect, repair }: { record: ManagerHandover; now: number; inspect: () => void; repair: () => void }) {
   const pending = record.checkedInAt ? !record.returnReview : !record.checkoutReview
   const report = record.checkedInAt ? record.checkIn : record.checkOut
   const overdue = !record.checkedInAt && Date.parse(record.deadline) < now
@@ -152,6 +153,22 @@ function HandoverCard({ record, now, inspect }: { record: ManagerHandover; now: 
         {conditionDetails('Return', record.checkIn, record.returnReview)}
       </div>
       {record.checkedInAt && !record.checkoutReview && <p className="mt-3 text-xs text-ink-muted">Checkout was not verified before the return.</p>}
+      {record.repairStartedAt ? (
+        <section className={`mt-4 rounded-lg p-4 text-sm ${record.repairFinishedAt ? 'bg-teal-soft' : 'bg-status-pending-bg'}`}>
+          {record.repairFinishedAt ? <>
+            <h3 className="font-semibold">Repair completed · {formatAt(record.repairFinishedAt)}</h3>
+            <p className="mt-1 whitespace-pre-wrap">{record.repairSummary}</p>
+            <p className="mt-2 text-xs">Started {formatAt(record.repairStartedAt)}</p>
+          </> : <>
+            <h3 className="font-semibold">Under maintenance · {formatAt(record.repairStartedAt)}</h3>
+            <p className="mt-1">Bookings and checkout are paused until repairs are complete.</p>
+            {!record.ownBooking && <Button className="mt-3" onClick={repair}>Complete repair</Button>}
+          </>}
+        </section>
+      ) : record.returnReview && !record.ownBooking &&
+        (record.returnReview.rating === 'damaged' || record.checkIn?.rating === 'damaged') && (
+          <Button className="mt-4" variant="outline" onClick={repair}>Start maintenance</Button>
+        )}
       {pending && (
         <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t pt-4 text-sm">
           {record.ownBooking ? <p>You cannot review your own booking.</p>
@@ -167,6 +184,7 @@ function HandoverCard({ record, now, inspect }: { record: ManagerHandover; now: 
 }
 
 export function ManagerHandoverHistory() {
+  const [repair, setRepair] = useState<ManagerHandover | null>(null)
   const [inspection, setInspection] = useState<ManagerHandover | null>(null)
   const [now, setNow] = useState(Date.now)
   useEffect(() => {
@@ -206,7 +224,8 @@ export function ManagerHandoverHistory() {
     const params = new URLSearchParams(window.location.search)
     const initialFilters: HandoverHistoryFilters = {
       ...INITIAL_FILTERS,
-      review: params.get('review') === 'pending' ? 'pending' : 'all',
+      review: params.get('review') === 'pending' ? 'pending' : params.get('review') === 'repairs' ? 'repairs' : 'all',
+      resourceId: params.get('resourceId') ?? '',
       studentUserId: params.get('studentUserId') ?? '',
       bookingId: params.get('bookingId') ?? '',
     }
@@ -242,7 +261,7 @@ export function ManagerHandoverHistory() {
       </header>
 
       <div className="flex flex-wrap items-center gap-2">
-        {([['all','All records'],['pending','Needs review'],['confirmed','Returns confirmed']] as const).map(([review, label]) => (
+        {([['all','All records'],['pending','Needs review'],['repairs','Under maintenance'],['confirmed','Returns confirmed']] as const).map(([review, label]) => (
           <Button key={review} variant={filters.review === review ? 'default' : 'outline'} size="sm"
             disabled={loading} aria-pressed={filters.review === review}
             onClick={() => void loadPage({ ...filters, review, page: 0 })}>{label}</Button>
@@ -353,6 +372,11 @@ export function ManagerHandoverHistory() {
         </div>
       </form>
       </details>
+      {repair && <RepairDialog record={repair} close={() => setRepair(null)} saved={() => {
+        setRepair(null)
+        const page = filters.review === 'repairs' && handovers.length === 1 ? Math.max(0, filters.page - 1) : filters.page
+        void loadPage({ ...filters, page })
+      }} />}
       {inspection && <InspectionDialog record={inspection} close={() => setInspection(null)} saved={() => {
         setInspection(null)
         const page = filters.review === 'pending' && handovers.length === 1 ? Math.max(0, filters.page - 1) : filters.page
@@ -370,7 +394,7 @@ export function ManagerHandoverHistory() {
         <>
           <p className="text-ink-muted text-sm">{total} {total === 1 ? 'handover record' : 'handover records'}</p>
           <div className="space-y-4">
-            {handovers.map((record) => <HandoverCard key={record.id} record={record} now={now} inspect={() => setInspection(record)} />)}
+            {handovers.map((record) => <HandoverCard key={record.id} record={record} now={now} inspect={() => setInspection(record)} repair={() => setRepair(record)} />)}
           </div>
           <div className="flex flex-wrap items-center justify-between gap-2">
             <Button

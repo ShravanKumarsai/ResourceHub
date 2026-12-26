@@ -17,6 +17,7 @@ import { createClient } from '@/lib/supabase/client'
 import type { Booking, BookingStatus, WaitingListEntry } from '@/lib/types'
 
 type QueuedSlot = WaitingListEntry & {
+  underRepair?: boolean
   expires?: string | null
   localDate?: string
   localStart?: string
@@ -116,10 +117,11 @@ async function loadStudentBookingData() {
     ...waitingRows.map((entry) => entry.resource_id),
   ])]
   const { data: resourceRows, error: resourceError } = allResourceIds.length
-    ? await supabase.from('resources').select('id, name').in('id', allResourceIds)
+    ? await supabase.from('resources').select('id, name, under_repair').in('id', allResourceIds)
     : { data: [], error: null }
   if (resourceError) throw resourceError
 
+  const repairs = new Set((resourceRows ?? []).filter(row => row.under_repair).map(row => row.id))
   const resourceNames = Object.fromEntries((resourceRows ?? []).map((resource) => [resource.id, resource.name]))
   const bookings: Booking[] = (bookingsData ?? []).map((booking) => {
     const start = new Date(booking.starts_at)
@@ -127,6 +129,7 @@ async function loadStudentBookingData() {
     const mapped: Booking = {
       id: booking.id,
       resourceId: booking.resource_id,
+      underRepair: repairs.has(booking.resource_id),
       requesterId: booking.requester_user_id,
       requesterName: displayName,
       requesterAffiliation: 'Institution',
@@ -145,6 +148,7 @@ async function loadStudentBookingData() {
   const waitingList: QueuedSlot[] = waitingRows.map((entry) => ({
     id: entry.entry_id,
     resourceId: entry.resource_id,
+    underRepair: repairs.has(entry.resource_id),
     userId: userData.user.id,
     userName: displayName,
     date: indiaDate(entry.starts_at),
@@ -340,10 +344,12 @@ export function StudentBookings() {
             resourceNameMap={resourceNames}
             renderActions={(b) => {
               const time = times[b.id]
-              const action = time && handoverAction(b.status, time.start, time.end, now)
+              const paused = b.underRepair && (b.status === 'pending' || b.status === 'approved') && time && Date.parse(time.end) > now
+              const action = !paused && time && handoverAction(b.status, time.start, time.end, now)
               const cancellable = time && (b.status === 'pending' || b.status === 'approved') && Date.parse(time.start) > now
               return (
                 <>
+                  {paused && <p className="max-w-xs text-sm font-medium text-status-pending">Under maintenance · Bookings and checkout paused</p>}
                   {b.decisionNote ? (
                     <p className="text-ink-muted max-w-xs text-xs sm:text-right">Owner note: {b.decisionNote}</p>
                   ) : null}
@@ -352,10 +358,10 @@ export function StudentBookings() {
                       {action === 'return' ? 'Return resource' : 'Check out'}
                     </Link>
                   )}
-                  {time && b.status === 'approved' && Date.parse(time.end) > now && (
+                  {!paused && time && b.status === 'approved' && Date.parse(time.end) > now && (
                     <CalendarActions id={b.id} title={resourceNames[b.resourceId] ?? 'ResourceHub session'} {...time} />
                   )}
-                  {cancellable && (
+                  {!paused && cancellable && (
                     <Link className={buttonVariants({variant:'outline',size:'sm'})}
                       href={`/student/explore/${b.resourceId}?replace=${b.id}#booking`}>Reschedule</Link>
                   )}
@@ -401,14 +407,15 @@ export function StudentBookings() {
                 <div>
                   <p className="text-sm font-medium">{resourceNames[entry.resourceId] ?? 'Resource'}</p>
                   <p className="text-ink-muted mt-1 text-xs">{formatDate(entry.date)} · {entry.start}–{entry.end} IST</p>
-                  {entry.status === 'offered' && entry.expires && (
+                  {entry.underRepair && <p className="mt-1 text-sm text-status-pending">Under maintenance · Offers paused</p>}
+                  {!entry.underRepair && entry.status === 'offered' && entry.expires && (
                     <p className="mt-1 text-sm font-medium text-teal">
                       Held for you until {new Date(entry.expires).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' })} IST
                     </p>
                   )}
                 </div>
                 <div className="flex flex-wrap items-center gap-2">
-                  {entry.status === 'offered' ? (
+                  {!entry.underRepair && entry.status === 'offered' ? (
                     <Link
                       href={`/student/explore/${entry.resourceId}?${new URLSearchParams({ date: entry.localDate ?? entry.date, start: entry.localStart ?? entry.start, end: entry.localEnd ?? entry.end })}#booking`}
                       className={buttonVariants({ size: 'sm' })}

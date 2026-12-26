@@ -26,7 +26,7 @@ export async function OwnerDashboard() {
     supabase.from('profiles').select('display_name').eq('id', user.id).maybeSingle(),
     supabase
       .from('resources')
-      .select('id, name, listed, availability, created_at')
+      .select('id, name, listed, availability, under_repair, created_at')
       .eq('owner_user_id', user.id)
       .order('created_at', { ascending: false }),
   ])
@@ -65,6 +65,7 @@ export async function OwnerDashboard() {
     user.user_metadata?.name?.trim() ||
     'Resource owner'
   const resources = resourcesResult.data ?? []
+  const paused = resources.filter(resource => resource.under_repair).length
   const bookings = bookingsResult?.data ?? []
   const incidents = incidentsResult?.data ?? []
   const bookingsUnavailable = !bookingsResult || Boolean(bookingsResult.error)
@@ -115,6 +116,12 @@ export async function OwnerDashboard() {
         actions={<Link href="/owner/resources/new" className={buttonVariants()}><ClipboardList aria-hidden /> Add resource</Link>}
       />
 
+      {paused > 0 && (
+        <Link href="/owner/handover?review=repairs" className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-status-pending-bg px-5 py-4 text-sm font-medium text-navy">
+          <span>{paused} {paused === 1 ? 'resource' : 'resources'} under maintenance</span>
+          <span className="inline-flex items-center gap-2">Review repairs <ArrowRight size={16} aria-hidden /></span>
+        </Link>
+      )}
       {inspections?.count ? (
         <Link href="/owner/handover?review=pending" className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-teal/20 bg-teal-soft px-5 py-4 text-sm font-medium text-navy">
           <span>{inspections.count} {inspections.count === 1 ? 'handover needs' : 'handovers need'} your review</span>
@@ -238,13 +245,13 @@ export async function OwnerDashboard() {
             {resources.map((resource) => (
               <div key={resource.id} className="rounded-xl border border-line bg-surface/70 p-4">
                 <div className="flex items-center justify-between gap-3">
-                  <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-ink-muted">{resource.availability}</p>
+                  <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-ink-muted">{resource.under_repair ? 'Under maintenance' : resource.availability}</p>
                   <span className="rounded-full bg-white px-2 py-1 text-[10px] font-semibold uppercase tracking-[0.08em] text-navy">
                     {resource.listed ? 'Listed' : 'Draft'}
                   </span>
                 </div>
                 <h3 className="mt-3 text-base font-semibold text-navy">{resource.name}</h3>
-                <p className="text-ink-muted mt-1 text-sm">{resource.listed ? 'Visible to students and bookable' : 'Saved for later publication'}</p>
+                <p className="text-ink-muted mt-1 text-sm">{resource.under_repair ? 'Bookings paused for repair' : resource.listed ? 'Visible to students' : 'Saved for later publication'}</p>
               </div>
             ))}
           </div>

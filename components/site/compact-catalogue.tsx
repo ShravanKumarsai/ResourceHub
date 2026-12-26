@@ -118,7 +118,7 @@ export async function CompactCatalogue({ lang, searchParams }: CompactProps & { 
                       </div>
                       <p className="mt-1 text-sm wrap-anywhere text-ink-muted" lang="en">{r.institution} · {r.location}</p>
                       <p className="mt-2 text-sm font-medium leading-6">
-                        {state[r.availability]} · {r.hourlyRate === 0 ? (hi ? 'निःशुल्क' : 'No charge')
+                        {r.underRepair ? (hi ? 'रखरखाव जारी है' : 'Under maintenance') : state[r.availability]} · {r.hourlyRate === 0 ? (hi ? 'निःशुल्क' : 'No charge')
                           : currency.format(r.hourlyRate) + (hi ? ' प्रति घंटा' : ' per hour')} · {' '}
                         {r.approval === 'Owner approval' ? (hi ? 'स्वीकृति आवश्यक' : 'Approval required')
                           : (hi ? 'तुरंत बुकिंग' : 'Instant booking')}

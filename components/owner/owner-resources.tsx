@@ -162,7 +162,7 @@ export function OwnerResources({ resources }: { resources: Resource[] }) {
                     </div>
                     <p className="text-ink-muted mt-1 text-[13px]">{r.institution} · {r.category}</p>
                   </div>
-                  <AvailabilityBadge availability={r.availability} />
+                  <AvailabilityBadge underRepair={r.underRepair} availability={r.availability} />
                 </div>
 
                 <div className="flex flex-wrap items-center gap-2 text-[12px] text-ink-muted">
@@ -173,6 +173,10 @@ export function OwnerResources({ resources }: { resources: Resource[] }) {
                 </div>
 
                 <div className="flex flex-col gap-2 sm:flex-row">
+                  {r.underRepair ? (
+                    <Link className="self-center text-sm font-medium text-teal underline underline-offset-4 sm:flex-1"
+                      href={`/owner/handover?review=repairs&resourceId=${r.id}`}>Manage repairs</Link>
+                  ) : <>
                   <label htmlFor={`avail-${r.id}`} className="sr-only">Availability for {r.name}</label>
                   <NativeSelect
                     id={`avail-${r.id}`}
@@ -187,6 +191,7 @@ export function OwnerResources({ resources }: { resources: Resource[] }) {
                       </option>
                     ))}
                   </NativeSelect>
+                  </>}
 
                   <div className="flex gap-2 sm:w-[220px]">
                     {r.listed ? (

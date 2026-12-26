@@ -20,7 +20,7 @@ export type HandoverHistoryFilters = {
   fromDate: string
   toDate: string
   returnStatus: 'all' | 'on_time' | 'late'
-  review: 'all' | 'pending' | 'confirmed'
+  review: 'all' | 'pending' | 'confirmed' | 'repairs'
   completion: 'all' | 'completed' | 'outstanding'
   sort: 'newest' | 'oldest' | 'latest_return'
   page: number
@@ -39,6 +39,9 @@ export type Inspection = { at: string; rating: string; notes: string }
 export type ManagerHandover = {
   checkoutReview: Inspection | null
   returnReview: Inspection | null
+  repairStartedAt: string | null
+  repairFinishedAt: string | null
+  repairSummary: string | null
   ownBooking: boolean
   id: string
   bookingId: string
@@ -91,7 +94,7 @@ export async function loadManagedHandoverHistory(
     filters.page < 0 ||
     filters.page > 10000 ||
     !['all', 'on_time', 'late'].includes(filters.returnStatus) ||
-    !['all', 'pending', 'confirmed'].includes(filters.review) ||
+    !['all', 'pending', 'confirmed', 'repairs'].includes(filters.review) ||
     !['all', 'completed', 'outstanding'].includes(filters.completion) ||
     !['newest', 'oldest', 'latest_return'].includes(filters.sort) ||
     (filters.resourceId && !UUID_PATTERN.test(filters.resourceId)) ||
@@ -145,12 +148,13 @@ export async function loadManagedHandoverHistory(
   let query = supabase
     .from('handover_records')
     .select(
-      'id, booking_id, institution_id, resource_id, student_user_id, checked_out_at, checked_in_at, check_in_deadline, timezone, returned_on_time, student_comments, checkout_verified_at, checkout_rating, checkout_notes, return_confirmed_at, return_rating, return_notes',
+      'id, booking_id, institution_id, resource_id, student_user_id, checked_out_at, checked_in_at, check_in_deadline, timezone, returned_on_time, student_comments, checkout_verified_at, checkout_rating, checkout_notes, return_confirmed_at, return_rating, return_notes, repair_started_at, repair_finished_at, repair_summary',
       { count: 'exact' },
     )
     .in('resource_id', resourceIds)
 
   if (filters.review === 'pending') query = query.neq('student_user_id', user.id).or(PENDING_REVIEW)
+  if (filters.review === 'repairs') query = query.not('repair_started_at', 'is', null).is('repair_finished_at', null)
   if (filters.review === 'confirmed') query = query.not('return_confirmed_at', 'is', null)
   if (filters.studentUserId) query = query.eq('student_user_id', filters.studentUserId)
   if (filters.bookingId) query = query.eq('booking_id', filters.bookingId)
@@ -286,6 +290,9 @@ export async function loadManagedHandoverHistory(
       studentEmail: requester?.email ?? null,
       scheduledStart: booking.starts_at,
       scheduledEnd: booking.ends_at,
+      repairStartedAt: row.repair_started_at,
+      repairFinishedAt: row.repair_finished_at,
+      repairSummary: row.repair_summary,
       ownBooking: row.student_user_id === user.id,
       checkoutReview: row.checkout_verified_at && row.checkout_rating
         ? { at: row.checkout_verified_at, rating: row.checkout_rating, notes: row.checkout_notes ?? '' } : null,
@@ -344,4 +351,29 @@ export async function reviewHandover(input: {
   revalidatePath('/student/handover')
   revalidatePath('/student/notifications')
   return { ok: true }
+}
+
+export async function manageRepair(bookingId: string, action: 'confirm' | 'start' | 'finish', notes: string) {
+  const { supabase } = await requireWorkspaceRole('resource_manager')
+  if (typeof bookingId !== 'string' || !UUID_PATTERN.test(bookingId)
+    || !['confirm', 'start', 'finish'].includes(action) || typeof notes !== 'string'
+    || notes.length > (action === 'finish' ? 1000 : 2000)
+    || (action !== 'start' && notes.trim().replace(/\s+/g, ' ').length < 10)) {
+    return { error: 'Check the details and include at least 10 characters in your notes.' } as const
+  }
+  const { data, error } = await supabase.rpc('manage_return_repair', {
+    p_booking_id: bookingId, p_action: action, p_notes: notes.trim(),
+  })
+  if (error || data === null) {
+    if (error?.code === '42501') return { error: 'Only the assigned manager can manage this repair.' } as const
+    if (error?.code === '55000') return { error: 'This record has changed. Close the form and refresh.' } as const
+    return { error: 'Could not confirm the change. Refresh before trying again.' } as const
+  }
+  for (const path of ['/owner/dashboard', '/owner/handover', '/owner/requests', '/owner/resources',
+    '/student/dashboard', '/student/bookings', '/student/handover', '/student/notifications', '/student/explore', '/explore', '/']) {
+    revalidatePath(path)
+  }
+  revalidatePath('/resources/[id]', 'page')
+  revalidatePath('/student/explore/[id]', 'page')
+  return { paused: data } as const
 }

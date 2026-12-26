@@ -69,3 +69,10 @@ Full account translations, shared team permissions, department-specific quotas, 
 Run `pnpm test`, `pnpm typecheck`, `pnpm build` and `pnpm exec playwright test`. Playwright starts a local production server by default. Set `RESOURCEHUB_TEST_URL` to reuse a running staging server. Run database tests only on a disposable local instance. The GitHub workflow provisions a separate Supabase stack and uses its local TCP credentials for the concurrency suite.
 
 For deployment, apply the three operations migrations in order and check the migration ledger, role grants, catalogue totals, queue worker and scheduler response. A previous application build can read the expanded waiting list response. Keep database safety checks in place when rolling the application back. Never delete operational data to roll back the UI.
+
+## Damage and repairs
+
+- At return, selecting Damaged preselects Place under maintenance. Confirming with this selected saves the inspection and blocks bookings in one transaction. If damage was reported by either party, the manager can also start maintenance later under Returns confirmed.
+- The dashboard and Handover → Under maintenance show outstanding work. Only the assigned active manager can record a repair. Complete repair requires a summary and a safety check. The student can read the summary, so omit private service and staff details.
+- Holds have no expiry. Existing reservations stay on file, cancellation and returns remain possible, and unusable live offers go back into the queue. Affected borrowers receive in-app updates. A missed session is not automatically extended or rebooked.
+- Each return has one repair cycle. Clearing one hold preserves other open repairs, listing settings, scheduled servicing and incident restrictions. Use the incident workflow separately for investigations.

@@ -12,7 +12,7 @@ import { Dialog, DialogContent, DialogDescription, DialogTitle, DialogTrigger } 
 const properties: [string, (r: Resource) => string][] = [
   ['Institution', r => r.institution],
   ['Location', r => r.location],
-  ['Operating status', r => AVAILABILITY_LABEL[r.availability]],
+  ['Operating status', r => r.underRepair ? 'Under maintenance' : AVAILABILITY_LABEL[r.availability]],
   ['Cost', r => formatPrice(r.hourlyRate)],
   ['Approval', r => r.approval],
   ['Maximum session', r => r.maxDurationHours + ' h'],

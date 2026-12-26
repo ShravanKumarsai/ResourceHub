@@ -21,7 +21,7 @@ export type Session = {
   starts_at: string
   ends_at: string
   status: 'approved' | 'in_use'
-  resources: { name: string } | null
+  resources: { name: string; under_repair: boolean } | null
   loan: {
     checked_out_at: string
     check_in_deadline: string
@@ -121,8 +121,10 @@ export function HandoverView({ sessions, initialTime }: { sessions: Session[] | 
   const rows = sessions ?? []
   const action = (row: Session) => handoverAction(row.status, row.starts_at, row.ends_at, now)
   const returns = rows.filter(row => action(row) === 'return')
-  const ready = rows.filter(row => action(row) === 'checkout')
-  const upcoming = rows.filter(row => action(row) === 'upcoming')
+  const held = (row: Session) => row.status === 'approved' && row.resources?.under_repair
+  const paused = rows.filter(row => held(row) && !!action(row))
+  const ready = rows.filter(row => !held(row) && action(row) === 'checkout')
+  const upcoming = rows.filter(row => !held(row) && action(row) === 'upcoming')
 
   function list(items: Session[]) {
     return (
@@ -145,7 +147,7 @@ export function HandoverView({ sessions, initialTime }: { sessions: Session[] | 
                 </p>}
                 <p className="text-ink-muted mt-1 text-xs">Booking {row.id}</p>
               </div>
-              {action(row) !== 'upcoming' && (
+              {held(row) ? <span className="rounded-lg bg-status-pending-bg p-2 text-sm text-status-pending">Under maintenance · Checkout paused</span> : action(row) !== 'upcoming' && (
                 <Button onClick={() => setDialog(row)}>{row.status === 'in_use' ? 'Return resource' : 'Check out'}</Button>
               )}
             </li>
@@ -164,9 +166,10 @@ export function HandoverView({ sessions, initialTime }: { sessions: Session[] | 
       {sessions === null ? <p role="alert">Could not load your sessions. Refresh to try again.</p> : (
         <>
           {returns.length > 0 && <SectionCard title="To return" description="You can still record a return after the deadline.">{list(returns)}</SectionCard>}
+          {paused.length > 0 && <SectionCard title="Checkout paused" description="Your reservation stays on file. Check for a repair update before travelling.">{list(paused)}</SectionCard>}
           {ready.length > 0 && <SectionCard title="Ready for checkout">{list(ready)}</SectionCard>}
           {upcoming.length > 0 && <SectionCard title="Upcoming sessions" description="Checkout opens at the scheduled start and closes at the end.">{list(upcoming)}</SectionCard>}
-          {!returns.length && !ready.length && !upcoming.length && (
+          {!returns.length && !paused.length && !ready.length && !upcoming.length && (
             <EmptyState icon={ArrowLeftRight} title="Nothing to collect or return" description="Your upcoming and active sessions will appear here."
               action={<RouteLink href="/student/bookings" className={buttonVariants({ variant: 'outline' })}>My bookings</RouteLink>} />
           )}

@@ -125,7 +125,7 @@ export async function ResourceDetail({
             </Link>
             <h1 className="mt-1.5 text-3xl leading-tight font-semibold text-balance">{resource.name}</h1>
             <div className="text-ink-muted mt-3 flex flex-wrap items-center gap-x-5 gap-y-2 text-sm">
-              <AvailabilityBadge availability={resource.availability} />
+              <AvailabilityBadge underRepair={resource.underRepair} availability={resource.availability} />
               <span className="flex items-center gap-1.5">
                 <MapPin className="size-4" aria-hidden="true" />
                 {resource.institution} · {resource.location}
@@ -164,7 +164,11 @@ export async function ResourceDetail({
         </div>
 
         <aside className="min-w-0 self-start lg:sticky lg:top-24 lg:col-start-2 lg:row-span-2 lg:row-start-1" aria-label="Booking">
-          {access?.canBook == null ? (
+          {resource.underRepair ? (
+            <SectionCard title="Under maintenance">
+              <p className="text-sm">New bookings and checkout are paused until the manager confirms repairs. If you already have a reservation, check My bookings before travelling.</p>
+            </SectionCard>
+          ) : access?.canBook == null ? (
             <SectionCard title="Booking access unavailable">
               <p role="alert" className="text-ink-muted text-sm">We couldn’t check your membership. Reload to try again.</p>
             </SectionCard>
