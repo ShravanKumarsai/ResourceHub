@@ -261,14 +261,14 @@ export function StudentBookings() {
     })
   }, [dateFilter, mine, statusFilter, today])
 
-  async function handleCancel(bookingId: string) {
+  async function handleCancel(bookingId: string, withdraw: boolean) {
     setCancelingId(bookingId)
     try {
-      const result = await cancelBookingRequest(bookingId)
+      const result = await cancelBookingRequest(bookingId, withdraw)
       if (result.error !== undefined) throw new Error(result.error)
       setBookings((current) => current.map((booking) => booking.id === bookingId ? { ...booking, status: 'cancelled' } : booking))
       setRefreshKey(key => key + 1)
-      toast.success('Booking cancelled')
+      toast.success(withdraw ? 'Replacement withdrawn' : 'Booking cancelled')
     } catch (cancelError) {
       toast.error(cancelError instanceof Error ? cancelError.message : 'Could not cancel this booking.')
     } finally {
@@ -366,10 +366,11 @@ export function StudentBookings() {
               const cancellable = active && !replacement && (moving || disrupted || (time && Date.parse(time.start) > now))
               return (
                 <>
-                  {paused && <p className="max-w-xs text-sm font-medium text-status-pending">Under maintenance · Bookings and checkout paused</p>}
+                  {paused && <p className="max-w-xs text-sm font-medium text-status-pending">Under maintenance · Checkout paused</p>}
                   {replacement && <p className="max-w-xs text-sm text-status-pending">Waiting for approval of {resourceNames[replacement.resourceId] ?? 'your replacement'}. Your original booking stays in place. Checking out the original withdraws the change.</p>}
                   {moving && <p className="max-w-xs text-sm">Replacement request · Your original booking stays until approval.</p>}
                   {disrupted && <>
+                    {!paused && time && Date.parse(time.end) <= now && <p className="w-full text-sm text-status-pending sm:text-right">Session missed during maintenance. Choose a new time or resource.</p>}
                     {preference && <p className="w-full text-sm sm:text-right">Preferred · {formatDate(preference.date)}, {preference.start}–{preference.end} IST · Unreserved</p>}
                     {paused ? <Button size="sm" variant="outline" onClick={() => setChange({ booking: b, mode: 'time' })}>
                       {preference ? 'Change preferred time' : 'Reschedule'}
@@ -398,7 +399,7 @@ export function StudentBookings() {
                       description={moving ? 'Your original booking will stay in place.' : `${resourceNames[b.resourceId] ?? 'Resource'} · ${formatDate(b.date)}, ${b.start}–${b.end} IST. Cancelling releases your request and cannot be undone.`}
                       action={moving ? 'withdraw' : 'cancel booking'}
                       disabled={cancelingId !== null}
-                      onConfirm={() => void handleCancel(b.id)}
+                      onConfirm={() => void handleCancel(b.id, moving)}
                     >
                       {cancelingId === b.id ? 'Cancelling…' : moving ? 'Withdraw request' : 'Cancel booking'}
                     </ConfirmAction>

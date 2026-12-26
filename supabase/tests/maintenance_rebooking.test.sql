@@ -113,7 +113,7 @@ select public.review_resource_booking((select id from public.bookings where repl
 select is((select status from public.bookings where id='00000000-0000-4000-8000-000000009641'),'approved','A declined move does not lose the original');
 select set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000009601',true);
 select public.reschedule_resource_booking('00000000-0000-4000-8000-000000009641','00000000-0000-4000-8000-000000009633', current_date+3+time '10:00',current_date+3+time '11:00','Testing alternative equipment');
-select public.cancel_resource_booking((select id from public.bookings where replaces_booking_id='00000000-0000-4000-8000-000000009641' and status='pending'));
+select public.withdraw_booking_move((select id from public.bookings where replaces_booking_id='00000000-0000-4000-8000-000000009641' and status='pending'));
 select is((select status from public.bookings where id='00000000-0000-4000-8000-000000009641'),'approved','A withdrawn move does not lose the original');
 select public.reschedule_resource_booking('00000000-0000-4000-8000-000000009641','00000000-0000-4000-8000-000000009633', current_date+3+time '10:00',current_date+3+time '11:00','Testing alternative equipment');
 select set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000009602',true);
@@ -124,6 +124,7 @@ reset role;
 update public.resources set under_repair=true where id='00000000-0000-4000-8000-000000009633';
 set local role authenticated;
 select set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000009601',true);
+select throws_ok($$select public.withdraw_booking_move((select id from public.bookings where status='approved'))$$,'55000',null,'Stale withdrawal cannot cancel a confirmed replacement');
 select public.reschedule_resource_booking((select id from public.bookings where status='approved'),'00000000-0000-4000-8000-000000009634',
   current_date+3+time '10:00',current_date+3+time '11:00','Research assignment in another lab');
 select is((select resource_id::text from public.bookings where status='approved'),'00000000-0000-4000-8000-000000009634','Automatic replacement confirmed in one transaction');

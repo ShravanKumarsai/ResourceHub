@@ -292,6 +292,7 @@ export type Database = {
       get_institution_reservation_limits: { Args: { p_institution_id: string }; Returns: { max_active_reservations_per_user: number; max_concurrent_resources_per_user: number }[] }
       set_institution_reservation_limits: { Args: { p_institution_id: string; p_max_active_reservations: number; p_max_concurrent_resources: number }; Returns: undefined }
       review_resource_booking: { Args: { p_booking_id: string; p_decision: string; p_note?: string | null }; Returns: undefined }
+      withdraw_booking_move: { Args: { p_booking_id: string }; Returns: undefined }
       cancel_resource_booking: { Args: { p_booking_id: string }; Returns: undefined }
       manage_return_repair: { Args: { p_booking_id: string; p_action: string; p_notes: string; p_safety_checked: boolean }; Returns: boolean }
       review_resource_handover: { Args: { p_booking_id: string; p_phase: string; p_rating: string; p_notes: string }; Returns: string }

@@ -76,3 +76,9 @@ For deployment, apply the three operations migrations in order and check the mig
 - The dashboard and Handover → Under maintenance show outstanding work. Only the assigned active manager can record a repair. Complete repair requires a summary and a safety check. The student can read the summary, so omit private service and staff details.
 - Holds have no expiry. Existing reservations stay on file, cancellation and returns remain possible, and unusable live offers go back into the queue. Affected borrowers receive in-app updates. A missed session is not automatically extended or rebooked.
 - Each return has one repair cycle. Clearing one hold preserves other open repairs, listing settings, scheduled servicing and incident restrictions. Use the incident workflow separately for investigations.
+
+## Moving a booking affected by repair
+
+In My bookings, use Reschedule to save a preferred time during repair. It does not reserve equipment. After the repair notification, use Review preferred time to check availability and submit the change. A session missed during repair can still be moved or cancelled.
+
+Find alternatives compares up to 50 listed resources at the same institution, prioritizing the same category and time. Students should check that the equipment is suitable, review costs and confirm eligibility again. Previously approved sessions remain approved until the replacement is confirmed. Declining or withdrawing a change preserves the original. Checking out or cancelling the original withdraws the outstanding replacement. Pending requests have no guaranteed slot and follow the normal replacement rules.

@@ -221,7 +221,7 @@ export async function reviewBookingRequest(input: {
   return { ok: true }
 }
 
-export async function cancelBookingRequest(bookingId: string) {
+export async function cancelBookingRequest(bookingId: string, withdraw = false) {
   const { supabase, user } = await requireWorkspaceRole('student')
 
   if (typeof bookingId !== 'string' || !UUID_PATTERN.test(bookingId)) {
@@ -245,7 +245,7 @@ export async function cancelBookingRequest(bookingId: string) {
     return { error: 'Only upcoming requests and approved bookings can be cancelled.' }
   }
 
-  const { error } = await supabase.rpc('cancel_resource_booking', { p_booking_id: bookingId })
+  const { error } = await supabase.rpc(withdraw ? 'withdraw_booking_move' : 'cancel_resource_booking', { p_booking_id: bookingId })
   if (error) {
     return { error: toRpcErrorMessage(error) }
   }

@@ -388,7 +388,9 @@ export function BookingPanel({ resource, bookingsHref }: { resource: Resource; b
           pendingLabel={checking ? 'Checking availability…' : 'Submitting…'}
           disabled={!timeRange || unavailable || busy || !!availabilityError || availability?.hardConflict || availability?.resourceAvailable === false}
         >
-          {replaces ? source?.protected && resource.approval === 'Owner approval' ? 'Request replacement' : 'Replace booking' : availability?.hardConflict
+          {replaces
+            ? (source?.protected && resource.approval === 'Owner approval' ? 'Request replacement' : 'Replace booking')
+            : availability?.hardConflict
             ? 'Choose another time'
             : resource.approval === 'Automatic confirmation'
               ? 'Confirm booking'

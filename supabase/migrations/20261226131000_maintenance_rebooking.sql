@@ -470,6 +470,14 @@ returns trigger language plpgsql security definer set search_path='' as $$
 declare original public.bookings;
 begin
   if new.status='approved' and new.replaces_booking_id is not null then
+    -- A manager may decide days after submission. Check eligibility again.
+    if not exists(select from public.resources r
+      join public.institution_memberships m on m.id=new.requester_membership_id
+        and m.institution_id=r.institution_id and m.user_id=new.requester_user_id
+      join public.institution_membership_roles mr on mr.membership_id=m.id and mr.role='student'
+      where r.id=new.resource_id and m.status='active' and r.listed and r.archived_at is null
+        and r.availability<>'unavailable' and new.ends_at-new.starts_at<=make_interval(hours=>r.max_duration_hours))
+      then raise exception 'Resource is unavailable.' using errcode='P0002'; end if;
     update public.bookings set status='cancelled',cancelled_at=clock_timestamp()
       where id=new.replaces_booking_id and requester_user_id=new.requester_user_id
         and institution_id=new.institution_id and status='approved' and disrupted_at is not null
@@ -547,3 +555,16 @@ begin
       jsonb_build_object('previous_booking_id',original.id));
   return replacement;
 end $$;
+
+-- A stale Withdraw button must never cancel a replacement already approved
+-- by the manager, even if review and withdrawal happen at the same time.
+create function public.withdraw_booking_move(p_booking_id uuid)
+returns void language plpgsql security definer set search_path='' as $$
+begin
+  perform id from public.bookings where id=p_booking_id and requester_user_id=auth.uid()
+    and status='pending' and replaces_booking_id is not null for update;
+  if not found then raise exception 'This booking cannot be rescheduled.' using errcode='55000'; end if;
+  perform public.cancel_resource_booking(p_booking_id);
+end $$;
+revoke all on function public.withdraw_booking_move(uuid) from public,anon,service_role;
+grant execute on function public.withdraw_booking_move(uuid) to authenticated;

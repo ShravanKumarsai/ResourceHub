@@ -80,7 +80,7 @@ export function SlotCalendar({ resource, maxHours, onChange, choice }: {
             : rows.findIndex(row => row.state === 'Open')
         const end = hint ? rows.findIndex((row, index) => index >= next && row.end_label === endHint) : next
         const valid = next >= 0 && end >= next && Date.parse(rows[end].ends_at) - Date.parse(rows[next].starts_at) <= maxHours * 3600000
-        setChanged(Boolean(picked && !valid))
+        setChanged(Boolean((picked || hint) && !valid))
         setFirst(valid ? next : -1)
         setLast(valid ? end : -1)
         setDay(rows)
