@@ -14,6 +14,7 @@ const env = {
   RH_TEST_HANDOVER_BOOKING: randomUUID(),
   RH_TEST_DISRUPTED: randomUUID(),
   RH_TEST_PREFERRED: randomUUID(),
+  RH_TEST_PRIORITY: randomUUID(),
 }
 const ids = {}
 for (const role of ['STUDENT', 'OWNER', 'ADMIN']) {
@@ -47,7 +48,7 @@ execFileSync('docker', ['exec','-i','supabase_db_ResourceHub-improved','psql','-
       select id::uuid,'${institution}','${resource}','${student}','${ids.STUDENT}',
         (current_date+d+time '10:00') at time zone 'Asia/Kolkata',(current_date+d+time '11:00') at time zone 'Asia/Kolkata',
         'Original microscope session','approved'
-      from (values ('${env.RH_TEST_DISRUPTED}',4),('${env.RH_TEST_PREFERRED}',7)) v(id,d);
+      from (values ('${env.RH_TEST_DISRUPTED}',4),('${env.RH_TEST_PREFERRED}',7),('${env.RH_TEST_PRIORITY}',11)) v(id,d);
     commit;
   `,
 })
