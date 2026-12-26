@@ -72,7 +72,7 @@ async function loadOwnerBookingData() {
 
   const { data: bookingsData, error: bookingsError } = await supabase
     .from('bookings')
-    .select('id, resource_id, requester_user_id, starts_at, ends_at, status, purpose, created_at, decision_note, replaces_booking_id')
+    .select('id, resource_id, requester_user_id, starts_at, ends_at, status, purpose, created_at, decision_note, replaces_booking_id, auto_move_rate, repair_move_result, preferred_start')
     .in('resource_id', resourceIds)
     .order('starts_at', { ascending: false })
 
@@ -109,6 +109,9 @@ async function loadOwnerBookingData() {
       id: booking.id,
       resourceId: booking.resource_id,
       replaces: booking.replaces_booking_id,
+      autoMove: booking.auto_move_rate !== null,
+      moveResult: booking.repair_move_result,
+      preferredStart: booking.preferred_start,
       underRepair: repairs.has(booking.resource_id),
       requesterId: booking.requester_user_id,
       requesterName:
@@ -526,11 +529,15 @@ export function OwnerRequests() {
                 role="owner"
                 showRequester
                 resourceNameMap={resourceNames}
-                renderActions={(booking) =>
-                  booking.decisionNote ? (
-                    <p className="text-ink-muted max-w-xs text-xs sm:text-right">Note: {booking.decisionNote}</p>
-                  ) : null
-                }
+                renderActions={(booking) => (
+                  <>
+                    {booking.status === 'approved' && booking.autoMove && booking.preferredStart &&
+                      <p className="text-sm">Priority move requested · {formatDateTime(booking.preferredStart)}</p>}
+                    {booking.status === 'approved' && booking.moveResult &&
+                      <p className="text-sm">{booking.moveResult === 'moved' ? 'Automatically rescheduled' : 'Booking unchanged after repair'}</p>}
+                    {booking.decisionNote && <p className="text-ink-muted max-w-xs text-xs sm:text-right">Note: {booking.decisionNote}</p>}
+                  </>
+                )}
               />
             ) : (
               <p className="text-ink-muted text-sm">No decisions recorded yet.</p>

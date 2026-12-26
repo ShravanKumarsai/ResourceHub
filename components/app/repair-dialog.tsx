@@ -61,7 +61,7 @@ export function RepairDialog({ record, close, saved }: {
                 onChange={event => setChecked(event.target.checked)} />
               I inspected the repair and verified safe operation.
             </label>
-            <p>Other repairs, scheduled maintenance and listing restrictions still apply.</p>
+            <p>When the last repair closes, eligible confirmed bookings move to preferred times before waiting-list offers resume. Other restrictions still apply.</p>
           </> : <p>Pause bookings, approvals and checkout until the repair is complete. Existing reservations stay on file and affected students will be notified.</p>}
           {error && <p role="alert" className="text-status-rejected">{error}</p>}
           <DialogFooter>

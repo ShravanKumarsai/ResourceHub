@@ -26,6 +26,16 @@ type QueuedSlot = WaitingListEntry & {
 }
 type BookingTimes = Record<string, { start: string; end: string }>
 
+const moveReasons: Record<string, string> = {
+  expired: 'The preferred time passed during repair.',
+  conflict: 'The preferred time conflicts with another booking or hold.',
+  replacement: 'You had a replacement request in progress.',
+  eligibility: 'Check your membership and training clearance.',
+  price: 'The hourly rate increased. Review the new cost before booking.',
+  busy: 'Another booking change was in progress.',
+  unavailable: 'Your preferred time was unavailable.',
+}
+
 const FILTERS: { value: 'all' | BookingStatus; label: string }[] = [
   { value: 'all', label: 'All' },
   { value: 'pending', label: BOOKING_STATUS_LABEL.pending },
@@ -56,7 +66,7 @@ async function loadStudentBookingData() {
 
   const [{ data: bookingsData, error: bookingsError }, waitingResult, profileResult] = await Promise.all([
     supabase.from('bookings')
-      .select('id, resource_id, requester_user_id, starts_at, ends_at, status, purpose, created_at, decision_note, disrupted_at, preferred_start, preferred_end, replaces_booking_id')
+      .select('id, resource_id, requester_user_id, starts_at, ends_at, status, purpose, created_at, decision_note, auto_move_rate, repair_move_result, disrupted_at, preferred_start, preferred_end, replaces_booking_id')
       .eq('requester_user_id', userData.user.id)
       .order('starts_at', { ascending: false }),
     supabase.rpc('list_my_resource_waiting_list'),
@@ -118,10 +128,11 @@ async function loadStudentBookingData() {
     ...waitingRows.map((entry) => entry.resource_id),
   ])]
   const { data: resourceRows, error: resourceError } = allResourceIds.length
-    ? await supabase.from('resources').select('id, name, under_repair').in('id', allResourceIds)
+    ? await supabase.from('resources').select('id, name, under_repair, hourly_rate').in('id', allResourceIds)
     : { data: [], error: null }
   if (resourceError) throw resourceError
 
+  const rates = new Map((resourceRows ?? []).map(row => [row.id, row.hourly_rate]))
   const repairs = new Set((resourceRows ?? []).filter(row => row.under_repair).map(row => row.id))
   const resourceNames = Object.fromEntries((resourceRows ?? []).map((resource) => [resource.id, resource.name]))
   const bookings: Booking[] = (bookingsData ?? []).map((booking) => {
@@ -130,6 +141,9 @@ async function loadStudentBookingData() {
     const mapped: Booking = {
       id: booking.id,
       resourceId: booking.resource_id,
+      resourceRate: rates.get(booking.resource_id),
+      autoMove: booking.auto_move_rate !== null,
+      moveResult: booking.repair_move_result,
       disruptedAt: booking.disrupted_at,
       preferredStart: booking.preferred_start,
       preferredEnd: booking.preferred_end,
@@ -369,9 +383,19 @@ export function StudentBookings() {
                   {paused && <p className="max-w-xs text-sm font-medium text-status-pending">Under maintenance · Checkout paused</p>}
                   {replacement && <p className="max-w-xs text-sm text-status-pending">Waiting for approval of {resourceNames[replacement.resourceId] ?? 'your replacement'}. Your original booking stays in place. Checking out the original withdraws the change.</p>}
                   {moving && <p className="max-w-xs text-sm">Replacement request · Your original booking stays until approval.</p>}
+                  {active && b.moveResult === 'moved' && !paused && (
+                    <p className="w-full rounded-lg bg-teal-soft p-3 text-sm text-navy">
+                      <strong>Automatically rescheduled</strong> · Your preferred time is confirmed. Update any saved calendar event.
+                    </p>
+                  )}
                   {disrupted && <>
+                    {!paused && b.moveResult && moveReasons[b.moveResult] && (
+                      <p className="w-full rounded-lg bg-status-pending-bg p-3 text-sm">
+                        <strong>Booking unchanged.</strong> {moveReasons[b.moveResult]}
+                      </p>
+                    )}
                     {!paused && time && Date.parse(time.end) <= now && <p className="w-full text-sm text-status-pending sm:text-right">Session missed during maintenance. Choose a new time or resource.</p>}
-                    {preference && <p className="w-full text-sm sm:text-right">Preferred · {formatDate(preference.date)}, {preference.start}–{preference.end} IST · Unreserved</p>}
+                    {preference && <p className="w-full text-sm sm:text-right">Preferred · {formatDate(preference.date)}, {preference.start}–{preference.end} IST · {paused && b.autoMove ? 'Automatic move requested' : 'Unreserved'}</p>}
                     {paused ? <Button size="sm" variant="outline" onClick={() => setChange({ booking: b, mode: 'time' })}>
                       {preference ? 'Change preferred time' : 'Reschedule'}
                     </Button> : <Link className={buttonVariants({ variant: 'outline', size: 'sm' })}

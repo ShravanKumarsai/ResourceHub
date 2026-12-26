@@ -8,7 +8,7 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { RouteLink as Link } from '@/components/ui/route-link'
 import { Input } from '@/components/ui/input'
 import { NativeSelect } from '@/components/ui/native-select'
-import { formatDate, formatPrice, indiaDate, indiaTime } from '@/lib/format'
+import { durationHours, formatDate, formatPrice, indiaDate, indiaTime } from '@/lib/format'
 import { dayAfter } from '@/lib/resources/schedule'
 import { createClient } from '@/lib/supabase/client'
 import type { Database } from '@/lib/supabase/database.types'
@@ -79,6 +79,8 @@ function PreferredTime({ booking, saved }: { booking: Booking; saved: () => void
   const [end, setEnd] = useState(hasFuture ? indiaTime(booking.preferredEnd!) : booking.end)
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
+  const approved = booking.status === 'approved' && booking.resourceRate != null
+  const [automatic, setAutomatic] = useState(approved && (!booking.preferredStart || !!booking.autoMove))
 
   useEffect(() => {
     const controller = new AbortController()
@@ -96,21 +98,26 @@ function PreferredTime({ booking, saved }: { booking: Booking; saved: () => void
 
   const first = slots.find(s => s.label === start && s.day === date)
   const last = slots.find(s => s.end_label === end && s.day === date)
+  const tooLong = automatic && durationHours(start, end) > durationHours(booking.start, booking.end)
   async function save(clear: boolean) {
-    if (busy || (!clear && (!first || !last || start >= end))) return
+    if (busy || (!clear && (!first || !last || start >= end || tooLong))) return
     setBusy(true)
     setError('')
     try {
-      const { error } = await createClient().rpc('save_repair_preference', {
+      const { error } = await createClient().rpc('set_repair_preference', {
+        p_automatic: !clear && automatic, p_rate: booking.resourceRate ?? null,
         p_booking_id: booking.id, p_start: clear ? null : first!.starts_at, p_end: clear ? null : last!.ends_at,
       })
       if (error) {
         setError(error.code === '23P01' ? 'This time conflicts with a booking or service window. Choose another time.'
+          : error.code === 'P0001' ? 'The hourly rate changed. Refresh My bookings to review the new rate.'
           : error.code === '22023' ? 'Choose a different future time within the session limit.'
           : 'The booking or repair status may have changed. Refresh My bookings to check.')
         return
       }
-      toast.success(clear ? 'Preferred time cleared' : 'Time saved. Confirm availability after repair.')
+      toast.success(clear ? 'Preferred time cleared' : automatic
+        ? 'Priority move requested. We’ll notify you when repairs finish.'
+        : 'Time saved. Confirm availability after repair.')
       saved()
     } catch {
       setError('Unable to confirm the save. Refresh My bookings before trying again.')
@@ -119,7 +126,19 @@ function PreferredTime({ booking, saved }: { booking: Booking; saved: () => void
     }
   }
   return <form className="grid min-w-0 grid-cols-1 gap-4" onSubmit={e => { e.preventDefault(); void save(false) }}>
-    <p className="rounded-lg bg-canvas p-3">This saves a preference only. After the repair notice, review availability and submit the change. Your original booking stays in place.</p>
+    <div className="rounded-lg bg-canvas p-3">
+      {approved && <label className="flex min-h-10 items-start gap-2 font-semibold">
+        <input type="checkbox" className="mt-1 size-4 shrink-0 accent-teal" checked={automatic}
+          disabled={busy} onChange={event => setAutomatic(event.target.checked)} aria-describedby="move-help" />
+        Automatically move my booking after repair
+      </label>}
+      <p id="move-help" className="text-sm leading-5" aria-live="polite">
+        {automatic
+          ? <>We’ll try this exact time before waiting-list offers, in order of original confirmation. Success releases your old slot even if repairs finish early. Otherwise your booking stays unchanged.
+              <span className="mt-1 block font-medium">{formatPrice(booking.resourceRate!)} · Any increase requires your review.</span></>
+          : 'This saves a preference only. After repairs, review availability and submit the change yourself.'}
+      </p>
+    </div>
     <label className="grid min-w-0 gap-1">Preferred date (IST)
       <Input required type="date" min={indiaDate()} value={date} onChange={e => setDate(e.target.value)} disabled={busy} />
     </label>
@@ -137,9 +156,10 @@ function PreferredTime({ booking, saved }: { booking: Booking; saved: () => void
         </NativeSelect>
       </label>
     </div>
+    {tooLong && <p role="alert" className="text-status-rejected">Choose a time within your approved duration or turn off automatic rescheduling to request a longer session.</p>}
     {error && <p role="alert" className="text-status-rejected">{error}</p>}
-    <Button type="submit" disabled={busy || !first || !last || start >= end}>
-      <CalendarClock aria-hidden />{busy ? 'Saving…' : 'Save preferred time'}
+    <Button type="submit" disabled={busy || !first || !last || start >= end || tooLong}>
+      <CalendarClock aria-hidden />{busy ? 'Saving…' : automatic ? 'Request automatic move' : 'Save preferred time'}
     </Button>
     {booking.preferredStart && <Button type="button" disabled={busy} variant="outline" onClick={() => void save(true)}>Clear preference</Button>}
   </form>

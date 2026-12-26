@@ -74,11 +74,15 @@ For deployment, apply the three operations migrations in order and check the mig
 
 - At return, selecting Damaged preselects Place under maintenance. Confirming with this selected saves the inspection and blocks bookings in one transaction. If damage was reported by either party, the manager can also start maintenance later under Returns confirmed.
 - The dashboard and Handover → Under maintenance show outstanding work. Only the assigned active manager can record a repair. Complete repair requires a summary and a safety check. The student can read the summary, so omit private service and staff details.
-- Holds have no expiry. Existing reservations stay on file, cancellation and returns remain possible, and unusable live offers go back into the queue. Affected borrowers receive in-app updates. A missed session is not automatically extended or rebooked.
+- Holds have no expiry. Existing reservations stay on file, cancellation and returns remain possible, and unusable live offers go back into the queue. Affected borrowers receive in-app updates. Missed sessions are never extended. Only students who request an automatic move can be rebooked automatically.
 - Each return has one repair cycle. Clearing one hold preserves other open repairs, listing settings, scheduled servicing and incident restrictions. Use the incident workflow separately for investigations.
 
 ## Moving a booking affected by repair
 
-In My bookings, use Reschedule to save a preferred time during repair. It does not reserve equipment. After the repair notification, use Review preferred time to check availability and submit the change. A session missed during repair can still be moved or cancelled.
+In My bookings → Reschedule, choose a preferred time in IST. For a confirmed booking, select Request automatic move to authorize one attempt when the last repair closes. This replaces the original time even if the repair finishes early. Students can edit or clear the request during repair. Turning off automatic moves saves a manual preference. Older preferences and pending requests stay manual.
+
+Before waiting-list offers resume, the system tries exact times in order of original confirmation, breaking ties by creation time and booking ID. A move keeps the approval and reference, releases the old slot and resets the start reminder. The new session must be no longer than the approved one. The system rechecks the displayed hourly rate, membership, training, operating hours, other sessions, holds and service windows. A pending replacement takes precedence.
+
+Students receive a result in My bookings and should update any exported calendar entry. Managers receive a summary. If a move fails, the original stays on file. Use Review preferred time or Reschedule to submit a change manually. A session missed during repair can still be moved or cancelled.
 
 Find alternatives compares up to 50 listed resources at the same institution, prioritizing the same category and time. Students should check that the equipment is suitable, review costs and confirm eligibility again. Previously approved sessions remain approved until the replacement is confirmed. Declining or withdrawing a change preserves the original. Checking out or cancelling the original withdraws the outstanding replacement. Pending requests have no guaranteed slot and follow the normal replacement rules.
