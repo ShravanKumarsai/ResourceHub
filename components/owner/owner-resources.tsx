@@ -177,20 +177,20 @@ export function OwnerResources({ resources }: { resources: Resource[] }) {
                     <Link className="self-center text-sm font-medium text-teal underline underline-offset-4 sm:flex-1"
                       href={`/owner/handover?review=repairs&resourceId=${r.id}`}>Manage repairs</Link>
                   ) : <>
-                  <label htmlFor={`avail-${r.id}`} className="sr-only">Availability for {r.name}</label>
-                  <NativeSelect
-                    id={`avail-${r.id}`}
-                    value={r.availability}
-                    disabled={updating !== null || Boolean(r.archivedAt)}
-                    onChange={(e) => update(r.id, { availability: e.target.value as Availability })}
-                    className="sm:flex-1"
-                  >
-                    {(Object.keys(AVAILABILITY_LABEL) as Availability[]).map((a) => (
-                      <option key={a} value={a}>
-                        {AVAILABILITY_LABEL[a]}
-                      </option>
-                    ))}
-                  </NativeSelect>
+                    <label htmlFor={`avail-${r.id}`} className="sr-only">Availability for {r.name}</label>
+                    <NativeSelect
+                      id={`avail-${r.id}`}
+                      value={r.availability}
+                      disabled={updating !== null || Boolean(r.archivedAt)}
+                      onChange={(e) => update(r.id, { availability: e.target.value as Availability })}
+                      className="sm:flex-1"
+                    >
+                      {(Object.keys(AVAILABILITY_LABEL) as Availability[]).map((a) => (
+                        <option key={a} value={a}>
+                          {AVAILABILITY_LABEL[a]}
+                        </option>
+                      ))}
+                    </NativeSelect>
                   </>}
 
                   <div className="flex gap-2 sm:w-[220px]">

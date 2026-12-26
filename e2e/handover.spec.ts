@@ -104,6 +104,13 @@ test('a stale checkout stays open with an error and the actual loan can be retur
     await expect(record.getByText(/Under maintenance ·/)).toBeVisible()
     await page.reload()
     await expect(receipt.getByText(/Under maintenance ·/)).toBeVisible()
+    const resourceId = process.env.RH_TEST_HANDOVER_RESOURCE
+    if (resourceId) {
+      await page.goto('/student/explore/' + resourceId)
+      await expect(page.getByText(/New bookings and checkout are paused/)).toBeVisible()
+      await expect(page.getByRole('form', { name: 'Booking request' })).toHaveCount(0)
+      await expect(page.getByRole('button', { name: /^Open .*Select start time/ })).toHaveCount(0)
+    }
     await manager.goto('/owner/dashboard')
     await manager.getByRole('link', { name: /Review repairs/ }).click()
     await record.getByRole('button', { name: 'Complete repair' }).click()
@@ -119,7 +126,11 @@ test('a stale checkout stays open with an error and the actual loan can be retur
     await manager.getByRole('button', { name: 'Returns confirmed' }).click()
     await expect(record.getByText(/Repair completed ·/)).toBeVisible()
     await expect(record.getByRole('button', { name: 'Start maintenance' })).toHaveCount(0)
-    await page.reload()
+    if (resourceId) {
+      await page.reload()
+      await expect(page.getByRole('form', { name: 'Booking request' })).toBeVisible()
+    }
+    await page.goto('/student/handover')
     await expect(receipt.getByText('Housing replaced and operation tested.')).toBeVisible()
     await manager.close()
   }
