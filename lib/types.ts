@@ -21,6 +21,7 @@ export interface Spec {
 }
 
 export interface Resource {
+  underRepair?: boolean
   id: string
   institutionId?: string
   ownerMembershipId?: string
@@ -96,6 +97,7 @@ export interface ConditionReport {
 }
 
 export interface Booking {
+  underRepair?: boolean
   id: string
   resourceId: string
   institutionId?: string

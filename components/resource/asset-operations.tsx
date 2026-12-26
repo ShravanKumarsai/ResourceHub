@@ -109,7 +109,7 @@ export function AssetOperations({id,initial,owner=false}:{id:string;initial:Oper
       </section>
       <section className="min-w-0 space-y-4">
         <h2 className="flex items-center gap-2 font-semibold"><Wrench size={18} aria-hidden/>Maintenance</h2>
-        <p>Block new reservations for servicing. Times use your device’s local zone. Resolve existing reservations before scheduling.</p>
+        <p>Use IST for planned servicing. Resolve existing reservations before scheduling. For damage with no known repair date, start maintenance from the confirmed return in Handover.</p>
         <form className="grid min-w-0 gap-3" onSubmit={e=>submit(e,'schedule')}>
           <label>Start (IST)<Input type="datetime-local" name="start" required/></label>
           <label>End (IST)<Input type="datetime-local" name="end" required/></label>

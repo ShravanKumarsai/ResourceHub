@@ -7,6 +7,7 @@ on:
       - 'app/*/handover/**'
       - 'components/app/*handover*'
       - 'components/app/inspection-dialog.tsx'
+      - 'components/app/repair-dialog.tsx'
       - 'components/app/condition-dialog.tsx'
       - 'e2e/handover*'
       - 'supabase/migrations/**'

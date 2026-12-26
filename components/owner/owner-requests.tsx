@@ -61,7 +61,7 @@ async function loadOwnerBookingData() {
 
   const { data: ownedResources, error: resourceError } = await supabase
     .from('resources')
-    .select('id, name')
+    .select('id, name, under_repair')
     .eq('owner_user_id', userData.user.id)
 
   if (resourceError) throw resourceError
@@ -91,6 +91,7 @@ async function loadOwnerBookingData() {
   if (profileResult.error) throw profileResult.error
   if (requesterIdentityResult.error) throw requesterIdentityResult.error
 
+  const repairs = new Set((ownedResources ?? []).filter(row => row.under_repair).map(row => row.id))
   const resourceNames = Object.fromEntries((ownedResources ?? []).map((resource) => [resource.id, resource.name]))
   const requesterIdentities = Object.fromEntries(
     (requesterIdentityResult.data ?? []).map((identity) => [
@@ -107,6 +108,7 @@ async function loadOwnerBookingData() {
     const mapped: Booking = {
       id: booking.id,
       resourceId: booking.resource_id,
+      underRepair: repairs.has(booking.resource_id),
       requesterId: booking.requester_user_id,
       requesterName:
         requesterIdentities[booking.requester_user_id]?.name ?? requesterNames[booking.requester_user_id] ?? 'Student',
@@ -221,6 +223,7 @@ function RequestCard({
           </div>
         </div>
 
+        {booking.underRepair && <p className="bg-status-pending-bg px-5 py-3 text-sm text-status-pending">Under maintenance. Approval is paused until the manager completes repairs.</p>}
         {started ? (
           <p className="mx-5 mb-4 text-status-pending text-sm">The start time has passed. You can still decline this request.</p>
         ) : conflicts.length ? (
@@ -250,7 +253,7 @@ function RequestCard({
               <Button type="button" variant="outline" onClick={() => void onReview('rejected', note)} disabled={reviewing}>
                 {reviewing ? 'Saving…' : 'Reject'}
               </Button>
-              <Button type="button" onClick={() => void onReview('approved', note)} disabled={reviewing || started || conflicts.length > 0}>
+              <Button type="button" onClick={() => void onReview('approved', note)} disabled={reviewing || booking.underRepair || started || conflicts.length > 0}>
                 {reviewing ? 'Saving…' : 'Approve'}
               </Button>
             </div>
@@ -317,7 +320,7 @@ function RequestCard({
             <Button type="button" variant="outline" onClick={() => void onReview('rejected', note)} disabled={reviewing}>
               Decline
             </Button>
-            <Button type="button" onClick={() => void onReview('approved', note)} disabled={reviewing || started || conflicts.length > 0}>
+            <Button type="button" onClick={() => void onReview('approved', note)} disabled={reviewing || booking.underRepair || started || conflicts.length > 0}>
               Approve request
             </Button>
           </DialogFooter>

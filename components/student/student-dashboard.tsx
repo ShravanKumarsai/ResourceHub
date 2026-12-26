@@ -27,7 +27,7 @@ export async function StudentDashboard() {
     supabase.from('profiles').select('display_name').eq('id', user.id).maybeSingle(),
     supabase
       .from('bookings')
-      .select('id, status, starts_at, ends_at, resources(name, location)')
+      .select('id, status, starts_at, ends_at, resources(name, location, under_repair)')
       .eq('requester_user_id', user.id)
       .in('status', ['approved', 'pending', 'in_use'])
       .order('starts_at', { ascending: true }),
@@ -38,7 +38,7 @@ export async function StudentDashboard() {
       .neq('status', 'resolved'),
     supabase
       .from('resources')
-      .select('id, name, category, location, availability, listed')
+      .select('id, name, category, location, availability, under_repair, listed')
       .eq('listed', true)
       .order('created_at', { ascending: false })
       .limit(3),
@@ -57,7 +57,8 @@ export async function StudentDashboard() {
     .filter((booking) => ['approved', 'pending', 'in_use'].includes(booking.status))
     .sort((a, b) => new Date(a.starts_at).getTime() - new Date(b.starts_at).getTime())
   const nextSession = upcoming.find(b => b.status === "in_use") ?? upcoming.find((booking) => booking.status === 'approved' || booking.status === 'in_use')
-  const action = nextSession && handoverAction(nextSession.status, nextSession.starts_at, nextSession.ends_at, now.getTime())
+  const paused = nextSession?.status === 'approved' && (nextSession.resources as { under_repair?: boolean } | null)?.under_repair
+  const action = nextSession && !paused && handoverAction(nextSession.status, nextSession.starts_at, nextSession.ends_at, now.getTime())
   const pendingCount = bookings.filter((booking) => booking.status === 'pending').length
   const activeCount = bookings.filter((booking) => booking.status === 'in_use').length
   const openIncidents = incidentsResult.count ?? 0
@@ -137,6 +138,7 @@ export async function StudentDashboard() {
               <p className="text-xs font-semibold tracking-[0.08em] text-white/70 uppercase">{nextSession.status === 'in_use' ? 'In use' : 'Next session'}</p>
               <h2 className="mt-2 text-lg font-semibold text-white">{(nextSession.resources as { name?: string } | null)?.name ?? 'Resource'}</h2>
               <p className="mt-1 text-sm text-white/80">{formatDateOnly(nextSession.starts_at)}, {indiaTime(nextSession.starts_at)}–{indiaTime(nextSession.ends_at)} IST</p>
+              {paused && <p className="mt-2 text-sm text-white">Under maintenance · Checkout paused</p>}
               <Link href={action === 'return' || action === 'checkout' ? `/student/handover#booking-${nextSession.id}` : '/student/bookings'} className="mt-4 inline-flex h-9 items-center gap-2 rounded-lg bg-white px-3.5 text-sm font-medium text-navy hover:bg-white/90">
                 {action === 'return' ? 'Return resource' : action === 'checkout' ? 'Check out' : 'View booking'}
                 <ArrowRight className="size-4" aria-hidden="true" />
@@ -169,7 +171,7 @@ export async function StudentDashboard() {
                 <p className="text-ink-muted text-xs uppercase tracking-[0.08em]">{resource.category}</p>
                 <h3 className="mt-2 text-base font-semibold">{resource.name}</h3>
                 <p className="text-ink-muted mt-1 text-sm">{resource.location}</p>
-                <AvailabilityBadge availability={resource.availability as Availability} className="mt-2" />
+                <AvailabilityBadge underRepair={resource.under_repair} availability={resource.availability as Availability} className="mt-2" />
               </Link>
             ))}
           </div>

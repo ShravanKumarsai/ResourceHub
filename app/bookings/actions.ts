@@ -9,7 +9,7 @@ const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3
 
 function toRpcErrorMessage(error: { message?: string; code?: string }) {
   const message = error?.message ?? ''
-  if (message === 'Maintenance is scheduled for this time.') return 'Maintenance is scheduled for this time. Choose another slot.'
+  if (message === 'Maintenance is scheduled for this time.') return 'This resource is under maintenance for the selected time. Check the schedule for updates.'
   if (message === 'Safety clearance required.') return 'Safety clearance required. Contact the equipment manager before booking.'
   if (message === 'This time is held for a waiting-list offer.') return 'This time is held for a waiting-list offer. Choose another slot.'
   if (message === 'Outside booking hours.') return 'The schedule has changed. Refresh to see the new opening hours.'
@@ -323,6 +323,9 @@ export async function recordBookingCondition(input: {
   if (error) {
     if (error.code === '55000' || error.code === '23505') {
       return { error: 'The booking has changed. Close this form and refresh to see its current status.' }
+    }
+    if (error.message === 'Maintenance is scheduled for this time.') {
+      return { error: 'Checkout paused for maintenance. Check My bookings for updates.' }
     }
     if (error.message === 'Safety clearance required.') {
       return { error: 'Ask your resource manager to confirm safety clearance before checkout.' }

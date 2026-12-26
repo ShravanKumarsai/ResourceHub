@@ -70,7 +70,8 @@ const AVAILABILITY_TONE: Record<Availability, Tone> = {
   unavailable: 'rejected',
 }
 
-export function AvailabilityBadge({ availability, className }: { availability: Availability; className?: string }) {
+export function AvailabilityBadge({ availability, underRepair, className }: { availability: Availability; underRepair?: boolean; className?: string }) {
+  if (underRepair) return <Badge tone="pending" className={className}>Under maintenance</Badge>
   return (
     <Badge tone={AVAILABILITY_TONE[availability]} className={className}>
       {AVAILABILITY_LABEL[availability]}

@@ -42,6 +42,7 @@ execFileSync('docker', ['exec','-i','supabase_db_ResourceHub-improved','psql','-
     commit;
   `,
 })
+env.RH_TEST_HANDOVER_RESOURCE = resource
 for (const [name, value] of Object.entries(env)) {
   if (!value) throw Error('Missing local setting ' + name)
   appendFileSync(process.env.GITHUB_ENV, name + '=' + value + '\n')

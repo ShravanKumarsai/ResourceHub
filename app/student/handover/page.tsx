@@ -9,6 +9,9 @@ import type { ConditionRating } from '@/lib/types'
 export const metadata: Metadata = { title: 'Collect & return' }
 
 type Receipt = {
+  repair_started_at: string | null
+  repair_finished_at: string | null
+  repair_summary: string | null
   booking_id: string
   checkout_verified_at: string | null
   checkout_rating: ConditionRating | null
@@ -28,13 +31,13 @@ export default async function Page() {
   // Keep outstanding returns independent of the history limit and of the scheduled end.
   const [active, recent] = await Promise.all([
     supabase.from('bookings')
-      .select('id, institution_id, requester_user_id, starts_at, ends_at, status, resources(name), loan:handover_records!handover_records_booking_id_fkey(checked_out_at, check_in_deadline, checkout_verified_at, checkout_rating, checkout_notes)')
+      .select('id, institution_id, requester_user_id, starts_at, ends_at, status, resources(name, under_repair), loan:handover_records!handover_records_booking_id_fkey(checked_out_at, check_in_deadline, checkout_verified_at, checkout_rating, checkout_notes)')
       .eq('requester_user_id', user.id)
       .or(`status.eq.in_use,and(status.eq.approved,ends_at.gt.${now.toISOString()})`)
       .order('starts_at')
       .overrideTypes<Session[], { merge: false }>(),
     supabase.from('handover_records')
-      .select('booking_id, checked_in_at, returned_on_time, checkout_verified_at, checkout_rating, checkout_notes, return_confirmed_at, return_rating, return_notes, resources(name), report:condition_reports!handover_records_check_in_report_id_fkey(rating, notes)')
+      .select('booking_id, checked_in_at, returned_on_time, checkout_verified_at, checkout_rating, checkout_notes, return_confirmed_at, return_rating, return_notes, repair_started_at, repair_finished_at, repair_summary, resources(name), report:condition_reports!handover_records_check_in_report_id_fkey(rating, notes)')
       .eq('student_user_id', user.id)
       .not('checked_in_at', 'is', null)
       .order('checked_in_at', { ascending: false })
@@ -63,6 +66,10 @@ export default async function Page() {
                       {row.return_confirmed_at && row.return_rating ? <>
                         <p className="font-semibold">Return confirmed · {CONDITION_LABEL[row.return_rating]} · {formatDateTime(row.return_confirmed_at)}</p>
                         {row.return_notes && <p className="whitespace-pre-wrap">{row.return_notes}</p>}
+                        {row.repair_started_at && <p className="font-medium">{row.repair_finished_at
+                          ? 'Repair completed · ' + formatDateTime(row.repair_finished_at)
+                          : 'Under maintenance · ' + formatDateTime(row.repair_started_at)}</p>}
+                        {row.repair_summary && <p className="whitespace-pre-wrap">{row.repair_summary}</p>}
                         {row.report && row.report.rating !== row.return_rating && <p>The manager recorded a different condition. Contact them if you have questions.</p>}
                       </> : <p>Awaiting manager confirmation. Your return time is already recorded.</p>}
                     </div>
