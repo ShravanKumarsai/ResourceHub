@@ -97,6 +97,10 @@ export interface ConditionReport {
 }
 
 export interface Booking {
+  disruptedAt?: string | null
+  preferredStart?: string | null
+  preferredEnd?: string | null
+  replaces?: string | null
   underRepair?: boolean
   id: string
   resourceId: string

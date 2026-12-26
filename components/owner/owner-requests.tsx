@@ -72,7 +72,7 @@ async function loadOwnerBookingData() {
 
   const { data: bookingsData, error: bookingsError } = await supabase
     .from('bookings')
-    .select('id, resource_id, requester_user_id, starts_at, ends_at, status, purpose, created_at, decision_note')
+    .select('id, resource_id, requester_user_id, starts_at, ends_at, status, purpose, created_at, decision_note, replaces_booking_id')
     .in('resource_id', resourceIds)
     .order('starts_at', { ascending: false })
 
@@ -108,6 +108,7 @@ async function loadOwnerBookingData() {
     const mapped: Booking = {
       id: booking.id,
       resourceId: booking.resource_id,
+      replaces: booking.replaces_booking_id,
       underRepair: repairs.has(booking.resource_id),
       requesterId: booking.requester_user_id,
       requesterName:
@@ -223,6 +224,7 @@ function RequestCard({
           </div>
         </div>
 
+        {booking.replaces && <p className="bg-teal-soft px-5 py-3 text-sm">Maintenance replacement. Approving releases the original booking. Declining leaves it unchanged.</p>}
         {booking.underRepair && <p className="bg-status-pending-bg px-5 py-3 text-sm text-status-pending">Under maintenance. Approval is paused until the manager completes repairs.</p>}
         {started ? (
           <p className="mx-5 mb-4 text-status-pending text-sm">The start time has passed. You can still decline this request.</p>

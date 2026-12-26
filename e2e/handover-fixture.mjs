@@ -12,6 +12,8 @@ const env = {
   NEXT_PUBLIC_SUPABASE_URL: url,
   NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: local.ANON_KEY,
   RH_TEST_HANDOVER_BOOKING: randomUUID(),
+  RH_TEST_DISRUPTED: randomUUID(),
+  RH_TEST_PREFERRED: randomUUID(),
 }
 const ids = {}
 for (const role of ['STUDENT', 'OWNER', 'ADMIN']) {
@@ -39,6 +41,13 @@ execFileSync('docker', ['exec','-i','supabase_db_ResourceHub-improved','psql','-
       values ('${resource}','${institution}','${owner}','${ids.OWNER}','Test microscope','Equipment','Lab 1','Test microscope for the local handover test.','owner',true);
     insert into public.bookings (id,institution_id,resource_id,requester_membership_id,requester_user_id,starts_at,ends_at,purpose,status)
       values ('${env.RH_TEST_HANDOVER_BOOKING}','${institution}','${resource}','${student}','${ids.STUDENT}',now()-interval '10 minutes',now()+interval '40 minutes','Local handover check','approved');
+    insert into public.resources (id,institution_id,owner_membership_id,owner_user_id,name,category,location,description,approval_mode,listed)
+      values ('${randomUUID()}','${institution}','${owner}','${ids.OWNER}','Alternative microscope','Equipment','Lab 2','Second microscope for maintenance transfers.','automatic',true);
+    insert into public.bookings (id,institution_id,resource_id,requester_membership_id,requester_user_id,starts_at,ends_at,purpose,status)
+      select id::uuid,'${institution}','${resource}','${student}','${ids.STUDENT}',
+        (current_date+d+time '10:00') at time zone 'Asia/Kolkata',(current_date+d+time '11:00') at time zone 'Asia/Kolkata',
+        'Original microscope session','approved'
+      from (values ('${env.RH_TEST_DISRUPTED}',4),('${env.RH_TEST_PREFERRED}',7)) v(id,d);
     commit;
   `,
 })

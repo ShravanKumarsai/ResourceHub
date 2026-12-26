@@ -97,6 +97,7 @@ export async function submitBookingRequest(input: {
   }
 
   if (!data) return { error: 'No reference returned. Check My bookings before trying again.' }
+  revalidatePath('/student/handover')
   revalidatePath('/student/bookings')
   revalidatePath('/student/dashboard')
   revalidatePath('/student/explore')
@@ -229,7 +230,7 @@ export async function cancelBookingRequest(bookingId: string) {
 
   const { data: booking, error: bookingError } = await supabase
     .from('bookings')
-    .select('id, requester_user_id, status, starts_at')
+    .select('id, requester_user_id, status, starts_at, disrupted_at, replaces_booking_id')
     .eq('id', bookingId)
     .maybeSingle()
 
@@ -238,7 +239,9 @@ export async function cancelBookingRequest(bookingId: string) {
     throw new Error('You can only cancel your own bookings.')
   }
 
-  if (!['pending', 'approved'].includes(booking.status) || Date.parse(booking.starts_at) <= Date.now()) {
+  if (!['pending', 'approved'].includes(booking.status) ||
+    (Date.parse(booking.starts_at) <= Date.now() && !booking.disrupted_at &&
+      !(booking.status === 'pending' && booking.replaces_booking_id))) {
     return { error: 'Only upcoming requests and approved bookings can be cancelled.' }
   }
 
@@ -247,6 +250,7 @@ export async function cancelBookingRequest(bookingId: string) {
     return { error: toRpcErrorMessage(error) }
   }
 
+  revalidatePath('/student/handover')
   revalidatePath('/student/bookings')
   revalidatePath('/student/dashboard')
   return { ok: true }

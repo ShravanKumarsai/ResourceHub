@@ -731,7 +731,7 @@ SELECT ok(
   position(
     'pg_advisory_xact_lock'
     IN pg_catalog.pg_get_functiondef(
-      'resourcehub_private.create_resource_booking(uuid,timestamp with time zone,timestamp with time zone,text,uuid)'::regprocedure
+      'resourcehub_private.create_resource_booking(uuid,timestamp with time zone,timestamp with time zone,text,uuid,uuid)'::regprocedure
     )
   ) > 0,
   'Per-user booking checks retain transaction-scoped serialization'
@@ -740,7 +740,7 @@ SELECT ok(
   position(
     'resource-booking:'
     IN pg_catalog.pg_get_functiondef(
-      'resourcehub_private.create_resource_booking(uuid,timestamp with time zone,timestamp with time zone,text,uuid)'::regprocedure
+      'resourcehub_private.create_resource_booking(uuid,timestamp with time zone,timestamp with time zone,text,uuid,uuid)'::regprocedure
     )
   ) > 0
   AND position(

@@ -1,6 +1,7 @@
 'use client'
 
 import { RouteLink as Link } from '@/components/ui/route-link'
+import { BookingChange, moveLink } from './booking-change'
 import { CalendarActions } from './student-bookings-calendar'
 import { useEffect, useMemo, useState } from 'react'
 import { CalendarX } from 'lucide-react'
@@ -55,7 +56,7 @@ async function loadStudentBookingData() {
 
   const [{ data: bookingsData, error: bookingsError }, waitingResult, profileResult] = await Promise.all([
     supabase.from('bookings')
-      .select('id, resource_id, requester_user_id, starts_at, ends_at, status, purpose, created_at, decision_note')
+      .select('id, resource_id, requester_user_id, starts_at, ends_at, status, purpose, created_at, decision_note, disrupted_at, preferred_start, preferred_end, replaces_booking_id')
       .eq('requester_user_id', userData.user.id)
       .order('starts_at', { ascending: false }),
     supabase.rpc('list_my_resource_waiting_list'),
@@ -129,6 +130,10 @@ async function loadStudentBookingData() {
     const mapped: Booking = {
       id: booking.id,
       resourceId: booking.resource_id,
+      disruptedAt: booking.disrupted_at,
+      preferredStart: booking.preferred_start,
+      preferredEnd: booking.preferred_end,
+      replaces: booking.replaces_booking_id,
       underRepair: repairs.has(booking.resource_id),
       requesterId: booking.requester_user_id,
       requesterName: displayName,
@@ -170,6 +175,7 @@ async function loadStudentBookingData() {
 }
 
 export function StudentBookings() {
+  const [change, setChange] = useState<{ booking: Booking; mode: 'time' | 'resource' } | null>(null)
   const [bookings, setBookings] = useState<Booking[]>([])
   const [waitingList, setWaitingList] = useState<QueuedSlot[]>([])
   const [times, setTimes] = useState<BookingTimes>({})
@@ -183,6 +189,7 @@ export function StudentBookings() {
   const [refreshKey, setRefreshKey] = useState(0)
   const [now, setNow] = useState(Date.now)
   const today = indiaDate(now)
+  const replacements = new Map(bookings.filter(b => b.replaces && b.status === 'pending').map(b => [b.replaces, b]))
   const queued = waitingList.filter((entry) =>
     (!entry.expires || Date.parse(entry.expires) > now) && ['waiting', 'offered'].includes(entry.status) && Date.parse(`${entry.date}T${entry.start}:00+05:30`) > now,
   )
@@ -260,6 +267,7 @@ export function StudentBookings() {
       const result = await cancelBookingRequest(bookingId)
       if (result.error !== undefined) throw new Error(result.error)
       setBookings((current) => current.map((booking) => booking.id === bookingId ? { ...booking, status: 'cancelled' } : booking))
+      setRefreshKey(key => key + 1)
       toast.success('Booking cancelled')
     } catch (cancelError) {
       toast.error(cancelError instanceof Error ? cancelError.message : 'Could not cancel this booking.')
@@ -295,6 +303,8 @@ export function StudentBookings() {
         }
       />
 
+      {change && <BookingChange booking={change.booking} initial={change.mode} name={resourceNames[change.booking.resourceId] ?? 'Resource'}
+        close={() => setChange(null)} saved={() => { setChange(null); setRefreshKey(key => key + 1) }} />}
       <div className="surface-panel p-4">
         <div className="flex flex-col gap-3 xl:flex-row xl:items-center xl:justify-between">
           <div className="flex flex-wrap gap-2" role="group" aria-label="Filter by status">
@@ -344,12 +354,29 @@ export function StudentBookings() {
             resourceNameMap={resourceNames}
             renderActions={(b) => {
               const time = times[b.id]
-              const paused = b.underRepair && (b.status === 'pending' || b.status === 'approved') && time && Date.parse(time.end) > now
+              const active = b.status === 'pending' || b.status === 'approved'
+              const paused = active && b.underRepair && (b.disruptedAt || (time && Date.parse(time.end) > now))
+              const replacement = replacements.get(b.id)
+              const moving = b.status === 'pending' && !!b.replaces
+              const disrupted = active && !!b.disruptedAt && !moving && !replacement
+              const preference = b.preferredStart && b.preferredEnd && Date.parse(b.preferredStart) > now
+                ? { date: indiaDate(b.preferredStart), start: indiaTime(b.preferredStart), end: indiaTime(b.preferredEnd) }
+                : undefined
               const action = !paused && time && handoverAction(b.status, time.start, time.end, now)
-              const cancellable = time && (b.status === 'pending' || b.status === 'approved') && Date.parse(time.start) > now
+              const cancellable = active && !replacement && (moving || disrupted || (time && Date.parse(time.start) > now))
               return (
                 <>
                   {paused && <p className="max-w-xs text-sm font-medium text-status-pending">Under maintenance · Bookings and checkout paused</p>}
+                  {replacement && <p className="max-w-xs text-sm text-status-pending">Waiting for approval of {resourceNames[replacement.resourceId] ?? 'your replacement'}. Your original booking stays in place. Checking out the original withdraws the change.</p>}
+                  {moving && <p className="max-w-xs text-sm">Replacement request · Your original booking stays until approval.</p>}
+                  {disrupted && <>
+                    {preference && <p className="w-full text-sm sm:text-right">Preferred · {formatDate(preference.date)}, {preference.start}–{preference.end} IST · Unreserved</p>}
+                    {paused ? <Button size="sm" variant="outline" onClick={() => setChange({ booking: b, mode: 'time' })}>
+                      {preference ? 'Change preferred time' : 'Reschedule'}
+                    </Button> : <Link className={buttonVariants({ variant: 'outline', size: 'sm' })}
+                      href={moveLink(b, b.resourceId, preference)}>{preference ? 'Review preferred time' : 'Reschedule'}</Link>}
+                    <Button size="sm" onClick={() => setChange({ booking: b, mode: 'resource' })}>Find alternatives</Button>
+                  </>}
                   {b.decisionNote ? (
                     <p className="text-ink-muted max-w-xs text-xs sm:text-right">Owner note: {b.decisionNote}</p>
                   ) : null}
@@ -361,19 +388,19 @@ export function StudentBookings() {
                   {!paused && time && b.status === 'approved' && Date.parse(time.end) > now && (
                     <CalendarActions id={b.id} title={resourceNames[b.resourceId] ?? 'ResourceHub session'} {...time} />
                   )}
-                  {!paused && cancellable && (
+                  {!paused && !disrupted && !moving && cancellable && (
                     <Link className={buttonVariants({variant:'outline',size:'sm'})}
                       href={`/student/explore/${b.resourceId}?replace=${b.id}#booking`}>Reschedule</Link>
                   )}
                   {cancellable ? (
                     <ConfirmAction
-                      title="Cancel this booking?"
-                      description={`${resourceNames[b.resourceId] ?? 'Resource'} · ${formatDate(b.date)}, ${b.start}–${b.end} IST. Cancelling releases your request and cannot be undone.`}
-                      action="cancel booking"
+                      title={moving ? 'Withdraw replacement?' : 'Cancel this booking?'}
+                      description={moving ? 'Your original booking will stay in place.' : `${resourceNames[b.resourceId] ?? 'Resource'} · ${formatDate(b.date)}, ${b.start}–${b.end} IST. Cancelling releases your request and cannot be undone.`}
+                      action={moving ? 'withdraw' : 'cancel booking'}
                       disabled={cancelingId !== null}
                       onConfirm={() => void handleCancel(b.id)}
                     >
-                      {cancelingId === b.id ? 'Cancelling…' : 'Cancel booking'}
+                      {cancelingId === b.id ? 'Cancelling…' : moving ? 'Withdraw request' : 'Cancel booking'}
                     </ConfirmAction>
                   ) : null}
                 </>

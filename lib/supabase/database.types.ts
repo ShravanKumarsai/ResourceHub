@@ -198,7 +198,7 @@ export type Database = {
         Partial<{ user_id: string; resource_id: string; created_at: string }>
       >
       bookings: Table<
-        { id: string; institution_id: string; resource_id: string; requester_membership_id: string; requester_user_id: string; starts_at: string; ends_at: string; purpose: string; status: string; decision_note: string | null; reviewed_by: string | null; reviewed_at: string | null; cancelled_at: string | null; created_at: string; updated_at: string },
+        { disrupted_at: string | null; preferred_start: string | null; preferred_end: string | null; replaces_booking_id: string | null; id: string; institution_id: string; resource_id: string; requester_membership_id: string; requester_user_id: string; starts_at: string; ends_at: string; purpose: string; status: string; decision_note: string | null; reviewed_by: string | null; reviewed_at: string | null; cancelled_at: string | null; created_at: string; updated_at: string },
         { id?: string; institution_id: string; resource_id: string; requester_membership_id: string; requester_user_id: string; starts_at: string; ends_at: string; purpose: string; status?: string; decision_note?: string | null; reviewed_by?: string | null; reviewed_at?: string | null; cancelled_at?: string | null; created_at?: string; updated_at?: string },
         Partial<{ institution_id: string; resource_id: string; requester_membership_id: string; requester_user_id: string; starts_at: string; ends_at: string; purpose: string; status: string; decision_note: string | null; reviewed_by: string | null; reviewed_at: string | null; cancelled_at: string | null; updated_at: string }>
       >
@@ -277,6 +277,14 @@ export type Database = {
       resource_day_slots: {
         Args: { p_resource_id: string; p_day?: string }
         Returns: { zone: string; day: string; today: string; label: string; end_label: string; starts_at: string; ends_at: string; state: string }[]
+      }
+      repair_alternatives: {
+        Args: { p_booking_id: string }
+        Returns: { resource_id: string; name: string; category: string; location: string; hourly_rate: number; approval_mode: string; same_time: boolean; same_category: boolean; max_hours: number; training_required: boolean }[]
+      }
+      save_repair_preference: {
+        Args: { p_booking_id: string; p_start: string | null; p_end: string | null }
+        Returns: undefined
       }
       reschedule_resource_booking: { Args: { p_booking_id: string; p_resource_id: string; p_starts_at: string; p_ends_at: string; p_purpose: string }; Returns: string }
       request_weekly_sessions: { Args: {p_resource_id: string; p_starts_at: string; p_ends_at: string; p_purpose: string; p_keys: string[]}; Returns: string }
