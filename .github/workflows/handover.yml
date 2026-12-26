@@ -9,6 +9,8 @@ on:
       - 'components/app/inspection-dialog.tsx'
       - 'components/app/repair-dialog.tsx'
       - 'components/app/condition-dialog.tsx'
+      - 'components/student/*booking*'
+      - 'components/resource/booking-panel*'
       - 'e2e/handover*'
       - 'supabase/migrations/**'
       - '.github/workflows/handover.yml'

@@ -147,7 +147,7 @@ export function HandoverView({ sessions, initialTime }: { sessions: Session[] | 
                 </p>}
                 <p className="text-ink-muted mt-1 text-xs">Booking {row.id}</p>
               </div>
-              {held(row) ? <span className="rounded-lg bg-status-pending-bg p-2 text-sm text-status-pending">Under maintenance · Checkout paused</span> : action(row) !== 'upcoming' && (
+              {held(row) ? <RouteLink href="/student/bookings" className={buttonVariants({ variant: 'outline' })}>Change booking</RouteLink> : action(row) !== 'upcoming' && (
                 <Button onClick={() => setDialog(row)}>{row.status === 'in_use' ? 'Return resource' : 'Check out'}</Button>
               )}
             </li>
@@ -166,7 +166,7 @@ export function HandoverView({ sessions, initialTime }: { sessions: Session[] | 
       {sessions === null ? <p role="alert">Could not load your sessions. Refresh to try again.</p> : (
         <>
           {returns.length > 0 && <SectionCard title="To return" description="You can still record a return after the deadline.">{list(returns)}</SectionCard>}
-          {paused.length > 0 && <SectionCard title="Checkout paused" description="Your reservation stays on file. Check for a repair update before travelling.">{list(paused)}</SectionCard>}
+          {paused.length > 0 && <SectionCard title="Checkout paused" description="Under maintenance. Keep your reservation, choose another resource or save a new time.">{list(paused)}</SectionCard>}
           {ready.length > 0 && <SectionCard title="Ready for checkout">{list(ready)}</SectionCard>}
           {upcoming.length > 0 && <SectionCard title="Upcoming sessions" description="Checkout opens at the scheduled start and closes at the end.">{list(upcoming)}</SectionCard>}
           {!returns.length && !paused.length && !ready.length && !upcoming.length && (

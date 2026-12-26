@@ -38,6 +38,9 @@ function HandoverNotificationDetails({ details, recipientId }: { details: Json; 
 
   const isHandover = details.type === 'handover_summary'
   const student = details.studentId === recipientId
+  if (details.type === 'booking_moved') {
+    return <Link href="/owner/requests" className="mt-2 inline-flex text-sm font-medium underline">View requests</Link>
+  }
   if (details.type === 'repair_update') {
     return <Link href="/student/bookings" className="mt-2 inline-flex text-sm font-medium underline">View my bookings</Link>
   }

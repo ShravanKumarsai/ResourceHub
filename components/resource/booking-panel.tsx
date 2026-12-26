@@ -12,7 +12,8 @@ import { getBookingAvailability, joinWaitingListRequest, submitBookingRequest } 
 import { BookingStatusBadge } from '@/components/status-badge'
 import { Button, buttonVariants } from '@/components/ui/button'
 import { Textarea } from '@/components/ui/textarea'
-import { formatINR, formatDate, formatPrice } from '@/lib/format'
+import { createClient } from '@/lib/supabase/client'
+import { formatINR, formatDate, formatDateTime, formatPrice } from '@/lib/format'
 import type { Resource } from '@/lib/types'
 
 export function BookingPanel({ resource, bookingsHref }: { resource: Resource; bookingsHref: string }) {
@@ -23,6 +24,7 @@ export function BookingPanel({ resource, bookingsHref }: { resource: Resource; b
   const { date = '', start = '', end = '', zone = '' } = slot ?? {}
   const [weeks,setWeeks]=useState(1)
   const [party,setParty]=useState(1)
+  const [source, setSource] = useState<{ id: string; protected: boolean; start: string; name: string } | null>()
   const [purpose, setPurpose] = useState('')
   const [ack, setAck] = useState(false)
   const [submitted, setSubmitted] = useState<{ id: string; status: string | null } | null>(null)
@@ -37,7 +39,35 @@ export function BookingPanel({ resource, bookingsHref }: { resource: Resource; b
   } | null>(null)
   const idempotencyRequest = useRef<{ fingerprint: string; key: string; extraWeeks: string[] } | null>(null)
 
-  const unavailable = resource.availability === 'unavailable'
+  useEffect(() => {
+    if (!replaces) return
+    let active = true
+    setSource(undefined)
+    setPurpose('')
+    setAck(false)
+    async function load(id: string) {
+      const supabase = createClient()
+      const { data: { user } } = await supabase.auth.getUser()
+      if (!user) throw new Error()
+      const { data } = await supabase.from('bookings')
+        .select('id, resource_id, status, starts_at, purpose, disrupted_at, replaces_booking_id, resources(name)')
+        .eq('id', id).eq('requester_user_id', user.id).in('status', ['approved','pending'])
+        .maybeSingle()
+      if (!active) return
+      if (!data || (data.status === 'pending' && data.replaces_booking_id)
+        || (!data.disrupted_at && (data.resource_id !== resource.id || Date.parse(data.starts_at) <= Date.now()))) {
+        setSource(null)
+        return
+      }
+      setSource({ id, start: data.starts_at, name: (data.resources as { name?: string } | null)?.name ?? 'Original session',
+        protected: data.status === 'approved' && !!data.disrupted_at })
+      setPurpose(data.purpose)
+    }
+    void load(replaces).catch(() => { if (active) setSource(null) })
+    return () => { active = false }
+  }, [replaces, resource.id])
+
+  const unavailable = resource.availability === 'unavailable' || (!!replaces && source?.id !== replaces)
   const timeRange = slot?.range ?? null
   const duration = timeRange ? (Date.parse(timeRange.endsAt) - Date.parse(timeRange.startsAt)) / 3600000 : 0
 
@@ -149,6 +179,12 @@ export function BookingPanel({ resource, bookingsHref }: { resource: Resource; b
     }
   }
 
+  if (replaces && unavailable && !submitted && resource.availability !== 'unavailable') {
+    return <div id="booking" className="surface-panel p-5 text-sm" role="status">
+      {source === null ? <>This booking cannot be changed here. <Link className="underline" href={bookingsHref}>Check My bookings</Link></> : 'Checking your original booking…'}
+    </div>
+  }
+
   if (submitted) {
     return (
       <div className="surface-panel p-5" role="status">
@@ -165,6 +201,8 @@ export function BookingPanel({ resource, bookingsHref }: { resource: Resource; b
               ? `${resource.ownerName} will review your request. You will see the decision under My bookings.`
               : 'Open My bookings to check the current status of this request.'}
         </p>
+        {replaces && source?.protected && submitted.status === 'pending' && <p className="mt-3 text-sm">Your original booking stays in place until this replacement is approved.</p>}
+        {replaces && submitted.status === 'approved' && <p className="mt-3 text-sm">Your original booking has been released.</p>}
         {weeks>1 && <p className="mt-3 text-sm">{weeks} weekly sessions submitted. The first reference is below. Track each session in My bookings.</p>}
         <dl className="border-line-muted mt-4 space-y-2.5 border-t pt-4 text-sm">
           <div className="flex justify-between">
@@ -224,8 +262,10 @@ export function BookingPanel({ resource, bookingsHref }: { resource: Resource; b
       ) : null}
       {replaces && (
         <p className="bg-status-pending-bg text-status-pending mt-4 rounded-lg p-3 text-sm">
-          Changing booking {replaces.slice(0,8)}. Submitting replaces the original session and releases its time.
-          {resource.approval === 'Owner approval' && ' The new request needs fresh approval.'}{' '}
+          {source && <strong className="mb-1 block">{source.name} · {formatDateTime(source.start)}</strong>}
+          {source?.protected
+            ? 'Your original booking stays in place until the replacement is confirmed.'
+            : 'Submitting releases your original slot. A new request may need approval.'}{' '}
           <Link className="underline" href={bookingsHref}>Keep original</Link>
         </p>
       )}
@@ -348,7 +388,9 @@ export function BookingPanel({ resource, bookingsHref }: { resource: Resource; b
           pendingLabel={checking ? 'Checking availability…' : 'Submitting…'}
           disabled={!timeRange || unavailable || busy || !!availabilityError || availability?.hardConflict || availability?.resourceAvailable === false}
         >
-          {replaces ? 'Replace booking' : availability?.hardConflict
+          {replaces
+            ? (source?.protected && resource.approval === 'Owner approval' ? 'Request replacement' : 'Replace booking')
+            : availability?.hardConflict
             ? 'Choose another time'
             : resource.approval === 'Automatic confirmation'
               ? 'Confirm booking'
