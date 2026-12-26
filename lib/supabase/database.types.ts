@@ -6,6 +6,17 @@ export type Json =
   | { [key: string]: Json | undefined }
   | Json[]
 
+type InspectionFields = {
+  checkout_verified_at: string | null
+  checkout_verified_by: string | null
+  checkout_rating: string | null
+  checkout_notes: string | null
+  return_confirmed_at: string | null
+  return_confirmed_by: string | null
+  return_rating: string | null
+  return_notes: string | null
+}
+
 type Table<Row, Insert, Update> = {
   Row: Row
   Insert: Insert
@@ -191,9 +202,9 @@ export type Database = {
         Partial<{ booking_id: string; phase: string; rating: string; notes: string; checklist: string[]; recorded_by: string; recorded_at: string; evidence_paths: string[] }>
       >
       handover_records: Table<
-        { id: string; booking_id: string; institution_id: string; resource_id: string; student_user_id: string; check_out_report_id: string; check_in_report_id: string | null; checked_out_at: string; checked_in_at: string | null; check_in_deadline: string; timezone: string; returned_on_time: boolean | null; student_comments: string; created_at: string; updated_at: string },
-        { id?: string; booking_id: string; institution_id: string; resource_id: string; student_user_id: string; check_out_report_id: string; check_in_report_id?: string | null; checked_out_at?: string; checked_in_at?: string | null; check_in_deadline: string; timezone?: string; returned_on_time?: boolean | null; student_comments?: string; created_at?: string; updated_at?: string },
-        Partial<{ check_in_report_id: string | null; checked_in_at: string | null; check_in_deadline: string; timezone: string; returned_on_time: boolean | null; student_comments: string; updated_at: string }>
+        InspectionFields & { id: string; booking_id: string; institution_id: string; resource_id: string; student_user_id: string; check_out_report_id: string; check_in_report_id: string | null; checked_out_at: string; checked_in_at: string | null; check_in_deadline: string; timezone: string; returned_on_time: boolean | null; student_comments: string; created_at: string; updated_at: string },
+        Partial<InspectionFields> & { id?: string; booking_id: string; institution_id: string; resource_id: string; student_user_id: string; check_out_report_id: string; check_in_report_id?: string | null; checked_out_at?: string; checked_in_at?: string | null; check_in_deadline: string; timezone?: string; returned_on_time?: boolean | null; student_comments?: string; created_at?: string; updated_at?: string },
+        Partial<InspectionFields & { check_in_report_id: string | null; checked_in_at: string | null; check_in_deadline: string; timezone: string; returned_on_time: boolean | null; student_comments: string; updated_at: string }>
       >
       late_return_flags: Table<
         { id: string; booking_id: string; institution_id: string; resource_id: string; student_user_id: string; scheduled_deadline: string; flagged_at: string; detected_by: string | null },
@@ -268,6 +279,7 @@ export type Database = {
       set_institution_reservation_limits: { Args: { p_institution_id: string; p_max_active_reservations: number; p_max_concurrent_resources: number }; Returns: undefined }
       review_resource_booking: { Args: { p_booking_id: string; p_decision: string; p_note?: string | null }; Returns: undefined }
       cancel_resource_booking: { Args: { p_booking_id: string }; Returns: undefined }
+      review_resource_handover: { Args: { p_booking_id: string; p_phase: string; p_rating: string; p_notes: string }; Returns: string }
       record_booking_condition_report: { Args: { p_booking_id: string; p_phase: string; p_rating: string; p_notes: string; p_checklist: string[]; p_evidence_paths: string[] }; Returns: string }
       process_overdue_handover_flags: { Args: { p_limit?: number }; Returns: number }
       set_institution_accountability_settings: { Args: { p_institution_id: string; p_late_flag_threshold: number; p_max_usage_duration_minutes: number | null; p_timezone: string }; Returns: undefined }
