@@ -14,25 +14,27 @@ const env = {
   RH_TEST_HANDOVER_BOOKING: randomUUID(),
 }
 const ids = {}
-for (const role of ['STUDENT', 'OWNER']) {
+for (const role of ['STUDENT', 'OWNER', 'ADMIN']) {
   const email = role.toLowerCase() + '@resourcehub.test'
   const password = randomUUID() + 'Test!'
   const { data, error } = await admin.auth.admin.createUser({ email, password, email_confirm: true })
   if (error) throw error
   ids[role] = data.user.id
+  if (role === 'ADMIN') continue
   env['RH_TEST_' + role + '_EMAIL'] = email
   env['RH_TEST_' + role + '_PASSWORD'] = password
 }
-const institution = randomUUID(), resource = randomUUID(), student = randomUUID(), owner = randomUUID()
+const institution = randomUUID(), resource = randomUUID(), student = randomUUID(), owner = randomUUID(), administrator = randomUUID()
 execFileSync('docker', ['exec','-i','supabase_db_ResourceHub-improved','psql','-U','postgres','-v','ON_ERROR_STOP=1'], {
   input: `
     begin;
     insert into public.institutions (id,name,slug) values ('${institution}','Local lab','local-lab');
     insert into public.institution_memberships (id,institution_id,user_id,status,reviewed_at,verified_at) values
+      ('${administrator}','${institution}','${ids.ADMIN}','active',now(),now()),
       ('${student}','${institution}','${ids.STUDENT}','active',now(),now()),
       ('${owner}','${institution}','${ids.OWNER}','active',now(),now());
     insert into public.institution_membership_roles (membership_id,role) values
-      ('${student}','student'), ('${owner}','resource_owner');
+      ('${administrator}','institution_admin'), ('${student}','student'), ('${owner}','resource_owner');
     insert into public.resources (id,institution_id,owner_membership_id,owner_user_id,name,category,location,description,approval_mode,listed)
       values ('${resource}','${institution}','${owner}','${ids.OWNER}','Test microscope','Equipment','Lab 1','Test microscope for the local handover test.','owner',true);
     insert into public.bookings (id,institution_id,resource_id,requester_membership_id,requester_user_id,starts_at,ends_at,purpose,status)
