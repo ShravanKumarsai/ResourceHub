@@ -72,7 +72,7 @@ async function loadOwnerBookingData() {
 
   const { data: bookingsData, error: bookingsError } = await supabase
     .from('bookings')
-    .select('id, resource_id, requester_user_id, starts_at, ends_at, status, purpose, created_at, decision_note, replaces_booking_id, auto_move_rate, repair_move_result, preferred_start')
+    .select('id, resource_id, requester_user_id, starts_at, ends_at, status, purpose, created_at, decision_note, replaces_booking_id, auto_move_rate, repair_move_result, repair_backups, repair_attempts, preferred_start')
     .in('resource_id', resourceIds)
     .order('starts_at', { ascending: false })
 
@@ -110,6 +110,8 @@ async function loadOwnerBookingData() {
       resourceId: booking.resource_id,
       replaces: booking.replaces_booking_id,
       autoMove: booking.auto_move_rate !== null,
+      backups: booking.repair_backups,
+      attempts: booking.repair_attempts,
       moveResult: booking.repair_move_result,
       preferredStart: booking.preferred_start,
       underRepair: repairs.has(booking.resource_id),
@@ -532,9 +534,9 @@ export function OwnerRequests() {
                 renderActions={(booking) => (
                   <>
                     {booking.status === 'approved' && booking.autoMove && booking.preferredStart &&
-                      <p className="text-sm">Priority move requested · {formatDateTime(booking.preferredStart)}</p>}
+                      <p className="text-sm">Priority move requested · {formatDateTime(booking.preferredStart)}{booking.backups?.length ? ` + ${booking.backups.length} ${booking.backups.length === 1 ? 'backup' : 'backups'}` : ''}</p>}
                     {booking.status === 'approved' && booking.moveResult &&
-                      <p className="text-sm">{booking.moveResult === 'moved' ? 'Automatically rescheduled' : 'Booking unchanged after repair'}</p>}
+                      <p className="text-sm">{booking.moveResult === 'moved' ? `Automatically rescheduled · Choice ${booking.attempts?.length || 1}` : 'Booking unchanged after repair'}</p>}
                     {booking.decisionNote && <p className="text-ink-muted max-w-xs text-xs sm:text-right">Note: {booking.decisionNote}</p>}
                   </>
                 )}

@@ -1,7 +1,7 @@
 'use client'
 
 import { RouteLink as Link } from '@/components/ui/route-link'
-import { BookingChange, moveLink } from './booking-change'
+import { BookingChange, moveLink, repairChoices } from './booking-change'
 import { CalendarActions } from './student-bookings-calendar'
 import { useEffect, useMemo, useState } from 'react'
 import { CalendarX } from 'lucide-react'
@@ -66,7 +66,7 @@ async function loadStudentBookingData() {
 
   const [{ data: bookingsData, error: bookingsError }, waitingResult, profileResult] = await Promise.all([
     supabase.from('bookings')
-      .select('id, resource_id, requester_user_id, starts_at, ends_at, status, purpose, created_at, decision_note, auto_move_rate, repair_move_result, disrupted_at, preferred_start, preferred_end, replaces_booking_id')
+      .select('id, resource_id, requester_user_id, starts_at, ends_at, status, purpose, created_at, decision_note, auto_move_rate, repair_move_result, repair_backups, repair_attempts, disrupted_at, preferred_start, preferred_end, replaces_booking_id')
       .eq('requester_user_id', userData.user.id)
       .order('starts_at', { ascending: false }),
     supabase.rpc('list_my_resource_waiting_list'),
@@ -143,6 +143,8 @@ async function loadStudentBookingData() {
       resourceId: booking.resource_id,
       resourceRate: rates.get(booking.resource_id),
       autoMove: booking.auto_move_rate !== null,
+      backups: booking.repair_backups,
+      attempts: booking.repair_attempts,
       moveResult: booking.repair_move_result,
       disruptedAt: booking.disrupted_at,
       preferredStart: booking.preferred_start,
@@ -373,9 +375,8 @@ export function StudentBookings() {
               const replacement = replacements.get(b.id)
               const moving = b.status === 'pending' && !!b.replaces
               const disrupted = active && !!b.disruptedAt && !moving && !replacement
-              const preference = b.preferredStart && b.preferredEnd && Date.parse(b.preferredStart) > now
-                ? { date: indiaDate(b.preferredStart), start: indiaTime(b.preferredStart), end: indiaTime(b.preferredEnd) }
-                : undefined
+              const preferences = repairChoices(b)
+              const preference = preferences.find(c => c.timestamp > now)
               const action = !paused && time && handoverAction(b.status, time.start, time.end, now)
               const cancellable = active && !replacement && (moving || disrupted || (time && Date.parse(time.start) > now))
               return (
@@ -385,21 +386,34 @@ export function StudentBookings() {
                   {moving && <p className="max-w-xs text-sm">Replacement request · Your original booking stays until approval.</p>}
                   {active && b.moveResult === 'moved' && !paused && (
                     <p className="w-full rounded-lg bg-teal-soft p-3 text-sm text-navy">
-                      <strong>Automatically rescheduled</strong> · Your preferred time is confirmed. Update any saved calendar event.
+                      <strong>Automatically rescheduled</strong> · Choice {b.attempts?.length || 1} is confirmed. Update any saved calendar event.
                     </p>
                   )}
                   {disrupted && <>
                     {!paused && b.moveResult && moveReasons[b.moveResult] && (
                       <p className="w-full rounded-lg bg-status-pending-bg p-3 text-sm">
-                        <strong>Booking unchanged.</strong> {moveReasons[b.moveResult]}
+                        <strong>Booking unchanged.</strong> {(b.attempts?.length ?? 0) > 1 ? 'None of your choices was available. Review the results below.' : moveReasons[b.moveResult]}
                       </p>
                     )}
                     {!paused && time && Date.parse(time.end) <= now && <p className="w-full text-sm text-status-pending sm:text-right">Session missed during maintenance. Choose a new time or resource.</p>}
-                    {preference && <p className="w-full text-sm sm:text-right">Preferred · {formatDate(preference.date)}, {preference.start}–{preference.end} IST · {paused && b.autoMove ? 'Automatic move requested' : 'Unreserved'}</p>}
+                    {preferences.length > 0 && <div className="grid w-full gap-2 rounded-lg bg-canvas p-3 text-sm">
+                      <strong>Preferred · {paused && b.autoMove ? 'Automatic move requested' : 'Unreserved'}</strong>
+                      {preferences.map((choice, i) => (
+                        <div key={i}>
+                          <span className="font-medium">Choice {i + 1}</span> · {formatDate(choice.date)}, {choice.start}–{choice.end} IST
+                          {choice.timestamp <= now ? <p className="text-ink-muted">Time passed</p>
+                            : !paused && <>
+                              {b.attempts?.[i] && preferences.length > 1 && <p>{moveReasons[b.attempts[i]]}</p>}
+                              <Link className={buttonVariants({ variant: 'outline', size: 'sm', className: 'mt-1' })}
+                                href={moveLink(b, b.resourceId, choice)}>{preferences.length === 1 ? 'Review preferred time' : `Review choice ${i + 1}`}</Link>
+                            </>}
+                        </div>
+                      ))}
+                    </div>}
                     {paused ? <Button size="sm" variant="outline" onClick={() => setChange({ booking: b, mode: 'time' })}>
                       {preference ? 'Change preferred time' : 'Reschedule'}
                     </Button> : <Link className={buttonVariants({ variant: 'outline', size: 'sm' })}
-                      href={moveLink(b, b.resourceId, preference)}>{preference ? 'Review preferred time' : 'Reschedule'}</Link>}
+                      href={moveLink(b, b.resourceId)}>Reschedule</Link>}
                     <Button size="sm" onClick={() => setChange({ booking: b, mode: 'resource' })}>Find alternatives</Button>
                   </>}
                   {b.decisionNote ? (

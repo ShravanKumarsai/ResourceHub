@@ -1,7 +1,7 @@
 'use client'
 
 import { useEffect, useState } from 'react'
-import { ArrowRight, CalendarClock } from 'lucide-react'
+import { ArrowDown, ArrowRight, ArrowUp, CalendarClock, Plus, Trash2 } from 'lucide-react'
 import { toast } from 'sonner'
 import { Button, buttonVariants } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
@@ -71,53 +71,94 @@ function Alternatives({ booking }: { booking: Booking }) {
   </>
 }
 
+export function repairChoices(booking: Booking) {
+  if (!booking.preferredStart || !booking.preferredEnd) return []
+  return [{ start: booking.preferredStart, end: booking.preferredEnd }, ...(booking.backups ?? [])]
+    .map(({ start, end }) => ({
+      date: indiaDate(start), start: indiaTime(start), end: indiaTime(end), timestamp: Date.parse(start),
+    }))
+}
+
+type Choice = { id: number; date: string; start: string; end: string }
+const maxChoices = 3
+
 function PreferredTime({ booking, saved }: { booking: Booking; saved: () => void }) {
-  const hasFuture = booking.preferredStart && Date.parse(booking.preferredStart) > Date.now()
-  const [date, setDate] = useState(hasFuture ? indiaDate(booking.preferredStart!) : dayAfter(booking.date > indiaDate() ? booking.date : indiaDate(), 1))
-  const [slots, setSlots] = useState<Slots>([])
-  const [start, setStart] = useState(hasFuture ? indiaTime(booking.preferredStart!) : booking.start)
-  const [end, setEnd] = useState(hasFuture ? indiaTime(booking.preferredEnd!) : booking.end)
+  const [choices, setChoices] = useState<Choice[]>(() => {
+    const future = repairChoices(booking).filter(c => c.timestamp > Date.now())
+    return future.length ? future.map((c, id) => ({ ...c, id })) : [{
+      id: 0, date: dayAfter(booking.date > indiaDate() ? booking.date : indiaDate(), 1),
+      start: booking.start, end: booking.end,
+    }]
+  })
+  const [days, setDays] = useState<Record<string, Slots>>({})
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
   const approved = booking.status === 'approved' && booking.resourceRate != null
   const [automatic, setAutomatic] = useState(approved && (!booking.preferredStart || !!booking.autoMove))
+  const missing = [...new Set(choices.map(c => c.date).filter(date => date && !days[date]))].sort().join(',')
 
   useEffect(() => {
+    if (!missing) return
     const controller = new AbortController()
-    setSlots([])
-    setError('')
-    if (!date) return
-    void createClient().rpc('resource_day_slots', { p_resource_id: booking.resourceId, p_day: date })
-      .abortSignal(controller.signal).then(({ data, error }) => {
-        if (controller.signal.aborted) return
-        if (error || !data?.length) setError('Unable to load these hours. Check the date or choose another day.')
-        else setSlots(data.filter(s => s.state !== 'Past'))
-      })
+    const client = createClient()
+    void Promise.all(missing.split(',').map(async date => {
+      const { data } = await client.rpc('resource_day_slots', { p_resource_id: booking.resourceId, p_day: date })
+        .abortSignal(controller.signal)
+      return [date, (data ?? []).filter(s => s.state !== 'Past')] as const
+    })).then(rows => {
+      if (!controller.signal.aborted) setDays(previous => ({ ...previous, ...Object.fromEntries(rows) }))
+    })
     return () => controller.abort()
-  }, [date, booking.resourceId])
+  }, [missing, booking.resourceId])
 
-  const first = slots.find(s => s.label === start && s.day === date)
-  const last = slots.find(s => s.end_label === end && s.day === date)
-  const tooLong = automatic && durationHours(start, end) > durationHours(booking.start, booking.end)
+  function change(next: Choice[]) {
+    setChoices(next)
+    setError('')
+  }
+  function add() {
+    const last = choices[choices.length - 1]
+    let date = dayAfter(last.date, 1)
+    while (choices.some(c => c.date === date)) date = dayAfter(date, 1)
+    change([...choices, { ...last, date, id: Math.max(...choices.map(c => c.id)) + 1 }])
+  }
+  function move(from: number, to: number) {
+    const next = choices.slice()
+    next.splice(to, 0, ...next.splice(from, 1))
+    change(next)
+  }
+
+  const rows = choices.map(({ id, date, start, end }, i) => {
+    const slots = days[date] ?? []
+    const first = slots.find(s => s.label === start)
+    const last = slots.find(s => s.end_label === end)
+    const problem = days[date] && !slots.length ? 'No future times loaded. Check the date or try another day.'
+      : choices.slice(0, i).some(c => c.date === date && c.start === start && c.end === end) ? 'You already chose this time.'
+      : date === booking.date && start === booking.start && end === booking.end ? 'Choose a different time from your original booking.'
+      : automatic && durationHours(start, end) > durationHours(booking.start, booking.end) ? 'Choose a session no longer than your approved duration.'
+      : ''
+    return { id, date, start, end, slots, first, last, problem }
+  })
+  const valid = rows.every(c => c.first && c.last && c.start < c.end && !c.problem)
   async function save(clear: boolean) {
-    if (busy || (!clear && (!first || !last || start >= end || tooLong))) return
+    if (busy || (!clear && !valid)) return
     setBusy(true)
     setError('')
     try {
-      const { error } = await createClient().rpc('set_repair_preference', {
-        p_automatic: !clear && automatic, p_rate: booking.resourceRate ?? null,
-        p_booking_id: booking.id, p_start: clear ? null : first!.starts_at, p_end: clear ? null : last!.ends_at,
+      const { error } = await createClient().rpc('set_ranked_repair_preferences', {
+        p_booking_id: booking.id, p_automatic: !clear && automatic, p_rate: booking.resourceRate ?? null,
+        p_starts: clear ? [] : rows.map(c => c.first!.starts_at),
+        p_ends: clear ? [] : rows.map(c => c.last!.ends_at),
       })
       if (error) {
-        setError(error.code === '23P01' ? 'This time conflicts with a booking or service window. Choose another time.'
+        setError(error.code === '23P01' ? 'All selected times conflict with existing bookings, holds or maintenance. Include at least one open time.'
           : error.code === 'P0001' ? 'The hourly rate changed. Refresh My bookings to review the new rate.'
-          : error.code === '22023' ? 'Choose a different future time within the session limit.'
+          : error.code === '22023' ? 'Choose distinct future times within the session limit.'
           : 'The booking or repair status may have changed. Refresh My bookings to check.')
         return
       }
-      toast.success(clear ? 'Preferred time cleared' : automatic
+      toast.success(clear ? 'Preferences cleared' : automatic
         ? 'Priority move requested. We’ll notify you when repairs finish.'
-        : 'Time saved. Confirm availability after repair.')
+        : 'Preferences saved. Confirm availability after repair.')
       saved()
     } catch {
       setError('Unable to confirm the save. Refresh My bookings before trying again.')
@@ -125,7 +166,8 @@ function PreferredTime({ booking, saved }: { booking: Booking; saved: () => void
       setBusy(false)
     }
   }
-  return <form className="grid min-w-0 grid-cols-1 gap-4" onSubmit={e => { e.preventDefault(); void save(false) }}>
+
+  return <form className="grid min-w-0 grid-cols-1 gap-3" onSubmit={e => { e.preventDefault(); void save(false) }}>
     <div className="rounded-lg bg-canvas p-3">
       {approved && <label className="flex min-h-10 items-start gap-2 font-semibold">
         <input type="checkbox" className="mt-1 size-4 shrink-0 accent-teal" checked={automatic}
@@ -134,34 +176,48 @@ function PreferredTime({ booking, saved }: { booking: Booking; saved: () => void
       </label>}
       <p id="move-help" className="text-sm leading-5" aria-live="polite">
         {automatic
-          ? <>We’ll try this exact time before waiting-list offers, in order of original confirmation. Success releases your old slot even if repairs finish early. Otherwise your booking stays unchanged.
+          ? <>Rank up to three times. We’ll check them in order and confirm only the first available one, even if repairs finish early. Your old slot stays until a move succeeds.
               <span className="mt-1 block font-medium">{formatPrice(booking.resourceRate!)} · Any increase requires your review.</span></>
-          : 'This saves a preference only. After repairs, review availability and submit the change yourself.'}
+          : 'Save up to three times for manual review. After repairs, choose one and submit the change yourself.'}
       </p>
     </div>
-    <label className="grid min-w-0 gap-1">Preferred date (IST)
-      <Input required type="date" min={indiaDate()} value={date} onChange={e => setDate(e.target.value)} disabled={busy} />
-    </label>
-    <div className="grid grid-cols-2 gap-3">
-      <label>Start
-        <NativeSelect value={first ? start : ''} onChange={e => setStart(e.target.value)} disabled={busy}>
-          <option value="" disabled>Choose</option>
-          {slots.map(s => <option key={s.label}>{s.label}</option>)}
-        </NativeSelect>
-      </label>
-      <label>End
-        <NativeSelect value={last && start < end ? end : ''} onChange={e => setEnd(e.target.value)} disabled={busy}>
-          <option value="" disabled>Choose</option>
-          {slots.filter(s => s.end_label > start).map(s => <option key={s.end_label}>{s.end_label}</option>)}
-        </NativeSelect>
-      </label>
-    </div>
-    {tooLong && <p role="alert" className="text-status-rejected">Choose a time within your approved duration or turn off automatic rescheduling to request a longer session.</p>}
+    {rows.map(({ id, date, start, end, first, last, slots, problem }, i) => {
+      const rank = i + 1
+      const edit = (patch: Partial<Choice>) => change(choices.map(c => c.id === id ? { ...c, ...patch } : c))
+      return <fieldset key={id} disabled={busy} className="min-w-0 rounded-xl border border-line px-3 pb-3">
+        <legend className="px-1 font-semibold">Choice {rank}</legend>
+        {rows.length > 1 && <div className="flex justify-end gap-1">
+          <Button type="button" size="icon" variant="ghost" disabled={!i} aria-label={`Move choice ${rank} up`} onClick={() => move(i, i - 1)}><ArrowUp /></Button>
+          <Button type="button" size="icon" variant="ghost" disabled={rank === rows.length} aria-label={`Move choice ${rank} down`} onClick={() => move(i, i + 1)}><ArrowDown /></Button>
+          <Button type="button" size="icon" variant="ghost" aria-label={`Remove choice ${rank}`} onClick={() => change(choices.filter(c => c.id !== id))}><Trash2 /></Button>
+        </div>}
+        <label className="grid min-w-0 grid-cols-1 gap-1">Preferred date (IST)
+          <Input required type="date" min={indiaDate()} value={date} onChange={e => edit({ date: e.target.value })} />
+        </label>
+        <div className="mt-2 grid grid-cols-2 gap-2">
+          <label className="min-w-0">Start
+            <NativeSelect required className="px-1 text-sm" value={first ? start : ''} onChange={e => edit({ start: e.target.value })}>
+              <option value="" disabled>Choose</option>
+              {slots.map(s => <option key={s.label}>{s.label}</option>)}
+            </NativeSelect>
+          </label>
+          <label className="min-w-0">End
+            <NativeSelect required className="px-1 text-sm" value={last && start < end ? end : ''} onChange={e => edit({ end: e.target.value })}>
+              <option value="" disabled>Choose</option>
+              {slots.filter(s => s.end_label > start).map(s => <option key={s.end_label}>{s.end_label}</option>)}
+            </NativeSelect>
+          </label>
+        </div>
+        {problem && <p role="alert" className="mt-2 text-status-rejected">{problem}</p>}
+      </fieldset>
+    })}
+    {rows.length < maxChoices && <Button type="button" variant="outline" disabled={busy || !valid} onClick={add}><Plus />Add another time</Button>}
+    {automatic && <p className="text-xs text-ink-muted">Earlier confirmations go first, ahead of the waiting list. Times aren’t held during repair.</p>}
     {error && <p role="alert" className="text-status-rejected">{error}</p>}
-    <Button type="submit" disabled={busy || !first || !last || start >= end || tooLong}>
+    <Button type="submit" disabled={busy || !valid}>
       <CalendarClock aria-hidden />{busy ? 'Saving…' : automatic ? 'Request automatic move' : 'Save preferred time'}
     </Button>
-    {booking.preferredStart && <Button type="button" disabled={busy} variant="outline" onClick={() => void save(true)}>Clear preference</Button>}
+    {booking.preferredStart && <Button type="button" disabled={busy} variant="outline" onClick={() => void save(true)}>Clear preferences</Button>}
   </form>
 }
 

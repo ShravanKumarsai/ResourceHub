@@ -184,5 +184,76 @@ insert into resourcehub_private.maintenance_windows(resource_id,starts_at,ends_a
 update public.resources set under_repair=false where id='00000000-0000-4000-8000-000000009631';
 select is((select repair_move_result from public.bookings where id='00000000-0000-4000-8000-000000009641'),'replacement','Outstanding alternative request takes precedence');
 select is((select repair_move_result from public.bookings where id='00000000-0000-4000-8000-000000009643'),'unavailable','Scheduled service is never displaced');
+
+-- Rank by the student's chosen order, then stop after exactly one success.
+select ok(not has_function_privilege('anon','public.set_ranked_repair_preferences(uuid,timestamptz[],timestamptz[],boolean,numeric)','EXECUTE'),
+  'Anonymous users cannot rank preferences');
+select ok(not has_column_privilege('authenticated','public.bookings','repair_backups','UPDATE'),
+  'Backup times cannot be written directly');
+update public.resources set under_repair=true where id='00000000-0000-4000-8000-000000009631';
+set local role authenticated;
+select set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000009601',true);
+
+-- Use day offsets to express the ranking. The wrapper runs as the caller.
+create function pg_temp.rank_times(id uuid,days integer[],automatic boolean default true)
+returns void language sql as $$
+  select public.set_ranked_repair_preferences(id,
+    array(select current_date+d+time '10:00' from unnest(days) d),
+    array(select current_date+d+time '11:00' from unnest(days) d),automatic,1)
+$$;
+select throws_ok($$select pg_temp.rank_times('00000000-0000-4000-8000-000000009642',array[20,21])$$,'42501',null,'Ranked changes require ownership');
+select throws_ok($$select pg_temp.rank_times('00000000-0000-4000-8000-000000009644',array[20,21])$$,'22023',null,'A pending booking cannot use ranked automation');
+select throws_ok($$select pg_temp.rank_times('00000000-0000-4000-8000-000000009643',array[20,21,22,23])$$,'22023',null,'Maximum three choices');
+select throws_ok($$select pg_temp.rank_times('00000000-0000-4000-8000-000000009643',array[14,7])$$,'23P01',null,'Must include an open option');
+select pg_temp.rank_times('00000000-0000-4000-8000-000000009643',array[20,14,18]);
+select throws_ok($$select pg_temp.rank_times('00000000-0000-4000-8000-000000009643',array[19,20,19])$$,'22023',null,'Non-adjacent duplicates rejected');
+select throws_ok($$select public.set_ranked_repair_preferences('00000000-0000-4000-8000-000000009643',
+  array[now()],array[]::timestamptz[],true,1)$$,'22023',null,'Incomplete pairs rejected');
+select throws_ok($$select public.set_ranked_repair_preferences('00000000-0000-4000-8000-000000009643',
+  array[current_date+20+time '10:00',current_date+21+time '10:00'],
+  array[current_date+20+time '11:00',current_date+21+time '12:00'],true,1)$$,'22023',null,'Every choice respects the approved duration');
+select ok((select preferred_start::date=current_date+20 and jsonb_array_length(repair_backups)=2
+  from public.bookings where id='00000000-0000-4000-8000-000000009643'),'An invalid edit keeps all previous choices');
+
+select set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000009604',true);
+select pg_temp.rank_times('00000000-0000-4000-8000-000000009642',array[20,19,18]);
+reset role;
+select set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000009602',true);
+update public.resources set under_repair=false where id='00000000-0000-4000-8000-000000009631';
+select ok((select starts_at::date=current_date+20 and repair_attempts=array['moved'] and repair_backups='[]'
+  from public.bookings where id='00000000-0000-4000-8000-000000009642'),'First confirmed student wins first choice ahead of earlier dates');
+select ok((select starts_at::date=current_date+18 and repair_attempts=array['conflict','unavailable','moved']
+  and repair_backups='[]' and preferred_start is null and auto_move_rate is null and status='approved'
+  from public.bookings where id='00000000-0000-4000-8000-000000009643'),'Second student skips the collision and service window and gets choice three');
+select is((select count(*) from public.notifications where details->>'bookingId'='00000000-0000-4000-8000-000000009643'
+  and body like '%choice 3%' and title='Preferred time confirmed'),1::bigint,'One confirmation for the successful choice');
+select ok(not exists(select from public.bookings where starts_at::date=current_date+19),'Unused choices never hold slots');
+
+update public.resources set under_repair=true where id='00000000-0000-4000-8000-000000009631';
+select set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000009604',true);
+select pg_temp.rank_times('00000000-0000-4000-8000-000000009642',array[14,21]);
+select set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000009601',true);
+select pg_temp.rank_times('00000000-0000-4000-8000-000000009643',array[22,23,24]);
+update public.bookings set preferred_start=now()-interval '1 hour',preferred_end=now() where id='00000000-0000-4000-8000-000000009643';
+insert into resourcehub_private.maintenance_windows(resource_id,starts_at,ends_at,note)
+  values ('00000000-0000-4000-8000-000000009631',current_date+21+time '10:00',current_date+21+time '11:00','Scheduled service');
+update public.resources set under_repair=false where id='00000000-0000-4000-8000-000000009631';
+select ok((select starts_at::date=current_date+20 and status='approved' and jsonb_array_length(repair_backups)=1
+  and auto_move_rate is null and repair_attempts=array['unavailable','unavailable']
+  from public.bookings where id='00000000-0000-4000-8000-000000009642'),'No available choice retains original and list for manual review');
+select ok((select starts_at::date=current_date+23 and repair_attempts=array['expired','moved']
+  from public.bookings where id='00000000-0000-4000-8000-000000009643'),'Expired first choice falls through, no third attempt');
+
+update public.resources set under_repair=true where id='00000000-0000-4000-8000-000000009631';
+select pg_temp.rank_times('00000000-0000-4000-8000-000000009643',array[24,25]);
+select public.save_repair_preference('00000000-0000-4000-8000-000000009643',current_date+26+time '10:00',current_date+26+time '11:00');
+select ok((select auto_move_rate is null and repair_backups='[]' from public.bookings where id='00000000-0000-4000-8000-000000009643'),'Legacy manual saves remove all automatic backups');
+select pg_temp.rank_times('00000000-0000-4000-8000-000000009643',array[24,25]);
+select pg_temp.rank_times('00000000-0000-4000-8000-000000009643','{}',false);
+select ok((select preferred_start is null and auto_move_rate is null and repair_backups='[]' from public.bookings where id='00000000-0000-4000-8000-000000009643'),'Empty list revokes all choices');
+select pg_temp.rank_times('00000000-0000-4000-8000-000000009643',array[24,25],false);
+update public.resources set under_repair=false where id='00000000-0000-4000-8000-000000009631';
+select ok((select starts_at::date=current_date+23 and jsonb_array_length(repair_backups)=1 and repair_attempts='{}'
+  from public.bookings where id='00000000-0000-4000-8000-000000009643'),'Manual ranked preferences remain available for review');
 select * from finish();
 rollback;
