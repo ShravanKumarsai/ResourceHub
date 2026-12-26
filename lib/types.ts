@@ -99,6 +99,8 @@ export interface ConditionReport {
 export interface Booking {
   resourceRate?: number
   autoMove?: boolean
+  backups?: { start: string; end: string }[]
+  attempts?: string[]
   moveResult?: string | null
   disruptedAt?: string | null
   preferredStart?: string | null
