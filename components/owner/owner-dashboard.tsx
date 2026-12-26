@@ -1,3 +1,4 @@
+import { PENDING_REVIEW } from '@/lib/handover'
 import { RouteLink as Link } from '@/components/ui/route-link'
 import { AlertTriangle, ArrowRight, CalendarClock, ClipboardList, Layers, ShieldAlert } from 'lucide-react'
 import { indiaDate } from '@/lib/format'
@@ -31,8 +32,8 @@ export async function OwnerDashboard() {
   ])
 
   const resourceIds = (resourcesResult.data ?? []).map((resource) => resource.id)
-  const [bookingsResult, incidentsResult] = resourcesResult.error
-    ? [null, null]
+  const [bookingsResult, incidentsResult, inspections] = resourcesResult.error
+    ? [null, null, null]
     : resourceIds.length
       ? await Promise.all([
           supabase
@@ -47,8 +48,10 @@ export async function OwnerDashboard() {
             .neq('status', 'resolved')
             .in('resource_id', resourceIds)
             .order('created_at', { ascending: false }),
+          supabase.from('handover_records').select('id', { head: true, count: 'exact' })
+            .in('resource_id', resourceIds).neq('student_user_id', user.id).or(PENDING_REVIEW),
         ])
-      : [{ data: [], error: null }, { data: [], error: null }]
+      : [{ data: [], error: null }, { data: [], error: null }, null]
 
   if (profileResult.error) logSupabaseError('Loading owner dashboard profile failed', profileResult.error)
   if (resourcesResult.error) logSupabaseError('Loading owner dashboard resources failed', resourcesResult.error)
@@ -112,6 +115,12 @@ export async function OwnerDashboard() {
         actions={<Link href="/owner/resources/new" className={buttonVariants()}><ClipboardList aria-hidden /> Add resource</Link>}
       />
 
+      {inspections?.count ? (
+        <Link href="/owner/handover?review=pending" className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-teal/20 bg-teal-soft px-5 py-4 text-sm font-medium text-navy">
+          <span>{inspections.count} {inspections.count === 1 ? 'handover needs' : 'handovers need'} your review</span>
+          <span className="inline-flex items-center gap-2">Review handovers <ArrowRight size={16} aria-hidden /></span>
+        </Link>
+      ) : null}
       {profileResult.error ? <DashboardQueryError title="Your profile could not be loaded" /> : null}
       {resourcesResult.error ? <DashboardQueryError title="Your resource inventory could not be loaded" /> : null}
       {bookingsUnavailable ? (
