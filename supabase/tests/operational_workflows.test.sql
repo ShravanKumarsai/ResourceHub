@@ -219,8 +219,63 @@ select is(
 select set_config('request.jwt.claim.sub', '00000000-0000-4000-8000-000000009602', true);
 select throws_ok($$select public.review_resource_handover('00000000-0000-4000-8000-000000009641','return','damaged','broken')$$,
   '22023',null,'Damage requires detailed notes');
-select lives_ok($$select public.review_resource_handover('00000000-0000-4000-8000-000000009641','return','damaged','Cracked cover on the housing')$$,
-  'Manager records a different condition independently');
+select ok(not has_function_privilege('anon','public.manage_return_repair(uuid,text,text)','EXECUTE'),
+  'Anonymous clients cannot manage repairs');
+select ok(not has_column_privilege('authenticated','public.resources','under_repair','UPDATE'),
+  'Resource edits cannot clear a repair hold');
+select throws_ok($select public.manage_return_repair('00000000-0000-4000-8000-000000009641','start','')$,
+  '55000',null,'A return must be inspected first');
+select throws_ok($select public.manage_return_repair('00000000-0000-4000-8000-000000009641','confirm','broken')$,
+  '22023',null,'A combined inspection still requires damage notes');
+select ok(not (select under_repair from public.resources where id='00000000-0000-4000-8000-000000009631'),'Failed inspection has no side effects');
+
+-- A current approved session must not prevent an immediate safety hold.
+reset role;
+update public.bookings set ends_at=now()+interval '1 hour' where id='00000000-0000-4000-8000-000000009642';
+set local role authenticated;
+select is(public.manage_return_repair('00000000-0000-4000-8000-000000009641','confirm','Cracked cover on the housing'),true,
+  'Manager confirms damage and starts maintenance atomically');
+select ok((select under_repair from public.resources where id='00000000-0000-4000-8000-000000009631'),'Repair is visible on the resource');
+select throws_ok($select public.manage_return_repair('00000000-0000-4000-8000-000000009641','start','')$,
+  '55000',null,'No duplicate repair for one inspection');
+select throws_ok($select public.manage_return_repair('00000000-0000-4000-8000-000000009641','finish','fixed')$,
+  '22023',null,'Completion requires a repair summary');
+select set_config('request.jwt.claim.sub', '00000000-0000-4000-8000-000000009603', true);
+select throws_ok($select public.manage_return_repair('00000000-0000-4000-8000-000000009641','finish','Replaced damaged housing')$,
+  '42501',null,'Another manager cannot clear the hold');
+select set_config('request.jwt.claim.sub', '00000000-0000-4000-8000-000000009601', true);
+select throws_ok($select public.manage_return_repair('00000000-0000-4000-8000-000000009641','finish','Replaced damaged housing')$,
+  '42501',null,'Student cannot clear the hold');
+select ok(exists(select from public.notifications where title='Resource under maintenance'),
+  'Affected borrower is notified');
+select throws_ok($select public.record_booking_condition_report('00000000-0000-4000-8000-000000009642','check_out','good','',array['Checked equipment'])$,
+  '23514','Maintenance is scheduled for this time.','Existing reservation cannot check out');
+select ok((select bool_and(state='Maintenance') from public.resource_day_slots('00000000-0000-4000-8000-000000009631',current_date+600)),
+  'A repair has no automatic end date');
+select is((public.search_resource_catalogue('{"q":"Operational resource A"}')->'rows'->0->>'availability'),
+  'unavailable','Search reflects the hold');
+reset role;
+select throws_ok($update public.bookings set status='approved' where id='00000000-0000-4000-8000-000000009643'$,
+  '23514','Maintenance is scheduled for this time.','Pending requests cannot be approved');
+select throws_ok($insert into public.bookings(institution_id,resource_id,requester_membership_id,requester_user_id,starts_at,ends_at,purpose,status)
+  select institution_id,resource_id,requester_membership_id,requester_user_id,now()+interval '8 days',now()+interval '8 days 1 hour',purpose,'pending'
+    from public.bookings where id='00000000-0000-4000-8000-000000009641'$,
+  '23514','Maintenance is scheduled for this time.','New bookings are blocked');
+set local role authenticated;
+select set_config('request.jwt.claim.sub', '00000000-0000-4000-8000-000000009602', true);
+select is(public.manage_return_repair('00000000-0000-4000-8000-000000009641','finish','New housing fitted and function tested'),false,
+  'Manager clears the hold with a repair summary');
+select throws_ok($select public.manage_return_repair('00000000-0000-4000-8000-000000009641','finish','Replace the first summary')$,
+  '55000',null,'Completion cannot be overwritten');
+select ok(not (select under_repair from public.resources where id='00000000-0000-4000-8000-000000009631'),'Repair flag is cleared');
+select set_config('request.jwt.claim.sub', '00000000-0000-4000-8000-000000009601', true);
+select ok((select bool_or(state='Open') from public.resource_day_slots('00000000-0000-4000-8000-000000009631',current_date+600)),
+  'Future slots reopen after repair');
+select ok(exists(select from public.notifications where title='Repair completed'),'Borrower sees the release');
+select set_config('request.jwt.claim.sub', '00000000-0000-4000-8000-000000009602', true);
+reset role;
+update public.bookings set ends_at=now()-interval '3 hours' where id='00000000-0000-4000-8000-000000009642';
+set local role authenticated;
 select throws_ok($$select public.review_resource_handover('00000000-0000-4000-8000-000000009641','return','good','')$$,
   '55000',null,'Return confirmation is immutable');
 select is((select return_rating from public.handover_records where booking_id='00000000-0000-4000-8000-000000009641'),
