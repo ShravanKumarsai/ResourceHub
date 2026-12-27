@@ -1,7 +1,9 @@
 'use client'
 
 import { validateEvidence } from '@/lib/uploads/validate'
-import { useState } from 'react'
+import { createClient } from '@/lib/supabase/client'
+import { formatDateTime } from '@/lib/format'
+import { useEffect, useState } from 'react'
 import { Button } from '@/components/ui/button'
 import {
   Dialog,
@@ -32,6 +34,7 @@ export function ConditionDialog({
   open,
   onOpenChange,
   mode,
+  booking,
   resourceName,
   session,
   onSubmit,
@@ -39,6 +42,7 @@ export function ConditionDialog({
   open: boolean
   onOpenChange: (open: boolean) => void
   mode: 'out' | 'in'
+  booking: string
   resourceName: string
   session: string
   onSubmit: (report: ReportInput) => Promise<void>
@@ -50,6 +54,27 @@ export function ConditionDialog({
   const [submitError, setSubmitError] = useState('')
   const [saving, setSaving] = useState(false)
   const items = CHECKLIST[mode]
+  type Pass = { required: boolean; tag?: string; reference: string; expires: string; released: boolean; kit: string[] }
+  const [pass, setPass] = useState<Pass | null>(null)
+  const [parts, setParts] = useState<Record<string, string>>({})
+  const [version, setVersion] = useState(0)
+  const [failed, setFailed] = useState(false)
+  useEffect(() => {
+    let current = true
+    async function check() {
+      setFailed(false)
+      try {
+        const { data, error } = await createClient().rpc('collection_desk', { p_action: 'request', p_booking: booking })
+        if (error || !data) throw Error()
+        if (current) setPass(data as Pass)
+      } catch { if (current) setFailed(true) }
+    }
+    void check()
+    return () => { current = false }
+  }, [booking, version])
+  const incomplete = !pass || (pass.required && !pass.released) || pass.kit.some(item => !parts[item])
+  const missing = pass?.kit.some(item => parts[item] === 'Missing')
+  const needsNote = missing || rating === 'damaged'
 
   function toggle(item: string) {
     setChecked((c) => (c.includes(item) ? c.filter((x) => x !== item) : [...c, item]))
@@ -57,13 +82,13 @@ export function ConditionDialog({
 
   async function submit(e: React.FormEvent) {
     e.preventDefault()
-    if (saving) return
+    if (saving || incomplete) return
     if (checked.length === 0) {
       setSubmitError('Select at least one checklist item.')
       return
     }
-    if (rating === 'damaged' && notes.trim().length < 10) {
-      setSubmitError('Describe the damage in at least 10 characters.')
+    if (needsNote && notes.trim().length < 10) {
+      setSubmitError('Describe the issue in at least 10 characters.')
       return
     }
     setSaving(true)
@@ -73,7 +98,7 @@ export function ConditionDialog({
       await onSubmit({
         rating,
         notes: notes.trim(),
-        checklist: checked,
+        checklist: [...checked, ...(pass?.kit ?? []).map(item => 'Kit · ' + parts[item] + ' · ' + item)],
         evidenceFiles,
       })
       onOpenChange(false)
@@ -97,6 +122,22 @@ export function ConditionDialog({
             </DialogDescription>
           </DialogHeader>
 
+          {failed ? <p role="alert">Could not verify the session or clearance. <Button type="button" variant="outline" onClick={() => setVersion(v => v + 1)}>Retry</Button></p>
+            : !pass ? <p role="status">Checking collection requirements…</p>
+            : pass.required && <div className="space-y-2 rounded-lg bg-teal-soft p-3 text-sm">
+              <p>Match the physical label <strong>{pass.tag || resourceName}</strong> with your manager.</p>
+              <p role="status">{pass.released ? 'Release authorised' : 'Awaiting release'} · <strong className="font-mono tracking-wider">{pass.reference}</strong></p>
+              <p>Show this reference in person. Complete checkout by {formatDateTime(pass.expires)}.</p>
+              <Button type="button" variant="outline" onClick={() => setVersion(v => v + 1)}>Check release</Button>
+            </div>}
+          {!!pass?.kit.length && <fieldset className="grid gap-2 text-sm" disabled={saving}>
+            <legend className="font-semibold">Check each kit item</legend>
+            {pass.kit.map(item => <label key={item}>{item}
+              <NativeSelect required value={parts[item] ?? ''} onChange={e => setParts({ ...parts, [item]: e.target.value })}>
+                <option value="">Choose status</option><option>Present</option><option>Missing</option><option>Not applicable</option>
+              </NativeSelect></label>)}
+            {missing && <p>Describe missing items in the notes. A manager will review your report.</p>}
+          </fieldset>}
           <div>
             <label htmlFor={`rating-${mode}`} className="mb-1.5 block text-sm font-medium">
               Condition
@@ -170,7 +211,7 @@ export function ConditionDialog({
             <Button type="button" variant="outline" disabled={saving} onClick={() => onOpenChange(false)}>
               Cancel
             </Button>
-            <Button type="submit" disabled={saving || checked.length === 0 || (rating === 'damaged' && notes.trim().length < 10)}>{saving ? 'Saving…' : mode === 'out' ? 'Confirm checkout' : 'Confirm return'}</Button>
+            <Button type="submit" disabled={saving || incomplete || checked.length === 0 || (needsNote && notes.trim().length < 10)}>{saving ? 'Saving…' : mode === 'out' ? 'Confirm checkout' : 'Confirm return'}</Button>
           </DialogFooter>
         </form>
       </DialogContent>

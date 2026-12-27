@@ -13,9 +13,9 @@ import { NativeSelect } from '@/components/ui/native-select'
 import {
   Sheet, SheetClose, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetTitle, SheetTrigger,
 } from '@/components/ui/sheet'
-import { AVAILABILITY_LABEL } from '@/lib/format'
+import { campusName } from '@/lib/auth/campus'
 import {
-  AVAILABILITY, catalogueQuery, PAGE_SIZE, QUERY_LIMIT, readFilters, type Filters, type SearchPage,
+  AVAILABILITY, REQUEST_STATUS, plannedTimes, catalogueQuery, PAGE_SIZE, QUERY_LIMIT, readFilters, type Filters, type SearchPage,
 } from '@/lib/resources/catalogue'
 import { MAX_SHORTLIST } from '@/lib/resources/resource-id'
 import { Compare } from './compare'
@@ -51,7 +51,7 @@ function CheckGroup<T extends string>({
             className="accent-teal mt-0.5 size-4 shrink-0 cursor-pointer motion-safe:transition-transform active:scale-85"
           />
           <span className="flex-1 wrap-anywhere">{labels?.[value] ??
-            (value.toLowerCase() === 'your institution name' ? 'Institution name pending' : value)}</span>
+            (legend === 'Institution' ? campusName(value) : value)}</span>
           {counts ? (
             <span aria-hidden className="text-ink-muted text-xs leading-5 tabular-nums">{counts.get(value) ?? 0}</span>
           ) : null}
@@ -76,6 +76,27 @@ function FilterPanel({
   const group = useId()
   return (
     <div className="divide-line-muted divide-y [&>*]:pb-3 [&>*]:mt-4">
+      <fieldset className="grid min-w-0 gap-2 text-sm">
+        <legend className="mb-2 font-semibold">Find a time · IST</legend>
+        <label className="grid min-w-0 gap-1">Date
+          <Input type="date" className="h-11 min-w-0 px-2" value={filters.date} onChange={e=>update({date:e.target.value})} />
+        </label>
+        <label className="grid gap-1">Session length
+          <NativeSelect className="h-11" value={filters.minutes} onChange={e=>update({minutes:Number(e.target.value)})}>
+            {[...new Set([15,30,45,60,90,120,150,180,240,300,360,420,480,filters.minutes])].sort((a,b)=>a-b)
+              .map(m=><option key={m} value={m}>{m} minutes</option>)}
+          </NativeSelect>
+        </label>
+        <div className="grid grid-cols-2 gap-2">
+          <label className="grid min-w-0 gap-1">From
+            <input type="time" className="h-11 min-w-0 rounded-md border px-1 text-sm" value={filters.start} onChange={e=>update({start:e.target.value})} />
+          </label>
+          <label className="grid min-w-0 gap-1">Until
+            <input type="time" className="h-11 min-w-0 rounded-md border px-1 text-sm" value={filters.until} onChange={e=>update({until:e.target.value})} />
+          </label>
+        </div>
+        <p className="text-xs leading-5 text-ink-muted">Choose a date to check openings. Only approved students can see times for their campus.</p>
+      </fieldset>
       <CheckGroup
         legend="Category"
         options={categories}
@@ -93,7 +114,7 @@ function FilterPanel({
       <CheckGroup
         legend="Availability"
         options={AVAILABILITY}
-        labels={AVAILABILITY_LABEL}
+        labels={REQUEST_STATUS}
         selected={filters.availability}
         onToggle={(v) => update({ availability: toggle(filters.availability, v) })}
         counts={counts?.availability}
@@ -176,29 +197,36 @@ export function ResourceCatalogue({
   const query = catalogueQuery({ ...initialFilters, page })
   // Search keystrokes change the draft filters. Keep the current card grid
   // intact until new results arrive or the comparison selection changes.
+  const openings = result?.openings
   const cards = useMemo(() => !resources?.length ? null : (
     <div className={resources.length === 1 ? 'mt-5' : 'mt-5 grid gap-5 sm:grid-cols-2 xl:grid-cols-3'}>
-      {resources.map((r) => (
+      {resources.map((r) => {
+        const params = plannedTimes(initialFilters, openings?.[r.id])
+        if (query) params.set('from',query)
+        return (
         <ResourceCard
           key={r.id}
           wide={resources.length === 1}
           resource={r}
-          href={`${basePath}/${r.id}${query ? `?from=${encodeURIComponent(query)}` : ''}`}
+          minutes={initialFilters.minutes}
+          date={initialFilters.date}
+          opening={openings?.[r.id]}
+          href={basePath+'/'+r.id+(params.size ? '?'+params.toString() : '')}
           showFavorite={savedResourceIds !== null}
           initialSaved={saved.has(r.id)}
-          compare={{
+          compare={total > 1 || compare.length > 0 ? {
             selected: compare.some(item => item.id === r.id),
             disabled: compare.length === MAX_SHORTLIST && !compare.some(item => item.id === r.id),
             toggle: () => setCompare(items => items.some(item => item.id === r.id)
               ? items.filter(item => item.id !== r.id) : [...items, r].slice(0,MAX_SHORTLIST)),
-          }}
+          } : undefined}
           className="motion-safe:animate-in motion-safe:fade-in motion-safe:slide-in-from-bottom-1 motion-safe:duration-150"
         />
-      ))}
+      )})}
     </div>
-  ), [resources, basePath, query, saved, savedResourceIds, compare])
+  ), [total, initialFilters, openings, resources, basePath, query, saved, savedResourceIds, compare])
 
-  const isFiltered = Boolean(initialFilters.q || initialFilters.categories.length ||
+  const isFiltered = Boolean(initialFilters.date || initialFilters.q || initialFilters.categories.length ||
     initialFilters.institutions.length || initialFilters.availability.length || initialFilters.cost !== 'any')
   const counts = {
     categories: new Map(result?.categories),
@@ -213,13 +241,17 @@ export function ResourceCatalogue({
     <FilterPanel filters={filters} update={update} counts={resources ? counts : undefined} {...options} />
   )
 
+  const timeReset = {date:'', minutes:60, start:'', until:''}
   const chips = [
+    ...(filters.date || filters.start || filters.until || filters.minutes!==60 ? [{key:'time',
+      label:[filters.date,filters.start && 'from '+filters.start,filters.until && 'until '+filters.until,filters.minutes+' min'].filter(Boolean).join(' · '),
+      remove:()=>update(timeReset)}] : []),
     ...filters.categories.map((v) => ({ key: `c-${v}`, label: v, remove: () => update({ categories: toggle(filters.categories, v) }) })),
-    ...filters.institutions.map((v) => ({ key: `i-${v}`, label: v.toLowerCase() === 'your institution name' ? 'Institution name pending' : v, remove: () => update({ institutions: toggle(filters.institutions, v) }) })),
-    ...filters.availability.map((v) => ({ key: `a-${v}`, label: AVAILABILITY_LABEL[v], remove: () => update({ availability: toggle(filters.availability, v) }) })),
+    ...filters.institutions.map((v) => ({ key: `i-${v}`, label: campusName(v), remove: () => update({ institutions: toggle(filters.institutions, v) }) })),
+    ...filters.availability.map((v) => ({ key: `a-${v}`, label: REQUEST_STATUS[v], remove: () => update({ availability: toggle(filters.availability, v) }) })),
     ...(filters.cost !== 'any' ? [{ key: 'cost', label: COST[filters.cost], remove: () => update({ cost: 'any' }) }] : []),
   ]
-  const clearFilters = () => update({ categories: [], institutions: [], availability: [], cost: 'any' })
+  const clearFilters = () => update({ ...timeReset, categories: [], institutions: [], availability: [], cost: 'any' })
   const reset = () => {
     setFilters(RESET)
     writeQuery(RESET)
@@ -234,7 +266,7 @@ export function ResourceCatalogue({
   )
 
   return (
-    <div className="grid gap-7 lg:grid-cols-[248px_minmax(0,1fr)]">
+    <div className="grid gap-6 lg:grid-cols-[280px_minmax(0,1fr)]">
       <aside className="hidden lg:block" aria-label="Filters">
         <div className="border-line bg-card sticky top-24 max-h-[calc(100dvh-7rem)] overflow-y-auto rounded-xl border px-5 pb-5">
           <div className="border-line-muted bg-card sticky top-0 z-10 flex items-center justify-between border-b py-4">
@@ -338,7 +370,7 @@ export function ResourceCatalogue({
           ))}
         </div>
 
-        <Compare items={compare} setItems={setCompare} basePath={basePath} />
+        {(total > 1 || compare.length > 0) && <Compare items={compare} setItems={setCompare} basePath={basePath} filters={initialFilters} openings={openings} />}
         {resources && !savedResourceIds ? (
           <div role="alert" className="bg-surface mt-4 flex flex-wrap items-center justify-between gap-2 rounded-xl p-3 text-sm">
             Saved resources could not be loaded. {retryButton}

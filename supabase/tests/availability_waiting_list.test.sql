@@ -85,6 +85,10 @@ VALUES
     '2035-01-02 13:00:00+05:30', '2035-01-02 14:00:00+05:30',
     'Pending availability test booking', 'pending');
 
+set local role anon;
+select is(public.catalogue_window('00000000-0000-4000-8000-000000009821','2035-01-02','08:00','10:00',120),
+  null::jsonb,'No catalogue times for anonymous visitors');
+reset role;
 -- The schedule has the same authorization as the picker and no identities.
 select ok(not has_function_privilege('anon','public.resource_week_schedule(uuid,date)','execute'),
   'Anonymous visitors cannot retrieve a member schedule');
@@ -95,6 +99,12 @@ select set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000009813'
 select throws_ok($$select * from public.resource_week_schedule('00000000-0000-4000-8000-000000009821')$$,
   '42501','Schedule unavailable.','Membership in a different institution is insufficient');
 select set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000009812',true);
+select is(public.catalogue_window('00000000-0000-4000-8000-000000009822','2035-01-02','08:00','10:00',120),
+  null::jsonb,'No catalogue times for other campuses');
+select is(public.catalogue_window('00000000-0000-4000-8000-000000009821','2035-01-02','08:00','10:00',120)->>'kind',
+  'match','A contiguous two-hour session fits exactly');
+select is(public.catalogue_window('00000000-0000-4000-8000-000000009821','2035-01-02','12:00','14:00',120)->>'start',
+  '14:00','A pending request splits openings and a nearby option follows');
 -- The picker rolls over at midnight in India even when the test runner uses UTC.
 select throws_ok($$select * from public.resource_week_schedule('00000000-0000-4000-8000-000000009821',
   (statement_timestamp() at time zone 'Asia/Kolkata')::date-1)$$,
@@ -108,7 +118,7 @@ select throws_ok($$select * from public.resource_week_schedule('00000000-0000-40
   (statement_timestamp() at time zone 'Asia/Kolkata')::date+3651)$$,
   '22023','Date outside the booking calendar.','Cannot browse beyond the last bookable day in IST');
 select is((select periods from public.resource_week_schedule('00000000-0000-4000-8000-000000009821','2035-01-02')
-  where day='2035-01-02'), (select jsonb_agg(jsonb_build_object('state',kind,'start',a,'end',b) order by a)
+  where day='2035-01-02'), (select jsonb_agg(jsonb_build_object('step',30,'state',kind,'start',a,'end',b) order by a)
   from (values ('Open','2035-01-02 08:00+05:30'::timestamptz,'2035-01-02 10:00+05:30'::timestamptz),
     ('Confirmed','2035-01-02 10:00+05:30','2035-01-02 12:00+05:30'),('Open','2035-01-02 12:00+05:30','2035-01-02 13:00+05:30'),
     ('Pending','2035-01-02 13:00+05:30','2035-01-02 14:00+05:30'),('Open','2035-01-02 14:00+05:30','2035-01-02 20:00+05:30')
@@ -191,12 +201,12 @@ SELECT ok(
       AND constraint_row.contype = 'p'
   )
   AND (
-    SELECT count(*) = 4
+    SELECT count(*) = 5
     FROM pg_catalog.pg_constraint AS constraint_row
     WHERE constraint_row.conrelid = 'public.waiting_list_entries'::regclass
       AND constraint_row.contype = 'f'
   ),
-  'The pre-existing table retains its primary key, interval/status checks and all four foreign keys'
+  'The pre-existing table retains its primary key, interval/status checks and all four original foreign keys plus the cancellation watch'
 );
 
 SELECT set_config('request.jwt.claim.sub', '00000000-0000-4000-8000-000000009811', true);

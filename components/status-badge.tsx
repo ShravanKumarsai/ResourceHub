@@ -1,6 +1,5 @@
 import { cn } from '@/lib/utils'
 import {
-  AVAILABILITY_LABEL,
   BOOKING_STATUS_LABEL,
   INCIDENT_STATUS_LABEL,
   SEVERITY_LABEL,
@@ -74,7 +73,7 @@ export function AvailabilityBadge({ availability, underRepair, className }: { av
   if (underRepair) return <Badge tone="pending" className={className}>Under maintenance</Badge>
   return (
     <Badge tone={AVAILABILITY_TONE[availability]} className={className}>
-      {AVAILABILITY_LABEL[availability]}
+      {availability === "unavailable" ? "Paused" : availability === "limited" ? "Limited requests" : "Accepting requests"}
     </Badge>
   )
 }

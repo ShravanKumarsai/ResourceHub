@@ -53,7 +53,7 @@ export async function LiveResourceShowcase() {
     )
   }
 
-  if (!inventory.total) return null
+  if (inventory.total < 2) return null
   const featured = inventory.resources.slice(0, 3)
   return (
     <section className="border-t py-12">
@@ -61,7 +61,7 @@ export async function LiveResourceShowcase() {
         <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
           <SectionHeading
             eyebrow="Featured resources"
-            title="Recently listed equipment"
+            title="Recently listed resources"
             description="Compare locations, hourly rates and approval requirements."
           />
           <Link href="/explore" className={buttonVariants({ variant: 'outline' })}>

@@ -1,4 +1,5 @@
 import type { Metadata } from 'next'
+import { restoreIntent, studentHref } from '@/lib/auth/intent'
 import { cookies } from 'next/headers'
 import { RouteLink as Link } from '@/components/ui/route-link'
 import { redirect } from 'next/navigation'
@@ -24,24 +25,29 @@ export default async function WorkspaceAccessPage({
 }) {
   const params = await searchParams
   const { supabase, user } = await requireAuthenticatedUser('workspace', params.resource)
+  const cookieStore = await cookies()
+  const intent = restoreIntent(params.resource, cookieStore.get('rh_booking_intent')?.value, user.user_metadata.signup_intent)
+  function destination(workspace: WorkspaceId, ids: string[]) {
+    if (workspace !== 'student') return workspaceDestination(workspace, undefined)
+    if (intent?.campus && !ids.includes(intent.campus)) return withResource('/auth/status', intent.resource)
+    return studentHref(intent)
+  }
   if (!isWorkspace(params.workspace)) {
-    const [memberships, cookieStore] = await Promise.all([
-      getActiveInstitutionMemberships(supabase, user.id),
-      cookies(),
-    ])
+    const memberships = await getActiveInstitutionMemberships(supabase, user.id)
+    const eligible = memberships.filter(m => m.status === 'active' && m.institution_membership_roles.some(r => r.role === 'student')).map(m => m.institution_id)
     const [account, preferred] = cookieStore.get('rh_workspace')?.value.split(':') ?? []
     const workspace = selectWorkspace(memberships, {
       preferred: account === user.id ? preferred : undefined,
-      resource: params.resource,
+      resource: intent?.resource,
     })
-    if (workspace && params.choose !== '1') redirect(workspaceDestination(workspace, params.resource))
+    if (workspace && params.choose !== '1') redirect(destination(workspace, eligible))
     const available = authorizedWorkspaces(memberships)
-    if (available.length > 1) return <RolePicker available={available} />
+    if (available.length > 1) return <RolePicker available={available} studentPath={destination('student', eligible)} />
     redirect(withResource('/auth/status', params.resource))
   }
   const workspace = params.workspace
-  const { status: access } = await getWorkspaceAccess(supabase, user.id, workspace)
-  if (access === 'authorized') redirect(workspaceDestination(workspace, params.resource))
+  const { status: access, institutionIds } = await getWorkspaceAccess(supabase, user.id, workspace)
+  if (access === 'authorized') redirect(destination(workspace, institutionIds))
 
   const waitingForReview = access === 'pending' || access === 'rejected'
 
@@ -77,7 +83,7 @@ export default async function WorkspaceAccessPage({
       </p>
 
       <div className="mt-6 flex flex-wrap gap-3">
-        <Link href="/auth/status" className={buttonVariants()}>
+        <Link href={withResource('/auth/status', params.resource)} className={buttonVariants()}>
           View memberships and workspaces
         </Link>
         <Link href="/explore" className={buttonVariants({ variant: 'outline' })}>

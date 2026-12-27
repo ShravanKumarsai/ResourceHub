@@ -1,6 +1,8 @@
 'use client'
 
-import { useEffect, useMemo, useState } from 'react'
+import { useBookingWorkspace } from '@/components/app/booking-workspace'
+import type { QueueBooking, QueuePage } from '@/app/bookings/workspace'
+import { useState } from 'react'
 import {
   AlertTriangle,
   CalendarDays,
@@ -27,9 +29,8 @@ import {
 } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
 import { NativeSelect } from '@/components/ui/native-select'
-import { formatDate, formatDateTime, indiaDate, indiaTime } from '@/lib/format'
-import { createClient } from '@/lib/supabase/client'
-import type { Booking, BookingStatus } from '@/lib/types'
+import { formatDate, formatDateTime, indiaTime } from '@/lib/format'
+import type { BookingStatus } from '@/lib/types'
 
 const DATE_FILTERS = [
   { value: 'all', label: 'All dates' },
@@ -48,119 +49,29 @@ const STATUS_FILTERS: Array<{ value: 'all' | BookingStatus; label: string }> = [
   { value: 'cancelled', label: 'Cancelled' },
 ]
 
-function normalizeBookingStatus(value: string): BookingStatus {
-  return value === 'in_use' ? 'in-use' : (value as BookingStatus)
-}
-
-async function loadOwnerBookingData() {
-  const supabase = createClient()
-  const { data: userData } = await supabase.auth.getUser()
-  if (!userData.user) {
-    throw new Error('Sign in again to view these requests.')
-  }
-
-  const { data: ownedResources, error: resourceError } = await supabase
-    .from('resources')
-    .select('id, name, under_repair')
-    .eq('owner_user_id', userData.user.id)
-
-  if (resourceError) throw resourceError
-  const resourceIds = (ownedResources ?? []).map((resource) => resource.id)
-  if (!resourceIds.length) {
-    return { bookings: [], resourceNames: {}, requesterNames: {} }
-  }
-
-  const { data: bookingsData, error: bookingsError } = await supabase
-    .from('bookings')
-    .select('id, resource_id, requester_user_id, starts_at, ends_at, status, purpose, created_at, decision_note, replaces_booking_id, auto_move_rate, repair_move_result, repair_backups, repair_attempts, preferred_start')
-    .in('resource_id', resourceIds)
-    .order('starts_at', { ascending: false })
-
-  if (bookingsError) throw bookingsError
-
-  const requesterIds = [...new Set((bookingsData ?? []).map((booking) => booking.requester_user_id))]
-  const [profileResult, requesterIdentityResult] = await Promise.all([
-    requesterIds.length
-      ? supabase.from('profiles').select('id, display_name').in('id', requesterIds)
-      : Promise.resolve({ data: [], error: null }),
-    requesterIds.length
-      ? supabase.rpc('list_owned_booking_requesters', { p_requester_user_ids: requesterIds })
-      : Promise.resolve({ data: [], error: null }),
-  ])
-
-  if (profileResult.error) throw profileResult.error
-  if (requesterIdentityResult.error) throw requesterIdentityResult.error
-
-  const repairs = new Set((ownedResources ?? []).filter(row => row.under_repair).map(row => row.id))
-  const resourceNames = Object.fromEntries((ownedResources ?? []).map((resource) => [resource.id, resource.name]))
-  const requesterIdentities = Object.fromEntries(
-    (requesterIdentityResult.data ?? []).map((identity) => [
-      identity.requester_user_id,
-      { name: identity.requester_name, email: identity.requester_email },
-    ]),
-  )
-  const requesterNames = Object.fromEntries(
-    (profileResult.data ?? []).map((profile) => [profile.id, profile.display_name || 'User']),
-  )
-  const bookings: Booking[] = (bookingsData ?? []).map((booking) => {
-    const start = new Date(booking.starts_at)
-    const end = new Date(booking.ends_at)
-    const mapped: Booking = {
-      id: booking.id,
-      resourceId: booking.resource_id,
-      replaces: booking.replaces_booking_id,
-      autoMove: booking.auto_move_rate !== null,
-      backups: booking.repair_backups,
-      attempts: booking.repair_attempts,
-      moveResult: booking.repair_move_result,
-      preferredStart: booking.preferred_start,
-      underRepair: repairs.has(booking.resource_id),
-      requesterId: booking.requester_user_id,
-      requesterName:
-        requesterIdentities[booking.requester_user_id]?.name ?? requesterNames[booking.requester_user_id] ?? 'Student',
-      requesterEmail: requesterIdentities[booking.requester_user_id]?.email ?? undefined,
-      requesterAffiliation: 'Institutional member',
-      date: indiaDate(booking.starts_at),
-      start: indiaTime(start),
-      end: indiaTime(end),
-      purpose: booking.purpose,
-      status: normalizeBookingStatus(booking.status),
-      createdAt: booking.created_at,
-      decisionNote: booking.decision_note ?? undefined,
-    }
-
-    return mapped
-  })
-
-  return { bookings, resourceNames, requesterNames }
-}
-
 function RequestCard({
   booking,
   resourceName,
-  allBookings,
+  now,
   onReview,
   reviewing,
 }: {
-  booking: Booking
+  booking: QueueBooking
   resourceName: string
-  allBookings: Booking[]
+  now: number
   onReview: (decision: 'approved' | 'rejected', note: string) => Promise<void>
   reviewing: boolean
 }) {
   const [note, setNote] = useState('')
   const [open, setOpen] = useState(false)
 
-  const started = Date.parse(`${booking.date}T${booking.start}:00+05:30`) <= Date.now()
-  const conflicts = allBookings.filter((other) => {
-    if (other.id === booking.id || other.resourceId !== booking.resourceId) return false
-    if (!['approved', 'in-use'].includes(other.status)) return false
-    const otherStart = new Date(`${other.date}T${other.start}:00+05:30`).getTime()
-    const otherEnd = new Date(`${other.date}T${other.end}:00+05:30`).getTime()
-    const thisStart = new Date(`${booking.date}T${booking.start}:00+05:30`).getTime()
-    const thisEnd = new Date(`${booking.date}T${booking.end}:00+05:30`).getTime()
-    return thisStart < otherEnd && otherStart < thisEnd
-  })
+  const started = Date.parse(booking.startsAt) <= now
+  const conflicts = booking.overlaps?.filter(other => other.status !== 'pending') ?? []
+  const competing = booking.overlaps?.filter(other => other.status === 'pending') ?? []
+  const override = competing.some(other => other.earlier)
+  const missing = note.trim().length < 5
+  const blocked = reviewing || booking.underRepair || started || conflicts.length > 0 || !booking.cleared || (override && missing)
+  const hint = override ? 'Required for decline or out-of-order approval · 5 characters minimum' : 'Required for decline · 5 characters minimum'
 
   return (
     <>
@@ -229,7 +140,18 @@ function RequestCard({
           </div>
         </div>
 
-        {booking.replaces && <p className="bg-teal-soft px-5 py-3 text-sm">Maintenance replacement. Approving releases the original booking. Declining leaves it unchanged.</p>}
+        <div className="mx-5 mb-4 space-y-2 rounded-xl bg-canvas p-3 text-sm">
+          <p>{booking.cleared ? 'Training requirements met through session end' : 'Training clearance needed'} · {Math.max(0,Math.floor((now-Date.parse(booking.createdAt))/60000))} min waiting</p>
+          <p>Review before {formatDateTime(booking.startsAt)}.</p>
+          {competing.length > 0 && <>
+            <p className="font-medium">Overlapping requests · oldest first</p>
+            {competing.map(c => <p key={c.id}>
+              {c.earlier ? 'Earlier' : 'Later'} · {indiaTime(c.start)}–{indiaTime(c.end)} · {c.id.slice(0,8)} · Submitted {formatDateTime(c.createdAt)}
+            </p>)}
+            {override && <p>Explain why this request takes priority. Keep other students’ details private.</p>}
+          </>}
+        </div>
+        {booking.replaces && <p className="bg-teal-soft px-5 py-3 text-sm">Booking change. Approving releases the original booking. Declining leaves it unchanged.</p>}
         {booking.underRepair && <p className="bg-status-pending-bg px-5 py-3 text-sm text-status-pending">Under maintenance. Approval is paused until the manager completes repairs.</p>}
         {started ? (
           <p className="mx-5 mb-4 text-status-pending text-sm">The start time has passed. You can still decline this request.</p>
@@ -240,7 +162,7 @@ function RequestCard({
           >
             <AlertTriangle className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
             <p>
-              Overlaps with {conflicts.map((c) => `${c.requesterName} (${c.start}–${c.end})`).join(', ')}. Approving this request would double-book the resource.
+              Overlaps with {conflicts.map((c) => `a confirmed session (${indiaTime(c.start)}–${indiaTime(c.end)})`).join(', ')}. Approving this request would double-book the resource.
             </p>
           </div>
         ) : null}
@@ -249,7 +171,7 @@ function RequestCard({
           <div className="flex flex-col gap-4 xl:flex-row xl:items-end">
             <div className="flex-1">
               <label htmlFor={`note-${booking.id}`} className="mb-1.5 block text-[12px] font-medium text-ink">
-                Note to requester <span className="font-normal text-ink-muted">(optional)</span>
+                Note to requester <span className="font-normal text-ink-muted">{hint}</span>
               </label>
               <Input id={`note-${booking.id}`} maxLength={2000} value={note} onChange={(event) => setNote(event.target.value)} />
             </div>
@@ -257,10 +179,10 @@ function RequestCard({
               <Button type="button" variant="outline" onClick={() => setOpen(true)}>
                 View details
               </Button>
-              <Button type="button" variant="outline" onClick={() => void onReview('rejected', note)} disabled={reviewing}>
-                {reviewing ? 'Saving…' : 'Reject'}
+              <Button type="button" variant="outline" onClick={() => void onReview('rejected', note)} disabled={reviewing || missing}>
+                {reviewing ? 'Saving…' : 'Decline'}
               </Button>
-              <Button type="button" onClick={() => void onReview('approved', note)} disabled={reviewing || booking.underRepair || started || conflicts.length > 0}>
+              <Button type="button" onClick={() => void onReview('approved', note)} disabled={blocked}>
                 {reviewing ? 'Saving…' : 'Approve'}
               </Button>
             </div>
@@ -320,14 +242,17 @@ function RequestCard({
             </div>
           </div>
 
+          <label className="grid gap-1 text-sm">Note to requester · {hint}
+            <Input value={note} maxLength={2000} onChange={e => setNote(e.target.value)} />
+          </label>
           <DialogFooter>
             <Button type="button" variant="outline" onClick={() => setOpen(false)}>
               Close
             </Button>
-            <Button type="button" variant="outline" onClick={() => void onReview('rejected', note)} disabled={reviewing}>
+            <Button type="button" variant="outline" onClick={() => void onReview('rejected', note)} disabled={reviewing || missing}>
               Decline
             </Button>
-            <Button type="button" onClick={() => void onReview('approved', note)} disabled={reviewing || booking.underRepair || started || conflicts.length > 0}>
+            <Button type="button" onClick={() => void onReview('approved', note)} disabled={blocked}>
               Approve request
             </Button>
           </DialogFooter>
@@ -337,68 +262,15 @@ function RequestCard({
   )
 }
 
-export function OwnerRequests() {
-  const [bookings, setBookings] = useState<Booking[]>([])
-  const [resourceNames, setResourceNames] = useState<Record<string, string>>({})
-  const [search, setSearch] = useState('')
-  const [statusFilter, setStatusFilter] = useState<'all' | BookingStatus>('all')
-  const [dateFilter, setDateFilter] = useState<(typeof DATE_FILTERS)[number]['value']>('all')
-  const [loading, setLoading] = useState(true)
-  const [error, setError] = useState<string | null>(null)
+export function OwnerRequests({ initial }: { initial: QueuePage | null }) {
+  const { rows, resourceNames, page, query, now, paging, refresh, filter, search, setSearch, busy } = useBookingWorkspace(true, initial)
+  const { status: statusFilter, period: dateFilter } = query
   const [reviewingId, setReviewingId] = useState<string | null>(null)
-
-  async function refresh() {
-    try {
-      setLoading(true)
-      const result = await loadOwnerBookingData()
-      setBookings(result.bookings)
-      setResourceNames(result.resourceNames)
-      setError(null)
-    } catch (loadError) {
-      setError(loadError instanceof Error ? loadError.message : 'Request data could not be loaded.')
-    } finally {
-      setLoading(false)
-    }
-  }
-
-  useEffect(() => {
-    void refresh()
-  }, [])
-
-  const filtered = useMemo(() => {
-    const q = search.trim().toLowerCase()
-    return bookings.filter((booking) => {
-      const matchesSearch =
-        !q ||
-        booking.id.includes(q) ||
-        booking.requesterName.toLowerCase().includes(q) ||
-        booking.requesterEmail?.toLowerCase().includes(q) ||
-        resourceNames[booking.resourceId]?.toLowerCase().includes(q) ||
-        booking.purpose.toLowerCase().includes(q)
-
-      const matchesStatus = statusFilter === 'all' || booking.status === statusFilter
-
-      const matchesDate = (() => {
-        switch (dateFilter) {
-          case 'future':
-            return booking.date >= indiaDate()
-          case 'past':
-            return booking.date < indiaDate()
-          case 'this-month':
-            return booking.date.slice(0, 7) === indiaDate().slice(0, 7)
-          default:
-            return true
-        }
-      })()
-
-      return matchesSearch && matchesStatus && matchesDate
-    })
-  }, [bookings, dateFilter, resourceNames, search, statusFilter])
-
-  const pending = filtered.filter((booking) => booking.status === 'pending')
-  const approvedCount = filtered.filter((booking) => booking.status === 'approved').length
-  const decisionHistoryCount = filtered.filter((booking) => ['rejected', 'cancelled', 'completed', 'in-use'].includes(booking.status)).length
-  const decided = filtered.filter((booking) => ['approved', 'rejected', 'cancelled', 'in-use', 'completed'].includes(booking.status))
+  const pending = rows.filter(b => b.status === 'pending' && !b.expired)
+  const decided = rows.filter(b => b.status !== 'pending' || b.expired)
+  const pendingCount = page?.awaitingDecision
+  const approvedCount = page && (statusFilter === 'all' || statusFilter === 'approved' ? page.counts?.approved ?? 0 : 0)
+  const decisionHistoryCount = page && page.count - (pendingCount ?? 0)
 
   async function handleReview(bookingId: string, decision: 'approved' | 'rejected', note: string) {
     setReviewingId(bookingId)
@@ -406,8 +278,9 @@ export function OwnerRequests() {
       const result = await reviewBookingRequest({ bookingId, decision, note: note.trim() || undefined })
       if (result.error !== undefined) throw new Error(result.error)
       toast.success(decision === 'approved' ? 'Request approved' : 'Request declined')
-      await refresh()
+      refresh()
     } catch (reviewError) {
+      refresh()
       toast.error(reviewError instanceof Error ? reviewError.message : 'Could not update this booking.')
     } finally {
       setReviewingId(null)
@@ -418,24 +291,24 @@ export function OwnerRequests() {
     <div className="space-y-6">
       <PageHeader
         title="Booking review"
-        description="Review pending requests, check scheduled availability, and approve or reject bookings with context."
+        description="Review in submission order before each session starts. Explain declines and priority exceptions privately."
       />
 
       <div className="grid gap-4 md:grid-cols-3">
         <div className="surface-panel p-4">
           <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-ink-muted">Pending</p>
-          <p className="mt-2 text-3xl font-semibold tracking-tight text-ink">{pending.length}</p>
+          <p className="mt-2 text-3xl font-semibold tracking-tight text-ink">{pendingCount ?? '—'}</p>
           <p className="mt-1 text-xs text-ink-muted">Needs attention</p>
         </div>
         <div className="surface-panel p-4">
           <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-ink-muted">Approved</p>
-          <p className="mt-2 text-3xl font-semibold tracking-tight text-ink">{approvedCount}</p>
+          <p className="mt-2 text-3xl font-semibold tracking-tight text-ink">{approvedCount ?? '—'}</p>
           <p className="mt-1 text-xs text-ink-muted">Scheduled sessions</p>
         </div>
         <div className="surface-panel p-4">
-          <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-ink-muted">Recent decisions</p>
-          <p className="mt-2 text-3xl font-semibold tracking-tight text-ink">{decisionHistoryCount}</p>
-          <p className="mt-1 text-xs text-ink-muted">Closed requests</p>
+          <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-ink-muted">Decision history</p>
+          <p className="mt-2 text-3xl font-semibold tracking-tight text-ink">{decisionHistoryCount ?? '—'}</p>
+          <p className="mt-1 text-xs text-ink-muted">Includes approved sessions</p>
         </div>
       </div>
 
@@ -458,7 +331,7 @@ export function OwnerRequests() {
                 <NativeSelect
                   aria-label="Filter by status"
                   value={statusFilter}
-                  onChange={(event) => setStatusFilter(event.target.value as 'all' | BookingStatus)}
+                  onChange={(event) => filter({ status: event.target.value as 'all' | BookingStatus })}
                   className="pl-9"
                 >
                   {STATUS_FILTERS.map((option) => (
@@ -475,7 +348,7 @@ export function OwnerRequests() {
                 <NativeSelect
                   aria-label="Filter by date"
                   value={dateFilter}
-                  onChange={(event) => setDateFilter(event.target.value as (typeof DATE_FILTERS)[number]['value'])}
+                  onChange={(event) => filter({ period: event.target.value })}
                   className="pl-9"
                 >
                   {DATE_FILTERS.map((option) => (
@@ -490,18 +363,13 @@ export function OwnerRequests() {
         </div>
       </div>
 
-      {loading ? (
-        <p className="text-ink-muted text-sm">Loading booking requests…</p>
-      ) : error ? (
-        <div role="alert" className="rounded-2xl border border-status-rejected/30 bg-status-rejected-bg p-4 text-sm text-status-rejected">
-          {error}
-        </div>
-      ) : (
+      {paging}
+      {page && (
         <>
           <section aria-labelledby="pending-heading" className="space-y-4">
             <div className="flex items-center justify-between gap-3">
               <h2 id="pending-heading" className="text-lg font-semibold text-ink">
-                Awaiting decision ({pending.length})
+                Awaiting decision ({pendingCount ?? '—'})
               </h2>
               <span className="inline-flex items-center gap-1.5 rounded-full bg-status-pending-bg px-2.5 py-1 text-[11px] font-semibold uppercase tracking-[0.08em] text-status-pending">
                 <CheckCheck className="size-3.5" aria-hidden="true" />
@@ -514,13 +382,13 @@ export function OwnerRequests() {
                   key={booking.id}
                   booking={booking}
                   resourceName={resourceNames[booking.resourceId] ?? 'Resource'}
-                  allBookings={bookings}
+                  now={now}
                   onReview={(decision, note) => handleReview(booking.id, decision, note)}
-                  reviewing={reviewingId !== null}
+                  reviewing={busy || reviewingId !== null}
                 />
               ))
             ) : (
-              <EmptyState icon={ClipboardList} title="No pending requests" description="New requests from students and staff will appear here." />
+              <EmptyState icon={ClipboardList} title="No pending requests on this page" description="Check other pages or change filters." />
             )}
           </section>
 
@@ -542,7 +410,7 @@ export function OwnerRequests() {
                 )}
               />
             ) : (
-              <p className="text-ink-muted text-sm">No decisions recorded yet.</p>
+              <p className="text-ink-muted text-sm">No decisions on this page.</p>
             )}
           </SectionCard>
         </>

@@ -1,4 +1,4 @@
-type CalendarEvent = { id: string; title: string; start: string; end: string }
+export type CalendarEvent = { id: string; title: string; start: string; end: string; updatedAt?: string; cancelled?: boolean }
 
 function stamp(date: Date) {
   return date.toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, '')
@@ -21,20 +21,29 @@ function fold(line: string) {
   return result
 }
 
-export function calendarFile(event: CalendarEvent, now = new Date()) {
+function eventLines(event: CalendarEvent, now: Date) {
+  const updated = event.updatedAt ? new Date(event.updatedAt) : now
   const title = event.title.replace(/[\\,;]/g, '\\$&').replace(/\r\n|\r|\n/g, '\\n')
+  return [
+    'BEGIN:VEVENT',
+    'UID:' + encodeURIComponent(event.id) + '@resourcehub',
+    'DTSTAMP:' + stamp(updated),
+    'LAST-MODIFIED:' + stamp(updated),
+    'SEQUENCE:' + Math.max(0, Math.floor(updated.getTime()/1000) - 1577836800),
+    'DTSTART:' + stamp(new Date(event.start)),
+    'DTEND:' + stamp(new Date(event.end)),
+    'SUMMARY:' + title,
+    event.cancelled ? 'STATUS:CANCELLED' : 'STATUS:CONFIRMED',
+    'END:VEVENT',
+  ]
+}
+
+export function calendarFile(events: CalendarEvent | CalendarEvent[], now = new Date()) {
   return [
     'BEGIN:VCALENDAR',
     'VERSION:2.0',
     'PRODID:-//ResourceHub//Equipment reservations//EN',
-    'BEGIN:VEVENT',
-    'UID:' + encodeURIComponent(event.id) + '@resourcehub',
-    'DTSTAMP:' + stamp(now),
-    'DTSTART:' + stamp(new Date(event.start)),
-    'DTEND:' + stamp(new Date(event.end)),
-    'SUMMARY:' + title,
-    'STATUS:CONFIRMED',
-    'END:VEVENT',
+    ...(Array.isArray(events) ? events : [events]).flatMap(event => eventLines(event, now)),
     'END:VCALENDAR',
     '',
   ].map(fold).join('\r\n')

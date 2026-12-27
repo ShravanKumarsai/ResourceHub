@@ -97,6 +97,8 @@ export interface ConditionReport {
 }
 
 export interface Booking {
+  inspectionPending?: boolean
+  expired?: boolean
   resourceRate?: number
   autoMove?: boolean
   backups?: { start: string; end: string }[]

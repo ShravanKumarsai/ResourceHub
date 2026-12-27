@@ -3,7 +3,8 @@ import { ArrowUpRight, MapPin } from 'lucide-react'
 import { AvailabilityBadge } from '@/components/status-badge'
 import { ResourceImage } from '@/components/resource/resource-image'
 import { FavoriteButton } from '@/components/resource/favorite-button'
-import { formatPrice } from '@/lib/format'
+import type { Opening } from '@/lib/resources/catalogue'
+import { formatPrice, formatINR, formatDate } from '@/lib/format'
 import type { Resource } from '@/lib/types'
 import { cn } from '@/lib/utils'
 
@@ -15,8 +16,11 @@ export function ResourceCard({
   showFavorite = false,
   initialSaved = false,
   showInstitution = true,
-  compare,
+  compare, minutes = 60, date, opening,
 }: {
+  minutes?: number
+  opening?: Opening | null
+  date?: string
   resource: Resource
   href?: string
   className?: string
@@ -67,6 +71,15 @@ export function ResourceCard({
             )}
           </span>
         </p>
+        {date && <div className="rounded-lg bg-canvas p-3 text-sm leading-6 tabular-nums">
+          <p className="font-semibold">{formatDate(date)} · {minutes} min</p>
+          {resource.availability==='unavailable' ? 'Requests paused' : minutes>resource.maxDurationHours*60 ?
+            'Exceeds the maximum session length' : opening?.kind==='none' ?
+            'No matching opening. Check the schedule for waiting list options.' :
+            opening ? <><p>{opening.kind==='match'?'Matches':'Nearby'} · {opening.start}–{opening.end} IST</p>
+            <p>{formatINR(resource.hourlyRate*minutes/60)} total · Rechecked when booking</p></> :
+            'Sign in with an active campus membership to check this date.'}
+        </div>}
         {wide && <p className="line-clamp-2 text-sm leading-6 text-ink-muted">{resource.description}</p>}
         {(resource.training.length > 0 || resource.highlights.length > 0) && <ul className="flex flex-wrap gap-1.5">
           {resource.training.length > 0 && (
@@ -81,7 +94,7 @@ export function ResourceCard({
         <div className="border-line-muted mt-auto flex flex-wrap items-center justify-between gap-2 border-t pt-3 text-[13px]">
           <span className="text-ink font-medium">{formatPrice(resource.hourlyRate)}</span>
           <span className="text-ink-muted">{resource.approval}</span>
-          {wide && <span className="inline-flex items-center gap-1 font-medium text-teal">View details <ArrowUpRight size={16} aria-hidden /></span>}
+          {wide && <span className="inline-flex items-center gap-1 font-medium text-teal">View times <ArrowUpRight size={16} aria-hidden /></span>}
         </div>
       </div>
     </>

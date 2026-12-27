@@ -17,13 +17,13 @@ export async function getActiveInstitutionMemberships(
   const { data, error } = await supabase
     .from('institution_memberships')
     .select(
-      'institution_id, status, requested_role, institution_membership_roles(role), institutions!inner(is_active, name)',
+      'institution_id, status, requested_role, institution_membership_roles(role), institutions!inner(is_active, name, staff_mfa_required)',
     )
     .eq('user_id', userId)
     .eq('institutions.is_active', true)
 
   if (error) throw error
-  return (data ?? []) as unknown as (MembershipAccessRow & { institutions: { name: string } })[]
+  return (data ?? []) as unknown as (MembershipAccessRow & { institutions: { name: string; staff_mfa_required: boolean } })[]
 }
 
 export async function getWorkspaceAccess(
@@ -40,6 +40,11 @@ export const requireWorkspaceRole = cache(async (workspace: 'student' | 'resourc
   const { status, institutionIds } = resolveWorkspaceAccess(memberships, workspace)
   if (status !== 'authorized') {
     redirect(`/auth/workspace?workspace=${workspace}`)
+  }
+  if (workspace === 'resource_manager' && memberships.some(row =>
+    institutionIds.includes(row.institution_id) && row.institutions.staff_mfa_required
+  ) && !user.factors?.some(f => f.factor_type === 'totp' && f.status === 'verified')) {
+    redirect('/auth/enroll?workspace=resource_manager')
   }
   const institutionName = memberships.find(row => row.institution_id === institutionIds[0])?.institutions.name
   return { supabase, user, institutionIds, institutionName }

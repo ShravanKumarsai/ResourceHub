@@ -1,6 +1,7 @@
+import { bookingIntent } from '@/lib/auth/intent'
 import type { Metadata } from 'next'
 import { LoginForm } from '@/components/auth/login-form'
-import { isWorkspace, isUuid } from '@/lib/auth/access'
+import { isWorkspace } from '@/lib/auth/access'
 import { getOptionalSupabaseConfig } from '@/lib/supabase/config'
 
 export const metadata: Metadata = { title: 'Log in' }
@@ -10,11 +11,12 @@ export default async function LoginPage({
 }: {
   searchParams: Promise<{ workspace?: string; resource?: string; auth_error?: string }>
 }) {
-  const { workspace, resource, auth_error } = await searchParams
+  const params = await searchParams
+  const { workspace, auth_error } = params
   return (
     <LoginForm
       initialWorkspace={isWorkspace(workspace) ? workspace : undefined}
-      resource={isUuid(resource) ? resource : undefined}
+      intent={bookingIntent(params)}
       verificationFailed={Boolean(auth_error)}
       google={process.env.RESOURCEHUB_GOOGLE_LOGIN === 'true'}
       microsoft={process.env.RESOURCEHUB_MICROSOFT_LOGIN === 'true'}

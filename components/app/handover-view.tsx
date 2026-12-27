@@ -176,7 +176,7 @@ export function HandoverView({ sessions, initialTime }: { sessions: Session[] | 
         </>
       )}
       {dialog && (
-        <ConditionDialog key={dialog.id} open onOpenChange={open => { if (!open) setDialog(null) }}
+        <ConditionDialog key={dialog.id} booking={dialog.id} open onOpenChange={open => { if (!open) setDialog(null) }}
           mode={dialog.status === 'in_use' ? 'in' : 'out'} resourceName={dialog.resources?.name ?? 'Resource'}
           session={sessionTime(dialog)} onSubmit={save} />
       )}

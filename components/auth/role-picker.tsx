@@ -9,7 +9,7 @@ const WORKSPACES = {
   institution_admin: { label: 'Institution admin', hint: 'Review memberships and booking rules', icon: Building2 },
 }
 
-export function RolePicker({ available }: { available: WorkspaceId[] }) {
+export function RolePicker({ available, studentPath }: { available: WorkspaceId[]; studentPath: string }) {
   return (
     <section className="w-full max-w-lg bg-card py-6 sm:py-10">
       <h1 className="text-2xl font-semibold tracking-tight">Choose a workspace</h1>
@@ -20,7 +20,7 @@ export function RolePicker({ available }: { available: WorkspaceId[] }) {
           return (
             <Link
               key={workspace}
-              href={workspaceDestination(workspace, null)}
+              href={workspace === 'student' ? studentPath : workspaceDestination(workspace, null)}
               className="flex items-center gap-3 rounded-2xl border border-line p-4 hover:bg-surface focus-visible:ring-2 focus-visible:ring-teal motion-safe:transition-colors"
             >
               <Icon className="size-5 shrink-0 text-teal" aria-hidden />

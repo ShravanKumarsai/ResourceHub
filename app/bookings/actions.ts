@@ -1,5 +1,6 @@
 'use server'
 
+import { verifyEvidence } from '@/lib/uploads/server'
 import { revalidatePath } from 'next/cache'
 import { parseUtcDate, sessionPhase } from './schedule'
 import { requireWorkspaceRole } from '@/lib/auth/workspace'
@@ -86,7 +87,7 @@ export async function submitBookingRequest(input: {
     p_purpose: purpose,
   }
   const { data, error } = input.replaces
-    ? await supabase.rpc('reschedule_resource_booking', { ...rpcArgs, p_booking_id: input.replaces })
+    ? await supabase.rpc('reschedule_resource_booking_once', { ...rpcArgs, p_key: input.idempotencyKey, p_booking_id: input.replaces })
     : extra.length
       ? await supabase.rpc('request_weekly_sessions', { ...rpcArgs, p_keys: [input.idempotencyKey, ...extra] })
       : await supabase.rpc('request_resource_booking', { ...rpcArgs, p_idempotency_key: input.idempotencyKey })
@@ -170,6 +171,7 @@ export async function reviewBookingRequest(input: {
   if (
     !input || typeof input.bookingId !== 'string' || !UUID_PATTERN.test(input.bookingId) ||
     !['approved', 'rejected'].includes(input.decision) ||
+    (input.decision === 'rejected' && (typeof input.note !== 'string' || input.note.trim().replace(/\s+/g, ' ').length < 5)) ||
     (input.note !== undefined && (typeof input.note !== 'string' || input.note.length > 2000))
   ) {
     throw new Error('This booking request is invalid.')
@@ -315,6 +317,11 @@ export async function recordBookingCondition(input: {
     return { error: 'This resource is no longer checked out. Refresh to see its current status.' }
   }
 
+  try {
+    await verifyEvidence(supabase, 'handover-evidence', input.evidencePaths ?? [])
+  } catch (cause) {
+    return { error: cause instanceof Error ? cause.message : 'Unable to verify the handover evidence.' }
+  }
   const { data: reportId, error } = await supabase.rpc('record_booking_condition_report', {
     p_booking_id: input.bookingId,
     p_phase: input.phase,
@@ -325,6 +332,12 @@ export async function recordBookingCondition(input: {
   })
 
   if (error) {
+    if (error.message === 'Manager release required.') {
+      return { error: 'Release expired or unavailable. Check your reference with the resource manager.' }
+    }
+    if (error.message === 'Previous handover still open.') {
+      return { error: 'The previous loan or return inspection is still open. Ask the manager to clear it before collecting this item.' }
+    }
     if (error.code === '55000' || error.code === '23505') {
       return { error: 'The booking has changed. Close this form and refresh to see its current status.' }
     }

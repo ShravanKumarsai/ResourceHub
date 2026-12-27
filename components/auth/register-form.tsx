@@ -4,7 +4,8 @@ import { RouteLink as Link } from '@/components/ui/route-link'
 import { useEffect, useState } from 'react'
 import { toast } from 'sonner'
 import { ProgressButton } from '@/components/app/action-progress'
-import { withResource } from '@/lib/auth/access'
+import { authHref, saveIntent, type BookingIntent } from '@/lib/auth/intent'
+import { campusName } from '@/lib/auth/campus'
 import { completeRegistration } from '@/lib/auth/registration'
 import { Input } from '@/components/ui/input'
 import { NativeSelect } from '@/components/ui/native-select'
@@ -16,7 +17,7 @@ interface InstitutionOption {
   name: string
 }
 
-export function RegisterForm({ resource }: { resource?: string }) {
+export function RegisterForm({ intent }: { intent?: BookingIntent }) {
   const [name, setName] = useState('')
   const [email, setEmail] = useState('')
   const [institutionId, setInstitutionId] = useState('')
@@ -46,7 +47,8 @@ export function RegisterForm({ resource }: { resource?: string }) {
         if (active) {
           const options = (data ?? []) as InstitutionOption[]
           setInstitutions(options)
-          if (options.length === 1) setInstitutionId(options[0].id)
+          if (intent?.campus && options.some(item => item.id === intent.campus)) setInstitutionId(intent.campus)
+          else if (options.length === 1) setInstitutionId(options[0].id)
         }
       } catch {
         if (active) setFormError('Active institutions could not be loaded. Please try again later.')
@@ -59,7 +61,7 @@ export function RegisterForm({ resource }: { resource?: string }) {
     return () => {
       active = false
     }
-  }, [reload])
+  }, [reload, intent?.campus])
 
   async function onSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault()
@@ -81,6 +83,7 @@ export function RegisterForm({ resource }: { resource?: string }) {
     setIsSubmitting(true)
     try {
       const supabase = createClient()
+      saveIntent(intent)
       const redirectTo = new URL('/auth/callback', window.location.origin)
       const cleanedName = name.trim()
       const { data, error } = await supabase.auth.signUp({
@@ -91,7 +94,7 @@ export function RegisterForm({ resource }: { resource?: string }) {
           data: {
             institution_id: institutionId,
             requested_role: requestedRole,
-            signup_resource: resource,
+            signup_intent: intent,
             display_name: cleanedName,
             full_name: cleanedName,
             name: cleanedName,
@@ -145,10 +148,27 @@ export function RegisterForm({ resource }: { resource?: string }) {
     <div className="w-full max-w-xl overflow-hidden bg-card py-6 sm:py-10">
       <h1 className="text-[30px] leading-tight font-semibold tracking-[-.05em] sm:text-[36px]">Create your account</h1>
       <p className="text-ink-muted mt-2 text-sm leading-6 sm:text-[15px]">
-        Choose your institution and role. An administrator will review your membership request.
+        Verify your email, then wait for your campus administrator to approve access. Manager requests need separate approval.
       </p>
 
       <form onSubmit={onSubmit} noValidate className="mt-6 space-y-5">
+        <div>
+          <label htmlFor="reg-role" className="mb-1.5 block text-[13px] font-medium">
+            What do you want to do?
+          </label>
+          <NativeSelect
+            id="reg-role"
+            value={requestedRole}
+            onChange={(event) =>
+              setRequestedRole(event.target.value as 'student' | 'resource_owner')
+            }
+            disabled={isSubmitting}
+            required
+          >
+            <option value="student">Book a resource · Student / Researcher</option>
+            <option value="resource_owner">Manage resources · Equipment manager</option>
+          </NativeSelect>
+        </div>
         <div>
           <label htmlFor="reg-name" className="mb-1.5 block text-[13px] font-medium">
             Full name
@@ -202,27 +222,11 @@ export function RegisterForm({ resource }: { resource?: string }) {
               {isLoadingInstitutions ? 'Loading institutions…' : 'Choose an institution'}
             </option>
             {institutions.map((item) => (
-              <option key={item.id} value={item.id}>{item.name}</option>
+              <option key={item.id} value={item.id}>{campusName(item.name)}</option>
             ))}
           </NativeSelect>
           {fieldError('institution')}
-        </div>
-        <div>
-          <label htmlFor="reg-role" className="mb-1.5 block text-[13px] font-medium">
-            Role you are applying for
-          </label>
-          <NativeSelect
-            id="reg-role"
-            value={requestedRole}
-            onChange={(event) =>
-              setRequestedRole(event.target.value as 'student' | 'resource_owner')
-            }
-            disabled={isSubmitting}
-            required
-          >
-            <option value="student">Student / Researcher</option>
-            <option value="resource_owner">Equipment manager</option>
-          </NativeSelect>
+          <p className="mt-1.5 text-xs text-ink-muted">Campus missing or unnamed? Check with your department office before submitting.</p>
         </div>
         <div>
           <label htmlFor="reg-password" className="mb-1.5 block text-[13px] font-medium">
@@ -266,7 +270,7 @@ export function RegisterForm({ resource }: { resource?: string }) {
 
       <p className="text-ink-muted mt-6 text-center text-sm">
         Already registered?{' '}
-        <Link href={withResource('/login', resource)} className="text-teal font-medium hover:underline">
+        <Link href={authHref('/login', intent)} className="text-teal font-medium hover:underline">
           Log in
         </Link>
       </p>

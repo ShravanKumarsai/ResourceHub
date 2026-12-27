@@ -48,6 +48,12 @@ values (
   'A test resource with sufficient description length.', 'owner', true
 );
 
+-- The overdue loan and the upcoming return concern distinct physical units.
+insert into public.resources (id,institution_id,owner_membership_id,owner_user_id,name,category,location,description,approval_mode,listed)
+select '00000000-0000-4000-8000-000000009719',institution_id,owner_membership_id,owner_user_id,
+  'Second notification resource',category,location,description,approval_mode,listed
+from public.resources where id='00000000-0000-4000-8000-000000009710';
+
 insert into public.bookings (
   id, institution_id, resource_id, requester_membership_id, requester_user_id,
   starts_at, ends_at, purpose, status
@@ -74,7 +80,7 @@ values
   (
     '00000000-0000-4000-8000-000000009713',
     '00000000-0000-4000-8000-000000009703',
-    '00000000-0000-4000-8000-000000009710',
+    '00000000-0000-4000-8000-000000009719',
     '00000000-0000-4000-8000-000000009709',
     '00000000-0000-4000-8000-000000009707',
     now() - interval '3 hours', now() - interval '2 hours',

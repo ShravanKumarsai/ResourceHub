@@ -81,7 +81,12 @@ been unscheduled.
 ## Evidence and incident retries
 
 The accountability migration creates private handover and incident evidence
-buckets with membership- and resource-scoped storage policies. Manager views
-receive short-lived signed URLs; do not make either bucket public. Incident
+buckets with membership- and resource-scoped storage policies. Keep both
+buckets private. Each evidence download rechecks the signed-in user, report
+visibility and object access. Server logs record the actor and report IDs.
+The app checks image decoding and PDF framing. It forces downloads and does
+not perform malware scanning. Review unreferenced objects with
+`unreferenced-uploads.sql`. This report excludes recent uploads and submitted
+files. It cannot determine legal holds or authorise removal. Incident
 submissions use an idempotency key so a retry returns the original incident
 instead of creating duplicate incident records or notifications.

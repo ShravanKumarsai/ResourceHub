@@ -2,7 +2,7 @@ import Link from 'next/link'
 import { ArrowRight, BookOpen, Search, Wifi } from 'lucide-react'
 import { LogoMark } from '@/components/brand-logo'
 import { buttonVariants } from '@/components/ui/button'
-import { AVAILABILITY_LABEL } from '@/lib/format'
+import { REQUEST_STATUS } from '@/lib/resources/catalogue'
 import { PAGE_SIZE, QUERY_LIMIT, catalogueQuery, readFilters } from '@/lib/resources/catalogue'
 import { getCataloguePage } from '@/lib/resources/queries'
 import { getOptionalSupabaseConfig } from '@/lib/supabase/config'
@@ -24,7 +24,7 @@ const steps = {
   ],
 }
 
-const hindiStatus = { available: 'उपलब्ध', unavailable: 'अनुपलब्ध', limited: 'सीमित उपलब्धता' }
+const hindiStatus = { available: 'अनुरोध खुले हैं', unavailable: 'अनुरोध बंद हैं', limited: 'सीमित अनुरोध' }
 
 // Translate a small set of exact search terms. Leave listing names and safety
 // instructions as posted by the owner, rather than guessing at specifications.
@@ -47,7 +47,7 @@ export async function CompactCatalogue({ lang, searchParams }: CompactProps & { 
   const q = Object.hasOwn(hindiTerms, term) ? hindiTerms[term] : term
   const result = getOptionalSupabaseConfig()
     ? await getCataloguePage({ ...filters, q }).catch(() => null) : null
-  const state = hi ? hindiStatus : AVAILABILITY_LABEL
+  const state = hi ? hindiStatus : REQUEST_STATUS
   const link = (page: number) => path + '?' + catalogueQuery({ ...filters, page }) + '#results'
   const alternative = (hi ? '/lite' : '/hi') + '?' + catalogueQuery(filters)
   const currency = new Intl.NumberFormat(hi ? 'hi-IN' : 'en-IN', { style: 'currency', currency: 'INR', minimumFractionDigits: 0 })
@@ -111,7 +111,7 @@ export async function CompactCatalogue({ lang, searchParams }: CompactProps & { 
               <ul className="mt-4 divide-y divide-line border-y border-line">
                 {result.resources.map(r => (
                   <li key={r.id}>
-                    <Link prefetch={false} href={'/resources/' + r.id} className="block py-5 hover:text-teal">
+                    <Link prefetch={false} href={'/resources/' + r.id+'?mode='+path.slice(1)+'&from='+encodeURIComponent(catalogueQuery(filters))} className="block py-5 hover:text-teal">
                       <div className="flex items-center justify-between gap-3">
                         <h3 className="text-lg font-semibold wrap-anywhere" lang="en">{r.name}</h3>
                         <ArrowRight size={18} className="shrink-0 text-teal" aria-hidden/>

@@ -17,3 +17,13 @@ test('provider links include the correct session time without the internal booki
   assert.equal(new URL(links.outlook).searchParams.get('subject'), meeting.title)
   assert.ok(!Object.values(links).join('').includes(meeting.id))
 })
+test('feed preserves the UID and increments sequence after cancellation', () => {
+  const before = calendarFile({ ...meeting, updatedAt: '2030-01-15T10:00:00Z' })
+  const after = calendarFile([{ ...meeting, updatedAt: '2030-01-16T10:00:00Z', cancelled: true }, { ...meeting, id:'other' }])
+  assert.match(before, /UID:1234@resourcehub/)
+  assert.match(after, /UID:1234@resourcehub/)
+  assert.match(after, /LAST-MODIFIED:20300116T100000Z/)
+  assert.match(after, /STATUS:CANCELLED/)
+  assert.equal(after.match(/BEGIN:VEVENT/g).length, 2)
+  assert.ok(Number(after.match(/SEQUENCE:(\d+)/)[1]) > Number(before.match(/SEQUENCE:(\d+)/)[1]))
+})

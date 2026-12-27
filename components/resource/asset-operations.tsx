@@ -1,5 +1,6 @@
 'use client'
 
+import { CollectionShift } from '@/components/app/collection-desk'
 import { useState, type FormEvent } from 'react'
 import { useRouter } from 'next/navigation'
 import { QRCodeSVG } from 'qrcode.react'
@@ -95,6 +96,7 @@ export function AssetOperations({id,initial,owner=false}:{id:string;initial:Oper
           <p>Hydraulic machines and presses always require review. Add training and safety instructions below before approving anyone.</p>
           <Button type="submit" disabled={busy} className="justify-self-start">Save controls</Button>
         </form>
+        <CollectionShift id={id} />
         <h3 className="font-semibold">Training reviews</h3>
         <p>Check the student’s name and membership ID against the institution’s training records. Only verify completed training. Expiry must be within two years.</p>
         {!data.reviews?.length && <p className="text-ink-muted">No reviews yet.</p>}

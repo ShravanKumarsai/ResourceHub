@@ -4,7 +4,14 @@ export const PAGE_SIZE = 12
 export const QUERY_LIMIT = 160
 export const AVAILABILITY: Availability[] = ['available', 'limited', 'unavailable']
 
+export const REQUEST_STATUS = { available:'Accepting requests', limited:'Limited requests', unavailable:'Paused' }
+export type Opening = { kind:'match'|'nearby'; start:string; end:string } | { kind:'none' }
+
 export interface Filters {
+  date: string
+  start: string
+  until: string
+  minutes: number
   q: string
   categories: string[]
   institutions: string[]
@@ -17,10 +24,17 @@ export interface Filters {
 export function readFilters(params: Pick<URLSearchParams, 'get' | 'getAll'>): Filters {
   const values = (key: string) =>
     [...new Set(params.getAll(key).map((s) => s.trim()).filter(Boolean))].slice(0, 40)
+  const requested = params.get('date') ?? ''
+  const date = /^\d{4}-\d{2}-\d{2}$/.test(requested) && Number.isFinite(Date.parse(requested)) &&
+    new Date(requested).toISOString().slice(0,10) === requested ? requested : ''
+  const clock = (s: string | null) => s && /^([01]\d|2[0-3]):[0-5]\d$/.test(s) ? s : ''
+  const minutes = Number(params.get('minutes'))
   const cost = params.get('cost')
   const sort = params.get('sort')
   const page = Number(params.get('page'))
   return {
+    date, start: clock(params.get('start')), until: clock(params.get('until')),
+    minutes: Number.isInteger(minutes) && minutes > 0 && minutes <= 1440 && minutes % 15 === 0 ? minutes : 60,
     q: (params.get('q') ?? '').slice(0, QUERY_LIMIT),
     categories: values('category'),
     institutions: values('institution'),
@@ -35,6 +49,10 @@ export function readFilters(params: Pick<URLSearchParams, 'get' | 'getAll'>): Fi
 
 export function catalogueQuery(filters: Filters) {
   const params = new URLSearchParams()
+  if (filters.date) params.set('date',filters.date)
+  if (filters.start) params.set('start',filters.start)
+  if (filters.until) params.set('until',filters.until)
+  if (filters.minutes !== 60) params.set('minutes',String(filters.minutes))
   if (filters.q) params.set('q', filters.q)
   filters.categories.forEach((c) => params.append('category', c))
   filters.institutions.forEach((i) => params.append('institution', i))
@@ -76,9 +94,29 @@ export function interpretSearch(filters: Filters): Filters {
 
 export type Facet = [string, number]
 export type SearchPage = {
+  openings?: Record<string, Opening | null>
   categories: Facet[]
   institutions: Facet[]
   availability: Facet[]
   page: number
   total: number
+}
+
+export function plannedTimes(filters: Filters, opening?: Opening | null) {
+  const params = new URLSearchParams()
+  if (!filters.date) return params
+  params.set('date',filters.date)
+  if (opening && opening.kind !== 'none') {
+    params.set('start',opening.start)
+    params.set('end',opening.end)
+  } else if (filters.start) {
+    const [h,m] = filters.start.split(':').map(Number)
+    const end = h*60+m+filters.minutes
+    const label = String(Math.floor(end/60)).padStart(2,'0')+':'+String(end%60).padStart(2,'0')
+    if (end < 1440 && (!filters.until || label <= filters.until)) {
+      params.set('start',filters.start)
+      params.set('end',label)
+    }
+  }
+  return params
 }

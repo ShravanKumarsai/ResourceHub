@@ -17,3 +17,7 @@ node_modules
 # Browser test outputs
 /test-results/
 /playwright-report/
+
+# Machine-specific Supabase links and incremental TypeScript output
+supabase/.temp/
+*.tsbuildinfo

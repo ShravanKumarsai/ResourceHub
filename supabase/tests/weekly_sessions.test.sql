@@ -77,5 +77,24 @@ select throws_ok($$select public.request_weekly_sessions(
  '00000000-0000-4000-8000-000000009821',current_date+3+time '10:00',current_date+3+time '11:00','Project with a later conflict',
  array[gen_random_uuid(),gen_random_uuid()])$$,'23P01','You already have an overlapping booking for this resource.','Week two conflicts');
 select is((select count(*) from public.bookings),2::bigint,'Entire attempted series rolls back');
+select is((public.booking_workspace(false,'pending','active','research')->>'count')::int,2,'Filtered server count');
+select is((public.booking_workspace(false,'all','history','')->>'count')::int,0,'Future bookings excluded from history');
+select is((public.booking_workspace(true,'all','all','')->>'count')::int,0,'Students cannot read owner requests');
+select is((select count(distinct item->>'seriesId') from jsonb_array_elements(public.booking_workspace(false,'all','all','')->'rows') item),1::bigint,'Weekly receipts share a group');
+select is((select state from public.booking_choice_preview('00000000-0000-4000-8000-000000009821',
+  array[(current_date+12+time '10:00')::timestamptz],array[(current_date+12+time '11:00')::timestamptz])), 'Likely open', 'Preview a free week');
+select set_config('test.feed',public.set_booking_calendar(true),true);
+select set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000009812',true);
+select is((public.booking_workspace(false,'all','all','')->>'count')::int,0,'Another student cannot view receipts');
+select set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000009814',true);
+select is((public.booking_workspace(true,'pending','all','')->>'count')::int,2,'Owner sees matching requests');
+select set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000009811',true);
+select is(public.cancel_weekly_remaining((public.booking_workspace(false,'all','all','')->'rows'->0->>'seriesId')::uuid),2,'Cancel remaining sessions');
+reset role;
+select ok(public.booking_calendar_feed(current_setting('test.feed'))::text not like '%research%', 'Feed excludes purposes');
+set local role authenticated;
+select public.set_booking_calendar(false);
+reset role;
+select ok(public.booking_calendar_feed(current_setting('test.feed')) is null, 'Revoked feed is inaccessible');
 select * from finish();
 rollback;

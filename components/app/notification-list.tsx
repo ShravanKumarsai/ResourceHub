@@ -38,6 +38,18 @@ function HandoverNotificationDetails({ details, recipientId }: { details: Json; 
 
   const isHandover = details.type === 'handover_summary'
   const student = details.studentId === recipientId
+  if (details.type === 'handover_review') {
+    return <Link href={details.student ? '/student/incidents' : '/owner/incidents'} className="mt-2 inline-flex text-sm font-medium underline">View incident</Link>
+  }
+  if (details.type === 'slot_offer') {
+    return <Link href="/student/bookings" className="mt-2 inline-flex text-sm font-medium underline">Check waiting-list offer</Link>
+  }
+  if (details.type === 'booking_appeal') {
+    return <Link href="/institution/incidents" className="mt-2 inline-flex text-sm font-medium underline">Review appeal</Link>
+  }
+  if (details.type === 'collection_shift') {
+    return <Link href="/owner/handover" className="mt-2 inline-flex text-sm font-medium underline">Review collections</Link>
+  }
   if (details.type === 'booking_moved') {
     return <Link href="/owner/requests" className="mt-2 inline-flex text-sm font-medium underline">View requests</Link>
   }
@@ -92,7 +104,9 @@ function HandoverNotificationDetails({ details, recipientId }: { details: Json; 
       </summary>
       <dl className="mt-3 grid gap-x-4 gap-y-2 text-xs sm:grid-cols-2">
         {fields.map(([label, value]) => {
-          const text = stringValue(value)
+          const raw = stringValue(value)
+          const text = raw && /^\d{4}-\d{2}-\d{2}T/.test(raw) && Number.isFinite(Date.parse(raw))
+            ? messageDate.format(new Date(raw)) + ' IST' : raw
           return text ? (
             <div key={label}>
               <dt className="text-ink-muted">{label}</dt>

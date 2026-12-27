@@ -1,5 +1,6 @@
 'use client'
 
+import { hasCampusName } from '@/lib/auth/campus'
 import { validateUpload } from '@/lib/uploads/validate'
 import { RouteLink as Link } from '@/components/ui/route-link'
 import { useRouter } from 'next/navigation'
@@ -130,7 +131,23 @@ export function ResourceForm({
     setFileError(null)
   }
 
+  const campusReady = hasCampusName(memberships.find(m => m.id === membershipId)?.institutionName)
+  const supervised = /hydraulic[\s-]+(machine|press)/i.test(name + ' ' + description)
+  const kit = lines(specs).filter(line => /^kit\s*:/i.test(line)).map(line => line.slice(line.indexOf(':') + 1).trim())
+  const room = /room|hall|auditorium|venue/i.test(category + ' ' + name)
+  const capacity = lines(specs).some(line => /^capacity\s*:\s*[1-9]\d{0,4}\s*(?:seats|people)?$/i.test(line))
+  const publishingIssues = [
+    !campusReady && !resource?.listed && 'Ask a campus administrator to confirm the official name.',
+    supervised && (!training.trim() || !safety.trim()) && 'Include the training and safety requirements.',
+    (kit.some(item => !item || item.length > 80) || kit.length > 20 || new Set(kit).size !== kit.length) && 'Use up to 20 distinct kit items with 1–80 characters each.',
+    room && !capacity && !resource?.listed && 'Add a Capacity specification with the number of seats.',
+  ].filter(Boolean)
+
   async function submit(listed: boolean) {
+    if (listed && publishingIssues.length) {
+      toast.error('Finish the publication checklist or save a draft.')
+      return
+    }
     if (busy) return
     const next: Record<string, string> = {}
     const normalizedCategory = normalizeCategoryValue(category)
@@ -410,7 +427,7 @@ export function ResourceForm({
 
       <SectionCard title="Details" description="Enter one item per line.">
         <div className="grid gap-5 md:grid-cols-2">
-          <Field id="rf-specs" label="Specifications" hint="Use “Label: value” on each line.">
+          <Field id="rf-specs" label="Specifications" hint="Use one label and value per line, such as Capacity: 60 or Kit: Charging cable. Each Kit entry is checked at collection and return.">
             <Textarea id="rf-specs" rows={5} value={specs} onChange={(e) => setSpecs(e.target.value)} />
           </Field>
           <Field id="rf-highlights" label="Highlights">
@@ -436,6 +453,22 @@ export function ResourceForm({
         </div>
       </SectionCard>
 
+      <SectionCard title="Student preview" description="Review the public details before publishing.">
+        <div className="grid gap-4 md:grid-cols-2">
+          <div className="space-y-1 rounded-lg bg-canvas p-4 text-sm wrap-anywhere">
+            <p className="text-xs text-ink-muted">{category} · {location || 'Add location'}</p>
+            <h3 className="text-lg font-semibold">{name || 'Resource name'}</h3>
+            <p>{approval} · {Number(rate) > 0 ? '₹' + rate + '/hour' : 'Free'} · Up to {maxHours} h</p>
+            <p>{room ? 'Exclusive room reservation' : 'One unit per listing'} · {kit.length} kit items</p>
+            <p className="line-clamp-3">{description}</p>
+          </div>
+          <div className="space-y-2 text-sm">
+            <h3 className="font-semibold">Publication checklist</h3>
+            {publishingIssues.map(item => <p key={String(item)} className="text-status-pending">{item}</p>)}
+            <p>Verify location, rate, maximum hours and approval mode. Review opening hours and the internal asset tag in the resource controls.</p>
+          </div>
+        </div>
+      </SectionCard>
       {uploadFailed ? (
         <p role="alert" className="rounded-lg bg-status-pending-bg p-3 text-sm text-status-pending">
           Your details were saved. The image could not be attached. Try saving again or remove the selected image.

@@ -7,12 +7,13 @@ import { cn } from '@/lib/utils'
 const PLACEHOLDER = '/images/resource-placeholder.svg'
 
 export function ResourceImage({
-  src, alt, sizes, className,
+  src, alt, sizes, className, priority = false,
 }: {
   src?: string | null
   alt: string
   sizes: string
   className?: string
+  priority?: boolean
 }) {
   const [failed, setFailed] = useState<string>()
   const [loaded, setLoaded] = useState<string>()
@@ -27,7 +28,9 @@ export function ResourceImage({
         fill
         sizes={sizes}
         className={className ?? 'object-cover'}
-        unoptimized
+        loading={priority ? "eager" : "lazy"}
+        fetchPriority={priority ? "high" : "auto"}
+        unoptimized={!url.startsWith('https://')}
         onError={() => {
           if (url === PLACEHOLDER) setLoaded(url)
           else setFailed(url)

@@ -1,5 +1,6 @@
 'use server'
 
+import { hasCampusName } from '@/lib/auth/campus'
 import { revalidatePath } from 'next/cache'
 import { requireInstitutionAdmin } from '@/lib/auth/institution-admin'
 import { logSupabaseError } from '@/lib/supabase/dev-error'
@@ -124,8 +125,8 @@ export async function updateInstitutionNameAction(
     return { status: 'error', message: 'Enter an institution name.' }
   }
 
-  const name = rawName.trim()
-  if (!name) {
+  const name = rawName.trim().replace(/\s+/g, ' ')
+  if (!hasCampusName(name)) {
     return { status: 'error', message: 'Enter an institution name.' }
   }
   if (name.length > 200) {

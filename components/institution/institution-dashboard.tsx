@@ -1,3 +1,4 @@
+import { campusName, hasCampusName } from '@/lib/auth/campus'
 import { RouteLink as Link } from '@/components/ui/route-link'
 import {
   ArrowDownRight,
@@ -24,6 +25,9 @@ import type {
 import { DashboardQueryError } from '@/components/dashboard/dashboard-state'
 
 interface Institution {
+  staff_mfa_required: boolean
+  support_email: string | null
+  review_days: number | null
   id: string
   name: string
   slug: string
@@ -135,7 +139,7 @@ export function InstitutionDashboard({
           <div>
             <p className="eyebrow">INSTITUTION ADMINISTRATION</p>
             <h1 className="mt-2 text-3xl font-semibold tracking-tight sm:text-[38px] sm:leading-tight">
-              {institution.name}
+              {campusName(institution.name)}
             </h1>
             <p className="text-ink-muted mt-2 max-w-2xl text-sm leading-6 sm:text-[15px]">
               Review membership requests, bookings and equipment across your institution.
@@ -147,12 +151,25 @@ export function InstitutionDashboard({
           </Link>
         </div>
 
-        {institution.name.trim().toLowerCase() === 'your institution name' && (
+        {!hasCampusName(institution.name) && (
           <div className="mt-5 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-line bg-teal-soft p-4 text-sm">
             <p>Students see a placeholder on your listings. Add the official institution name.</p>
             <a className="font-semibold text-teal underline underline-offset-4" href="#settings">Update name</a>
           </div>
         )}
+        <details className="surface-panel mt-5 p-4 text-sm" open={!hasCampusName(institution.name) || resourceCount === 0}>
+          <summary className="cursor-pointer font-semibold">Campus launch checklist</summary>
+          <ol className="mt-4 list-decimal space-y-2 pl-5 leading-6 marker:text-ink-muted">
+            <li><a href="#settings" className="font-medium text-teal underline">Official name</a> · {hasCampusName(institution.name) ? 'Recorded' : 'Required to publish'}. Confirm your institutional domain with campus IT.</li>
+            <li><Link href="/institution" className="font-medium text-teal underline">Review staff access</Link> and designate a backup administrator before requiring two-step sign-in.</li>
+            <li><Link href="/institution/settings" className="font-medium text-teal underline">Review booking hours and limits</Link>. Ask managers to block closures before opening reservations.</li>
+            <li>Student support · {institution.support_email ?? 'Add a public contact in settings'}.
+              {institution.review_days ? ' Review target of ' + institution.review_days + ' days.' : ' Set a review target.'}</li>
+            <li>Staff verification · {institution.staff_mfa_required ? 'Required' : 'Optional'}. Test recovery with your backup administrator.</li>
+            <li><Link href="/#practice" className="font-medium text-teal underline">Rehearse with sample equipment</Link> before testing live inventory.</li>
+            <li><Link href="/explore" className="font-medium text-teal underline">Preview public listings</Link>. Verify photos, fees, eligibility and available hours before sharing with students.</li>
+          </ol>
+        </details>
         {membershipCounts === null ? (
           <div className="mt-6">
             <DashboardQueryError
@@ -252,7 +269,7 @@ export function InstitutionDashboard({
               Keep the institution record aligned with the operational workspace used by students, owners and administrators.
             </p>
 
-            <InstitutionNameForm key={institution.name} defaultName={institution.name} slug={institution.slug} />
+            <InstitutionNameForm key={institution.name} defaultName={hasCampusName(institution.name) ? institution.name : ''} slug={institution.slug} />
           </section>
 
           <section className="rounded-2xl border border-line bg-white p-5 shadow-[0_8px_24px_-22px_rgba(16,37,56,0.5)] sm:p-6">
@@ -261,7 +278,7 @@ export function InstitutionDashboard({
               <h2 className="text-base font-semibold">Access and privacy</h2>
             </div>
             <p className="text-ink-muted mt-2 text-sm leading-6">
-              This dashboard uses your authenticated Supabase session and database membership. It does not trust a selected role or expose service credentials.
+              <Link href="/institution#requests" className="font-medium text-teal underline">Review correction and removal requests</Link> for your campus.
             </p>
             <div className="mt-4 flex items-center justify-between rounded-xl border border-line bg-canvas px-3 py-2 text-xs">
               <span className="text-ink-muted">Open incidents</span>
