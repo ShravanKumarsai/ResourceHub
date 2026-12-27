@@ -1,6 +1,7 @@
 'use client'
 
 import { useState } from 'react'
+import { ShieldCheck } from 'lucide-react'
 import { AuthenticatorCode } from '@/components/auth/authenticator-code'
 import { ConfirmAction } from '@/components/app/confirm-action'
 import { RemoteLogoutButton } from '@/components/auth/logout-actions'
@@ -40,7 +41,9 @@ export function AccountSecurity({ canEnroll, factors, destination }: { canEnroll
 
   return (
     <section className="surface-panel mt-6 space-y-5 p-5" aria-labelledby="account-security">
-      <h2 className="font-semibold" id="account-security">Account security</h2>
+      <h2 className="flex items-center gap-2 font-semibold" id="account-security">
+        <ShieldCheck className="size-5 text-link" aria-hidden /> Account security
+      </h2>
       {(canEnroll || factors.length > 0) && (
         <div className="max-w-md space-y-3 border-b border-line pb-5">
           <h3 className="text-sm font-semibold">Two-step workspace sign-in</h3>
@@ -60,7 +63,7 @@ export function AccountSecurity({ canEnroll, factors, destination }: { canEnroll
                 <img src={setup.totp.qr_code} alt="Authenticator setup QR code" width="200" height="200" />
               )}
               <details className="text-sm">
-                <summary className="cursor-pointer text-teal">Use the setup key instead</summary>
+                <summary className="cursor-pointer py-3 font-medium text-link">Use the setup key instead</summary>
                 <Input autoComplete="off" readOnly value={setup.totp.secret} aria-label="Authenticator setup key" onFocus={e => e.target.select()} />
               </details>
               <AuthenticatorCode factors={[setup.id]} destination={destination} />
@@ -69,7 +72,7 @@ export function AccountSecurity({ canEnroll, factors, destination }: { canEnroll
           ) : (
             <>
               <p className="text-sm text-ink-muted">Use an authenticator code when you open your workspace. Losing access to the app could require help from your institution.</p>
-              <Button variant="outline" disabled={pending} onClick={() => void updateFactor()}>Set up authenticator</Button>
+              <Button className="max-w-full whitespace-normal" disabled={pending} onClick={() => void updateFactor()}>Set up authenticator</Button>
             </>
           )}
           {error && <p className="text-sm text-status-rejected" role="alert">{error}</p>}

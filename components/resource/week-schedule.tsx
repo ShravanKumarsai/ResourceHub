@@ -1,7 +1,7 @@
 'use client'
 
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react'
-import { ArrowLeft, ArrowRight, CalendarDays, RefreshCw } from 'lucide-react'
+import { ArrowLeft, ArrowRight, CalendarDays, RefreshCw, CalendarCheck, PlusCircle, Wrench, Clock3, LockKeyhole, TicketCheck } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { createClient } from '@/lib/supabase/client'
@@ -33,11 +33,16 @@ export function useSchedule() {
 
 const tones = {
   Confirmed: 'bg-navy text-white',
-  Open: 'bg-teal-soft text-teal',
+  Open: 'bg-status-approved-bg text-status-approved',
   Pending: 'bg-status-pending-bg text-status-pending',
-  Maintenance: 'bg-surface text-ink-muted',
+  Maintenance: 'bg-status-maintenance-bg text-status-maintenance',
   Held: 'bg-surface text-ink-muted',
   'Your offer': 'bg-status-info-bg text-status-info',
+}
+
+const stateIcons = {
+  Confirmed: CalendarCheck, Open: PlusCircle, Pending: Clock3,
+  Maintenance: Wrench, Held: LockKeyhole, 'Your offer': TicketCheck,
 }
 
 export function WeekSchedule({ resource, unavailable, initialWeek, maxHours }: { maxHours: number; resource: string; unavailable: boolean; initialWeek: Week }) {
@@ -95,7 +100,7 @@ export function WeekSchedule({ resource, unavailable, initialWeek, maxHours }: {
     <section aria-labelledby="schedule-heading" className="surface-panel p-4 sm:p-5">
       <div className="flex items-center justify-between gap-2">
         <h2 id="schedule-heading" className="flex items-center gap-2 text-lg font-semibold">
-          <CalendarDays className="text-teal size-5 shrink-0" aria-hidden /> Weekly schedule
+          <CalendarDays className="size-9 shrink-0 rounded-lg bg-navy p-2 text-emphasis" aria-hidden /> Weekly schedule
         </h2>
         <Button variant="ghost" size="icon" aria-label="Refresh schedule" disabled={loading} onClick={refresh}>
           <RefreshCw className={loading ? 'motion-safe:animate-spin' : ''} />
@@ -141,30 +146,34 @@ export function WeekSchedule({ resource, unavailable, initialWeek, maxHours }: {
             <p role="status" className="text-ink-muted">{soonest ? 'First match · '+scheduleDay(soonest.day)+' '+formatPeriod(soonest,zone) :
               'No matching window this week. Try a shorter duration or another week.'}</p>
             <details>
-              <summary className="cursor-pointer py-2">Matching windows ({openings.length})</summary>
+              <summary className="min-h-11 cursor-pointer py-3 font-medium text-link">Matching windows ({openings.length})</summary>
               <p className="text-ink-muted">First start in each continuous opening. Shorter gaps and durations outside the campus time step are excluded.</p>
               {openings.map(o=><button key={o.start} className="block min-h-11 font-medium text-teal underline" onClick={()=>select(o.day,o.start,o.end)}>
                 {scheduleDay(o.day)} · {formatPeriod(o,zone)}
               </button>)}
             </details>
           </div>}
-          <ol className="divide-line-muted border-line-muted divide-y border-y">
+          <ol className="divide-y divide-line-muted border-y border-line-muted motion-safe:animate-in motion-safe:fade-in duration-150">
             {week.map(row => {
               const label = scheduleDay(row.day)
               return (
                 <li key={row.day} className="flex flex-col gap-2 py-3 sm:flex-row sm:items-start">
-                  <time dateTime={row.day} className="shrink-0 text-sm font-semibold sm:w-28 sm:pt-2.5">
+                  <time dateTime={row.day} className="shrink-0 text-sm font-semibold aria-[current=date]:text-link sm:w-28 sm:pt-2.5" aria-current={row.day === today ? 'date' : undefined}>
                     {row.day === today ? 'Today' : label}
                   </time>
                   <div className="flex min-w-0 flex-wrap items-center gap-1.5">
                     {row.periods.length === 0 && <span className="text-ink-muted py-2 text-sm">No open slots</span>}
                     {row.periods.map(period => {
                       const time = formatPeriod(period, row.zone)
-                      const style = 'inline-flex min-h-11 flex-col justify-center rounded-lg px-3 py-1 text-left text-xs leading-4 ' + tones[period.state]
+                      const Icon = stateIcons[period.state]
+                      const style = 'inline-flex min-h-12 items-center gap-2 rounded-lg px-3 py-2 text-left text-xs leading-4 ' + tones[period.state]
                       const key = period.state + period.start
-                      const content = <><span className="font-semibold">{period.state}</span><span className="tabular-nums">{time}</span></>
+                      const content = <>
+                        <Icon aria-hidden size={16} className="shrink-0" />
+                        <span className="grid gap-0.5"><span className="font-semibold">{period.state}</span><span className="tabular-nums">{time}</span></span>
+                      </>
                       return enabled && !unavailable && period.state === 'Open' ? (
-                        <button key={key} type="button" className={style + ' transition-colors hover:ring-1 hover:ring-teal focus-visible:outline-2 focus-visible:outline-teal'}
+                        <button key={key} type="button" className={style + ' transition-[background-color,box-shadow] motion-safe:active:scale-[0.98] hover:ring-1 hover:ring-status-approved focus-visible:outline-2 focus-visible:outline-teal'}
                           aria-label={`Open ${time}, ${label}. Select start time`} onClick={() => select(row.day, period.start)}>{content}</button>
                       ) : <span key={key} className={style}>{content}</span>
                     })}

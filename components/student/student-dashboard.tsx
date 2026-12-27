@@ -1,11 +1,12 @@
 import { handoverAction } from '@/app/bookings/schedule'
-import { AvailabilityBadge } from '@/components/status-badge'
+import { AvailabilityBadge, BookingStatusBadge } from '@/components/status-badge'
 import type { Availability } from '@/lib/types'
 import { RouteLink as Link } from '@/components/ui/route-link'
-import { ArrowRight, CalendarCheck, Clock, FlaskConical, Search, ShieldAlert } from 'lucide-react'
+import { ArrowRight, CalendarCheck, Clock, MapPin, PackageCheck, Search, ShieldAlert, Wrench } from 'lucide-react'
 import { indiaTime } from '@/lib/format'
 import { EmptyState, PageHeader, SectionCard } from '@/components/page-header'
 import { buttonVariants } from '@/components/ui/button'
+import { OperationsSummary } from '@/components/dashboard/operations-summary'
 import { DashboardQueryError } from '@/components/dashboard/dashboard-state'
 import { requireWorkspaceRole } from '@/lib/auth/workspace'
 import { logSupabaseError } from '@/lib/supabase/dev-error'
@@ -59,15 +60,16 @@ export async function StudentDashboard() {
   const nextSession = upcoming.find(b => b.status === "in_use") ?? upcoming.find((booking) => booking.status === 'approved' || booking.status === 'in_use')
   const paused = nextSession?.status === 'approved' && (nextSession.resources as { under_repair?: boolean } | null)?.under_repair
   const action = nextSession && !paused && handoverAction(nextSession.status, nextSession.starts_at, nextSession.ends_at, now.getTime())
-  const pendingCount = bookings.filter((booking) => booking.status === 'pending').length
+  const pendingCount = upcoming.filter((booking) => booking.status === 'pending').length
   const activeCount = bookings.filter((booking) => booking.status === 'in_use').length
   const openIncidents = incidentsResult.count ?? 0
 
+  const sessionResource = nextSession?.resources as { name?: string; location?: string } | null
   const statCards = [
-    { label: 'Upcoming sessions', value: bookingsResult.error ? '—' : upcoming.length, detail: bookingsResult.error ? 'Booking data is unavailable.' : 'Approved and pending', tone: 'bg-navy text-white' },
-    { label: 'Awaiting approval', value: bookingsResult.error ? '—' : pendingCount, detail: bookingsResult.error ? 'Booking data is unavailable.' : 'Owner decisions pending', tone: 'bg-status-pending-bg text-status-pending' },
-    { label: 'Currently in use', value: bookingsResult.error ? '—' : activeCount, detail: bookingsResult.error ? 'Booking data is unavailable.' : 'Checked out to you', tone: 'bg-status-approved-bg text-status-approved' },
-    { label: 'Open incidents', value: incidentsResult.error ? '—' : openIncidents, detail: incidentsResult.error ? 'Incident data is unavailable.' : 'Reported by you', tone: 'bg-surface text-navy' },
+    { label: 'Upcoming sessions', value: bookingsResult.error ? '—' : upcoming.length - activeCount, detail: bookingsResult.error ? 'Booking data is unavailable.' : 'Approved and pending', icon: CalendarCheck, href: '/student/bookings' },
+    { label: 'Awaiting approval', value: bookingsResult.error ? '—' : pendingCount, detail: bookingsResult.error ? 'Booking data is unavailable.' : 'Waiting for review', icon: Clock, href: '/student/bookings' },
+    { label: 'Currently in use', value: bookingsResult.error ? '—' : activeCount, detail: bookingsResult.error ? 'Booking data is unavailable.' : 'Checked out to you', icon: PackageCheck, href: '/student/handover' },
+    { label: 'Open incidents', value: incidentsResult.error ? '—' : openIncidents, detail: incidentsResult.error ? 'Incident data is unavailable.' : 'Reported by you', icon: ShieldAlert, href: '/student/incidents' },
   ]
 
   return (
@@ -88,25 +90,35 @@ export async function StudentDashboard() {
         <DashboardQueryError title="Your incident summary could not be loaded" />
       ) : null}
 
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        {statCards.map((card) => (
-          <article key={card.label} className="surface-panel p-4">
-            <div className="flex items-start justify-between gap-3">
-              <div>
-                <p className="text-ink-muted text-[11px] font-semibold uppercase tracking-[0.08em]">{card.label}</p>
-                <p className="mt-3 text-3xl font-semibold tracking-tight">{card.value}</p>
-              </div>
-              <span className={`flex size-10 items-center justify-center rounded-xl ${card.tone}`}>
-                {card.label.includes('Upcoming') ? <CalendarCheck className="size-4" /> : card.label.includes('approval') ? <Clock className="size-4" /> : card.label.includes('in use') ? <ShieldAlert className="size-4" /> : <FlaskConical className="size-4" />}
-              </span>
+      {nextSession && (
+        <section className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-line border-l-4 border-l-action bg-white p-5 sm:px-6">
+          <div className="min-w-0 wrap-anywhere">
+            <p className="flex items-center gap-2 text-xs font-semibold tracking-[0.08em] text-link uppercase">
+              {paused ? <Wrench size={16} aria-hidden /> : <CalendarCheck size={16} aria-hidden />}
+              {nextSession.status === 'in_use' ? 'In use' : 'Next session'}
+            </p>
+            <h2 className="mt-2 text-2xl font-semibold text-navy">{sessionResource?.name ?? 'Resource'}</h2>
+            <div className="mt-2 flex flex-wrap gap-x-5 gap-y-1 text-sm text-ink-muted">
+              <p className="flex items-center gap-2 tabular-nums">
+                <Clock className="size-4 shrink-0" aria-hidden />
+                {formatDateOnly(nextSession.starts_at)}, {indiaTime(nextSession.starts_at)}–{indiaTime(nextSession.ends_at)} IST
+              </p>
+              {sessionResource?.location && <p className="flex items-center gap-2"><MapPin className="size-4 shrink-0" aria-hidden />{sessionResource.location}</p>}
             </div>
-            <p className="text-ink-muted mt-2 text-xs">{card.detail}</p>
-          </article>
-        ))}
-      </div>
+            {paused && <p className="mt-2 text-sm font-medium text-status-maintenance">Under maintenance · Checkout paused</p>}
+          </div>
+          <Link href={action === 'return' || action === 'checkout' ? `/student/handover#booking-${nextSession.id}` : '/student/bookings'}
+            className={buttonVariants({ className: 'group' })}>
+            {action === 'return' ? 'Return resource' : action === 'checkout' ? 'Check out' : paused ? 'Review options' : 'View booking'}
+            <ArrowRight className="size-4 motion-safe:transition-transform motion-safe:group-hover:translate-x-1" aria-hidden />
+          </Link>
+        </section>
+      )}
 
-      <div className="grid gap-6 xl:grid-cols-[1fr_380px]">
-        <SectionCard title="Upcoming bookings" actions={<Link href="/student/bookings" className="text-teal text-[13px] font-medium hover:underline">View all</Link>}>
+      <OperationsSummary label="Booking and incident summary" items={statCards} />
+
+      <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_340px]">
+        <SectionCard title="Active and upcoming bookings" actions={<Link href="/student/bookings" className="text-teal text-[13px] font-medium hover:underline">View all</Link>}>
           {bookingsResult.error ? (
             <p className="text-ink-muted text-sm">Upcoming bookings are unavailable until the query succeeds.</p>
           ) : upcoming.length ? (
@@ -114,12 +126,13 @@ export async function StudentDashboard() {
               {upcoming.slice(0, 5).map((booking) => {
                 const resource = booking.resources as { name?: string; location?: string } | null
                 return (
-                  <li key={booking.id} className="border-line-muted flex items-start justify-between gap-4 border-b pb-3 last:border-b-0 last:pb-0">
-                    <div>
-                      <p className="font-medium">{resource?.name ?? 'Resource'}</p>
+                  <li key={booking.id} className="flex flex-wrap items-center justify-between gap-3 border-b border-line-muted pb-3 last:border-b-0 last:pb-0">
+                    <div className="min-w-0 wrap-anywhere">
+                      <p className="font-semibold">{resource?.name ?? 'Resource'}</p>
                       <p className="text-ink-muted text-sm">{resource?.location ?? 'Location unavailable'}</p>
                     </div>
-                    <div className="text-right text-sm">
+                    <div className="text-sm tabular-nums sm:text-right">
+                      <BookingStatusBadge className="mb-1" status={booking.status === 'in_use' ? 'in-use' : booking.status === 'approved' ? 'approved' : 'pending'} />
                       <p>{formatDateOnly(booking.starts_at)}</p>
                       <p className="text-ink-muted">{indiaTime(booking.starts_at)}–{indiaTime(booking.ends_at)} IST</p>
                     </div>
@@ -132,33 +145,18 @@ export async function StudentDashboard() {
           )}
         </SectionCard>
 
-        <div className="space-y-6">
-          {nextSession ? (
-            <section className="rounded-xl bg-navy p-5 text-white">
-              <p className="text-xs font-semibold tracking-[0.08em] text-white/70 uppercase">{nextSession.status === 'in_use' ? 'In use' : 'Next session'}</p>
-              <h2 className="mt-2 text-lg font-semibold text-white">{(nextSession.resources as { name?: string } | null)?.name ?? 'Resource'}</h2>
-              <p className="mt-1 text-sm text-white/80">{formatDateOnly(nextSession.starts_at)}, {indiaTime(nextSession.starts_at)}–{indiaTime(nextSession.ends_at)} IST</p>
-              {paused && <p className="mt-2 text-sm text-white">Under maintenance · Checkout paused</p>}
-              <Link href={action === 'return' || action === 'checkout' ? `/student/handover#booking-${nextSession.id}` : '/student/bookings'} className="mt-4 inline-flex h-9 items-center gap-2 rounded-lg bg-white px-3.5 text-sm font-medium text-navy hover:bg-white/90">
-                {action === 'return' ? 'Return resource' : action === 'checkout' ? 'Check out' : 'View booking'}
-                <ArrowRight className="size-4" aria-hidden="true" />
-              </Link>
-            </section>
-          ) : null}
-
-          <SectionCard title="Quick actions" bodyClassName="grid gap-2">
-            {[
-              { href: '/student/explore', label: 'Find a resource' },
-              { href: '/student/handover', label: 'Collect & return' },
-              { href: '/student/incidents', label: 'Report an incident' },
-            ].map((item) => (
-              <Link key={item.href} href={item.href} className="border-line hover:bg-surface flex h-11 items-center justify-between rounded-lg border px-4 text-sm font-medium">
-                {item.label}
-                <ArrowRight className="text-ink-muted size-4" aria-hidden="true" />
-              </Link>
-            ))}
-          </SectionCard>
-        </div>
+        <SectionCard title="Quick actions" bodyClassName="grid gap-2">
+          {[
+            { href: '/student/explore', label: 'Find a resource' },
+            { href: '/student/handover', label: 'Collect & return' },
+            { href: '/student/incidents', label: 'Report an incident' },
+          ].map((item) => (
+            <Link key={item.href} href={item.href} className="group flex min-h-11 items-center justify-between gap-2 rounded-lg border border-line px-4 text-sm font-medium transition-colors hover:border-action hover:bg-teal-soft">
+              {item.label}
+              <ArrowRight className="size-4 shrink-0 text-link motion-safe:transition-transform motion-safe:group-hover:translate-x-1" aria-hidden="true" />
+            </Link>
+          ))}
+        </SectionCard>
       </div>
 
       <SectionCard title="Recently listed">
@@ -167,9 +165,9 @@ export async function StudentDashboard() {
         ) : resourcesResult.data && resourcesResult.data.length ? (
           <div className="grid gap-3 md:grid-cols-3">
             {resourcesResult.data.map((resource) => (
-              <Link href={`/student/explore/${resource.id}`} key={resource.id} className="rounded-lg border border-line bg-surface p-4">
+              <Link href={`/student/explore/${resource.id}`} key={resource.id} className="group min-w-0 rounded-xl border border-line bg-canvas p-4 wrap-anywhere transition-colors hover:border-action hover:bg-white">
                 <p className="text-ink-muted text-xs uppercase tracking-[0.08em]">{resource.category}</p>
-                <h3 className="mt-2 text-base font-semibold">{resource.name}</h3>
+                <h3 className="mt-2 text-base font-semibold transition-colors group-hover:text-link">{resource.name}</h3>
                 <p className="text-ink-muted mt-1 text-sm">{resource.location}</p>
                 <AvailabilityBadge underRepair={resource.under_repair} availability={resource.availability as Availability} className="mt-2" />
               </Link>

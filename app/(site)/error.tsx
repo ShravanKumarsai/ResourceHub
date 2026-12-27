@@ -4,7 +4,6 @@ import { useEffect } from 'react'
 import { RouteLink as Link } from '@/components/ui/route-link'
 import { AlertTriangle, RefreshCw } from 'lucide-react'
 import { buttonVariants } from '@/components/ui/button'
-import { BrandLogo } from '@/components/brand-logo'
 import { cn } from '@/lib/utils'
 
 export default function SiteError({
@@ -23,10 +22,9 @@ export default function SiteError({
 
   return (
     <div className="container-page flex min-h-[70vh] flex-col items-center justify-center py-16 text-center">
-      <BrandLogo />
       <div
         role="alert"
-        className="border-line mt-10 w-full max-w-xl rounded-2xl border bg-white p-8 shadow-sm"
+        className="surface-panel w-full max-w-xl px-4 py-8 motion-safe:animate-in motion-safe:fade-in motion-safe:slide-in-from-bottom-2 motion-safe:duration-200 sm:px-8"
       >
         <AlertTriangle className="text-status-pending mx-auto size-8" aria-hidden="true" />
         <h1 className="text-navy mt-4 text-2xl font-semibold">

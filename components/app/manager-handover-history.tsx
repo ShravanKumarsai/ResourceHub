@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react'
 import { AlertTriangle, ChevronLeft, ChevronRight } from 'lucide-react'
 import { loadManagedHandoverHistory, type HandoverHistoryFilters, type ManagerHandover } from '@/app/bookings/handover-history'
+import { PageHeader } from '@/components/page-header'
 import { Button } from '@/components/ui/button'
 import { NativeSelect } from '@/components/ui/native-select'
 import { formatDateTime } from '@/lib/format'
@@ -155,14 +156,14 @@ function HandoverCard({ record, now, inspect, repair }: { record: ManagerHandove
       </div>
       {record.checkedInAt && !record.checkoutReview && <p className="mt-3 text-xs text-ink-muted">Checkout was not verified before the return.</p>}
       {record.repairStartedAt ? (
-        <section className={`mt-4 rounded-lg p-4 text-sm ${record.repairFinishedAt ? 'bg-teal-soft' : 'bg-status-pending-bg'}`}>
+        <section className={`mt-4 rounded-lg p-4 text-sm ${record.repairFinishedAt ? 'bg-status-approved-bg text-status-approved' : 'bg-status-maintenance-bg text-status-maintenance'}`}>
           <ServiceNotes booking={record.bookingId} complete={!!record.repairFinishedAt} />
           {record.repairFinishedAt ? <>
-            <h3 className="font-semibold">Repair completed · {formatAt(record.repairFinishedAt)}</h3>
+            <h3 className="font-semibold text-status-approved">Repair completed · {formatAt(record.repairFinishedAt)}</h3>
             <p className="mt-1 whitespace-pre-wrap">{record.repairSummary}</p>
             <p className="mt-2 text-xs">Started {formatAt(record.repairStartedAt)}</p>
           </> : <>
-            <h3 className="font-semibold">Under maintenance · {formatAt(record.repairStartedAt)}</h3>
+            <h3 className="font-semibold text-status-maintenance">Under maintenance · {formatAt(record.repairStartedAt)}</h3>
             <p className="mt-1">Bookings and checkout are paused until repairs are complete.</p>
             {!record.ownBooking && <Button className="mt-3" onClick={repair}>Complete repair</Button>}
           </>}
@@ -254,13 +255,8 @@ export function ManagerHandoverHistory() {
 
   return (
     <div className="space-y-6">
-      <header>
-        <p className="eyebrow">Operations</p>
-        <h1 className="text-navy mt-2 text-3xl font-semibold">Handover history</h1>
-        <p className="text-ink-muted mt-2 text-sm leading-6">
-          Verify collection when a student checks out. Confirm receipt and condition when they return the resource.
-        </p>
-      </header>
+      <PageHeader title="Handover history"
+        description="Verify collection when a student checks out. Confirm receipt and condition when they return the resource." />
 
       <div className="flex flex-wrap items-center gap-2">
         {([['all','All records'],['pending','Needs review'],['repairs','Under maintenance'],['confirmed','Returns confirmed']] as const).map(([review, label]) => (
@@ -272,7 +268,7 @@ export function ManagerHandoverHistory() {
       </div>
       <details className="surface-panel p-4">
         <summary className="cursor-pointer text-sm font-semibold">Filter handovers</summary>
-      <form className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4" onSubmit={applyFilters}>
+      <form className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4 motion-safe:animate-in motion-safe:fade-in motion-safe:slide-in-from-top-1 duration-150" onSubmit={applyFilters}>
         {institutionIds.length > 1 ? (
           <div>
             <label htmlFor="handover-institution" className="mb-1.5 block text-xs font-medium">Institution</label>

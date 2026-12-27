@@ -1,5 +1,6 @@
 'use client'
 
+import { buttonVariants } from '@/components/ui/button'
 import { useActionState } from 'react'
 import { updateInstitutionNameAction, type MembershipReviewActionState } from '@/app/institution/dashboard/actions'
 
@@ -53,7 +54,7 @@ export function InstitutionNameForm({ defaultName, slug }: { defaultName: string
       <button
         type="submit"
         disabled={pending}
-        className="inline-flex items-center justify-center rounded-xl bg-navy px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-navy/90 disabled:opacity-60"
+        className={buttonVariants({ className: 'max-w-full whitespace-normal' })}
       >
         {pending ? 'Saving…' : 'Save institution name'}
       </button>

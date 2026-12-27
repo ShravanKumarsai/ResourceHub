@@ -8,7 +8,7 @@ import { CalendarActions, CalendarFeed } from './student-bookings-calendar'
 import { useBookingWorkspace } from '@/components/app/booking-workspace'
 import type { QueuePage } from '@/app/bookings/workspace'
 import { useState } from 'react'
-import { CalendarX } from 'lucide-react'
+import { CalendarPlus, CalendarX, Wrench } from 'lucide-react'
 import { toast } from 'sonner'
 import { handoverAction } from '@/app/bookings/schedule'
 import { cancelBookingRequest, cancelWaitingListRequest } from '@/app/bookings/actions'
@@ -118,7 +118,7 @@ export function StudentBookings({ initial }: { initial: QueuePage | null }) {
         actions={
           <div className="flex flex-wrap gap-2"><CalendarFeed />
           <Link href="/student/explore" className={buttonVariants()}>
-            New booking
+            <CalendarPlus aria-hidden /> New booking
           </Link></div>
         }
       />
@@ -135,14 +135,10 @@ export function StudentBookings({ initial }: { initial: QueuePage | null }) {
                 type="button"
                 aria-pressed={statusFilter === f.value}
                 onClick={() => filter({ status: f.value })}
-                className={
-                  statusFilter === f.value
-                    ? 'bg-navy h-9 rounded-full px-4 text-[13px] font-medium text-white shadow-sm'
-                    : 'border-line hover:bg-surface h-9 rounded-full border bg-white px-4 text-[13px] font-medium text-ink-muted transition-colors'
-                }
+                className="group inline-flex min-h-11 items-center gap-2 rounded-full border border-line bg-white px-3 text-[13px] font-medium text-ink transition-colors hover:border-action aria-pressed:border-navy aria-pressed:bg-navy aria-pressed:text-white motion-safe:active:scale-95 sm:min-h-10"
               >
                 {f.label}
-                <span className="ml-1.5 opacity-70">
+                <span className="rounded-full bg-surface px-1.5 text-xs font-semibold tabular-nums transition-colors group-aria-pressed:bg-action group-aria-pressed:text-ink">
                   {f.value === 'all' ? total : counts[f.value] ?? 0}
                 </span>
               </button>
@@ -180,11 +176,11 @@ export function StudentBookings({ initial }: { initial: QueuePage | null }) {
               const cancellable = active && !replacement && (moving || disrupted || (time && Date.parse(time.start) > now))
               return (
                 <>
-                  {paused && <p className="max-w-xs text-sm font-medium text-status-pending">Under maintenance · Checkout paused</p>}
+                  {paused && <p className="flex max-w-xs items-center gap-2 rounded-lg bg-status-maintenance-bg px-3 py-2 text-sm font-medium text-status-maintenance"><Wrench className="size-4 shrink-0" aria-hidden />Under maintenance · Checkout paused</p>}
                   {replacement && <p className="max-w-xs text-sm text-status-pending">Waiting for approval of {replacement}. Your original booking stays in place. Checking out the original withdraws the change.</p>}
                   {moving && <p className="max-w-xs text-sm">Replacement request · Your original booking stays until approval.</p>}
                   {active && b.moveResult === 'moved' && !paused && (
-                    <p className="w-full rounded-lg bg-teal-soft p-3 text-sm text-navy">
+                    <p className="w-full rounded-lg bg-status-approved-bg p-3 text-sm text-status-approved motion-safe:animate-in motion-safe:fade-in duration-200">
                       <strong>Automatically rescheduled</strong> · Choice {b.attempts?.length || 1} is confirmed. Update any saved calendar event.
                     </p>
                   )}
@@ -199,7 +195,7 @@ export function StudentBookings({ initial }: { initial: QueuePage | null }) {
                       <strong>Preferred · {paused && b.autoMove ? 'Automatic move requested' : 'Unreserved'}</strong>
                       {preferences.map((choice, i) => (
                         <div key={i}>
-                          <span className="font-medium">Choice {i + 1}</span> · {formatDate(choice.date)}, {choice.start}–{choice.end} IST
+                          <span className="inline-block rounded-md bg-navy px-2 py-1 text-xs font-semibold text-white">Choice {i + 1}</span> · {formatDate(choice.date)}, {choice.start}–{choice.end} IST
                           {choice.timestamp <= now ? <p className="text-ink-muted">Time passed</p>
                             : !paused && <>
                               {b.attempts?.[i] && preferences.length > 1 && <p>{moveReasons[b.attempts[i]]}</p>}
@@ -281,12 +277,12 @@ export function StudentBookings({ initial }: { initial: QueuePage | null }) {
     return <SectionCard title={`Waiting list (${queued.length})`} description="Offers go in queue order after repair moves. Request a held time before the deadline. Manager approval may still be required.">
           <div className="divide-line-muted divide-y">
             {queued.map((entry) => (
-              <div key={entry.id} className="flex flex-wrap items-center justify-between gap-3 py-3">
+              <div key={entry.id} className="flex flex-wrap items-center justify-between gap-3 py-3 wrap-anywhere">
                 <div>
                   <p className="text-sm font-medium">{entry.name}</p>
                   <p className="text-ink-muted mt-1 text-xs">{formatDate(entry.date)} · {entry.start}–{entry.end} IST</p>
                   {entry.watch && <p className="text-xs">Repair cancellation watch · expires at session start</p>}
-                  {entry.underRepair && <p className="mt-1 text-sm text-status-pending">Under maintenance · Offers paused</p>}
+                  {entry.underRepair && <p className="mt-1 text-sm text-status-maintenance">Under maintenance · Offers paused</p>}
                   {!entry.underRepair && entry.status === 'offered' && entry.expires && (
                     <p className="mt-1 text-sm font-medium text-teal">
                       Held for you until {new Date(entry.expires).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' })} IST
@@ -338,7 +334,7 @@ function BookingAppeal({id, refresh}: {id:string; refresh:()=>void}) {
     finally { setPending(false) }
   }
   return <details className="w-full text-sm">
-    <summary className="cursor-pointer text-teal underline">Request institutional review</summary>
+    <summary className="min-h-11 cursor-pointer py-3 font-medium text-link underline underline-offset-4">Request institutional review</summary>
     <label className="my-2 grid gap-2">Explain the issue in 10–1,500 characters. The appeal is recorded in incidents. Avoid sensitive details.
       <Textarea maxLength={1500} value={reason} onChange={e=>setReason(e.target.value)} />
     </label>

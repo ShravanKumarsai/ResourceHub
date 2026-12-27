@@ -273,7 +273,7 @@ export function ResourceForm({
         event.preventDefault()
         void submit(!resource?.archivedAt)
       }}
-      className="space-y-6"
+      className="min-w-0 space-y-6 wrap-anywhere"
       noValidate
     >
       <PageHeader
@@ -325,7 +325,7 @@ export function ResourceForm({
           </Field>
 
           <Field id="rf-availability" label="Availability">
-            {resource?.underRepair && <p className="mb-2 text-sm text-status-pending">Under maintenance. This setting applies after repairs are complete.</p>}
+            {resource?.underRepair && <p className="mb-2 text-sm text-status-maintenance">Under maintenance. This setting applies after repairs are complete.</p>}
             <NativeSelect id="rf-availability" value={availability} onChange={(e) => setAvailability(e.target.value as Availability)}>
               {(Object.keys(AVAILABILITY_LABEL) as Availability[]).map((option) => (
                 <option key={option} value={option}>
@@ -352,7 +352,7 @@ export function ResourceForm({
       </SectionCard>
 
       <SectionCard title="Resource image" description="Upload a PNG, JPEG or WebP image up to 5 MB.">
-        <div className="grid gap-5 md:grid-cols-[1.2fr_0.8fr]">
+        <div className="grid gap-5 md:grid-cols-[minmax(0,1.2fr)_minmax(0,0.8fr)]">
           <div className="rounded-xl border border-dashed border-line bg-surface p-4">
             <input
               ref={fileInputRef}
@@ -363,8 +363,8 @@ export function ResourceForm({
               className="peer sr-only"
               id="resource-image-upload"
             />
-            <label htmlFor="resource-image-upload" className="peer-focus-visible:ring-2 peer-focus-visible:ring-teal flex cursor-pointer flex-col items-center justify-center gap-3 rounded-lg border border-line bg-white px-4 py-8 text-center">
-              <span className="flex size-12 items-center justify-center rounded-full bg-teal-soft text-teal">
+            <label htmlFor="resource-image-upload" className="peer-focus-visible:ring-2 peer-focus-visible:ring-teal group flex cursor-pointer transition-colors hover:border-link flex-col items-center justify-center gap-3 rounded-lg border border-line bg-white px-4 py-8 text-center">
+              <span className="flex size-12 items-center justify-center rounded-full bg-teal-soft text-teal motion-safe:transition-transform motion-safe:group-hover:-translate-y-1">
                 <ImagePlus className="size-5" />
               </span>
               <span className="text-sm font-medium">Upload an image from your device</span>
@@ -372,7 +372,7 @@ export function ResourceForm({
             </label>
             {fileError ? <p role="alert" className="text-status-rejected mt-3 text-xs">{fileError}</p> : null}
             {(selectedFile || resource?.imagePath) ? (
-              <div className="mt-3 flex items-center justify-between gap-3 rounded-lg border border-line bg-white px-3 py-2 text-sm">
+              <div className="mt-3 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-line bg-white px-3 py-2 text-sm">
                 <span className="truncate">{selectedFile ? selectedFile.name : 'Current image'}</span>
                 {selectedFile ? (
                   <Button type="button" variant="ghost" size="sm" onClick={() => void handleRemoveImage()} disabled={busy}>
@@ -395,7 +395,7 @@ export function ResourceForm({
 
           <div className="flex min-h-44 items-center justify-center overflow-hidden rounded-xl border border-line bg-white p-3">
             {imagePreview ? (
-              <img src={imagePreview} alt={name || 'Resource preview'} className="h-full max-h-52 w-full rounded-lg object-cover" />
+              <img src={imagePreview} alt={name || 'Resource preview'} className="h-full max-h-52 w-full rounded-lg object-cover motion-safe:animate-in motion-safe:fade-in duration-200" />
             ) : (
               <div className="flex flex-col items-center gap-2 text-ink-muted">
                 <UploadCloud className="size-8" />

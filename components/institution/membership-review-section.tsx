@@ -56,7 +56,7 @@ function ApplicantReviewCard({ applicant }: { applicant: PendingApplicant }) {
             <UserRound className="size-5" aria-hidden="true" />
           </span>
           <div className="min-w-0">
-            <h3 className="truncate text-sm font-semibold">
+            <h3 className="wrap-anywhere text-sm font-semibold">
               {applicant.applicant_name?.trim() || 'Name not provided'}
             </h3>
             <p className="text-ink-muted mt-1 break-all text-xs">
@@ -76,7 +76,7 @@ function ApplicantReviewCard({ applicant }: { applicant: PendingApplicant }) {
         </span>
       </div>
 
-      <form action={formAction} className="mt-4 rounded-2xl border border-line bg-surface/40 p-4">
+      <form action={formAction} className="mt-4 rounded-xl bg-canvas p-2.5 sm:p-4">
         <input type="hidden" name="membership_id" value={applicant.membership_id} />
         {applicant.requested_role ? (
           <p className="text-xs font-medium">

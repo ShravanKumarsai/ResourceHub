@@ -1,6 +1,7 @@
 import type { Metadata } from 'next'
 import { HandoverView, type Session } from '@/components/app/handover-view'
 import { SectionCard } from '@/components/page-header'
+import { CheckCircle2, Clock3 } from 'lucide-react'
 import { TrainingTasks } from '@/components/resource/training-tasks'
 import { requireWorkspaceRole } from '@/lib/auth/workspace'
 import { CONDITION_LABEL, formatDateTime } from '@/lib/format'
@@ -58,20 +59,20 @@ export default async function Page() {
                     <p className="font-semibold">{row.resources?.name ?? 'Resource'} · {row.returned_on_time ? 'Returned on time' : 'Returned late'}</p>
                     <p className="text-ink-muted mt-1">{formatDateTime(row.checked_in_at)}{row.report && ` · You reported ${CONDITION_LABEL[row.report.rating].toLowerCase()}`}</p>
                     {row.report?.notes && <p className="mt-1 whitespace-pre-wrap">{row.report.notes}</p>}
-                    <div className="mt-3 space-y-1 rounded-lg bg-canvas p-3 text-[13px]">
+                    <div className="mt-3 space-y-2 rounded-lg border-l-2 border-action bg-canvas p-3 text-[13px] leading-5">
                       {row.checkout_verified_at && row.checkout_rating && <>
                         <p>Checkout verified · {CONDITION_LABEL[row.checkout_rating]} · {formatDateTime(row.checkout_verified_at)}</p>
                         {row.checkout_notes && <p className="whitespace-pre-wrap">{row.checkout_notes}</p>}
                       </>}
                       {row.return_confirmed_at && row.return_rating ? <>
-                        <p className="font-semibold">Return confirmed · {CONDITION_LABEL[row.return_rating]} · {formatDateTime(row.return_confirmed_at)}</p>
+                        <p className="flex items-center gap-2 font-semibold text-status-approved"><CheckCircle2 size={16} className="shrink-0" aria-hidden />Return confirmed · {CONDITION_LABEL[row.return_rating]} · {formatDateTime(row.return_confirmed_at)}</p>
                         {row.return_notes && <p className="whitespace-pre-wrap">{row.return_notes}</p>}
-                        {row.repair_started_at && <p className="font-medium">{row.repair_finished_at
+                        {row.repair_started_at && <p className={row.repair_finished_at ? 'font-medium text-status-approved' : 'font-medium text-status-maintenance'}>{row.repair_finished_at
                           ? 'Repair completed · ' + formatDateTime(row.repair_finished_at)
                           : 'Under maintenance · ' + formatDateTime(row.repair_started_at)}</p>}
                         {row.repair_summary && <p className="whitespace-pre-wrap">{row.repair_summary}</p>}
                         {row.report && row.report.rating !== row.return_rating && <p>The manager recorded a different condition. Contact them if you have questions.</p>}
-                      </> : <p>Awaiting manager confirmation. Your return time is already recorded.</p>}
+                      </> : <p className="flex items-center gap-2 font-medium text-status-pending"><Clock3 size={16} className="shrink-0" aria-hidden />Awaiting manager confirmation. Your return time is already recorded.</p>}
                     </div>
                     <p className="text-ink-muted mt-1 text-xs">Booking {row.booking_id}</p>
                   </li>

@@ -48,34 +48,36 @@
   --color-sidebar-border: var(--sidebar-border);
   --color-sidebar-ring: var(--sidebar-ring);
 
-  /* ResourceHub institutional palette */
-  --color-action: #ff752f;
-  --color-action-hover: #ff8a4c;
-  --color-link: #a53b09;
-  --color-emphasis: #ffb58b;
+  /* Graphite surfaces, orange actions, and darker burnt orange for small links. */
+  --color-action: #ff721e;
+  --color-action-hover: #ff8a40;
+  --color-link: #9c3606;
+  --color-emphasis: #ff944f;
   --color-lime: var(--color-emphasis);
-  --color-navy: #191a18;
-  --color-navy-deep: #10110f;
+  --color-navy: #171715;
+  --color-navy-deep: #10100f;
   --color-teal: var(--color-link);
-  --color-teal-soft: #ffede2;
-  --color-canvas: #f7f7f4;
+  --color-teal-soft: #ffede0;
+  --color-canvas: #f8f8f5;
   --color-surface: #efefeb;
-  --color-ink: #191a18;
-  --color-ink-muted: #5d605c;
-  --color-line: #dedfd9;
-  --color-line-muted: #eaeae5;
+  --color-ink: #171715;
+  --color-ink-muted: #5f5f59;
+  --color-line: #deded9;
+  --color-line-muted: #e8e8e4;
 
-  --color-status-pending: #92540b;
-  --color-status-pending-bg: #fff4df;
-  --color-status-approved: #1c6944;
-  --color-status-approved-bg: #e8f5ed;
-  --color-status-rejected: #b93838;
-  --color-status-rejected-bg: #fcecec;
-  --color-status-completed: #526777;
+  --color-status-pending: #804609;
+  --color-status-pending-bg: #fff1d5;
+  --color-status-approved: #116046;
+  --color-status-approved-bg: #def7ea;
+  --color-status-rejected: #a52738;
+  --color-status-rejected-bg: #ffebee;
+  --color-status-completed: #47586e;
   --color-status-completed-bg: #efefeb;
-  --color-status-info: #2869a6;
-  --color-status-info-bg: #eaf3fc;
-  --color-status-critical: #991b1b;
+  --color-status-info: #174d99;
+  --color-status-info-bg: #e4efff;
+  --color-status-maintenance: #654197;
+  --color-status-maintenance-bg: #f1e9ff;
+  --color-status-critical: #941b33;
 
   --radius-sm: 4px;
   --radius-md: 6px;
@@ -89,37 +91,37 @@
 :root {
   color-scheme: light;
   --background: #ffffff;
-  --foreground: #191a18;
+  --foreground: #171715;
   --card: #ffffff;
-  --card-foreground: #191a18;
+  --card-foreground: #171715;
   --popover: #ffffff;
-  --popover-foreground: #191a18;
-  --primary: #20211f;
+  --popover-foreground: #171715;
+  --primary: #222220;
   --primary-foreground: #ffffff;
   --secondary: #efefeb;
-  --secondary-foreground: #191a18;
-  --muted: #f7f7f4;
-  --muted-foreground: #5d605c;
-  --accent: #ffede2;
-  --accent-foreground: #191a18;
-  --destructive: #b93838;
-  --border: #dedfd9;
-  --input: #c9cbc3;
-  --ring: #a53b09;
-  --chart-1: #191a18;
-  --chart-2: #a53b09;
-  --chart-3: #5d605c;
-  --chart-4: #92540b;
-  --chart-5: #dedfd9;
+  --secondary-foreground: #171715;
+  --muted: #f8f8f5;
+  --muted-foreground: #5f5f59;
+  --accent: #ffede0;
+  --accent-foreground: #171715;
+  --destructive: #a52738;
+  --border: #deded9;
+  --input: #878780;
+  --ring: #9c3606;
+  --chart-1: #171715;
+  --chart-2: #9c3606;
+  --chart-3: #116046;
+  --chart-4: #804609;
+  --chart-5: #654197;
   --radius: 0.5rem;
-  --sidebar: #ffffff;
-  --sidebar-foreground: #191a18;
-  --sidebar-primary: #191a18;
-  --sidebar-primary-foreground: #ffffff;
-  --sidebar-accent: #ffede2;
-  --sidebar-accent-foreground: #191a18;
-  --sidebar-border: #dedfd9;
-  --sidebar-ring: #a53b09;
+  --sidebar: #171715;
+  --sidebar-foreground: #ffffff;
+  --sidebar-primary: var(--color-action);
+  --sidebar-primary-foreground: #171715;
+  --sidebar-accent: #30302d;
+  --sidebar-accent-foreground: #ffffff;
+  --sidebar-border: #383836;
+  --sidebar-ring: var(--color-emphasis);
 }
 
 @layer base {
@@ -143,10 +145,11 @@
     cursor: pointer;
   }
   ::selection {
-    background: #ffdbbd;
+    background: #ffc59a;
   }
   :focus-visible {
     outline: 2px solid var(--color-teal);
+    box-shadow: 0 0 0 3px white;
     outline-offset: 2px;
   }
 }
@@ -156,13 +159,13 @@
     @apply mx-auto w-full max-w-[1280px] px-4 sm:px-6 lg:px-8;
   }
   .eyebrow {
-    @apply text-teal text-xs font-semibold tracking-[0.08em] uppercase;
+    @apply text-teal text-[11px] leading-4 font-semibold tracking-[0.105em] uppercase;
   }
   .meta {
     @apply text-ink-muted text-xs;
   }
   .surface-panel {
-    @apply rounded-xl border border-line bg-white shadow-[0_2px_4px_#191a1805];
+    @apply rounded-xl border border-line bg-white shadow-[0_2px_4px_#17171505,0_6px_18px_#17171504];
   }
   .soft-divider {
     @apply border-b border-line-muted;
@@ -214,4 +217,66 @@
     :where(button, [role="button"], input, select, textarea) { border: 1px solid ButtonText; }
     [aria-pressed="true"] { outline: 2px solid Highlight; outline-offset: -3px; }
   }
+}
+
+@layer base {
+  :where(a, button, summary, input, textarea, select) { touch-action: manipulation; }
+  :where(input[type=checkbox], input[type=radio]) { accent-color: var(--color-link); }
+}
+@media (max-width: 639px) {
+  input:not([type=checkbox],[type=radio],[type=range],[type=file]), textarea, select:not([multiple]) { font-size: 16px; }
+  [data-slot=dialog-footer] > button { white-space: normal; }
+}
+@media (prefers-reduced-motion: reduce) {
+  :is(button, a, [role=button]):active { scale: none !important; }
+}
+@media (forced-colors: active) {
+  [data-status] { border: 1px solid CanvasText; }
+}
+
+/* The workspace rail stays dark when it becomes a sheet on a phone. */
+[data-sidebar="sidebar"] :focus-visible {
+  outline-color: var(--color-emphasis);
+}
+@media (max-width: 767px) {
+  .workspace-bar {
+    color: white;
+    background: var(--color-navy);
+    border-color: var(--sidebar-border);
+  }
+  .workspace-bar :is(button, a) {
+    color: white;
+    background: transparent;
+    border-color: transparent;
+  }
+  .workspace-bar :is(button, a):focus-visible {
+    outline: 2px solid var(--color-emphasis);
+    outline-offset: 1px;
+  }
+  .workspace-bar :is(button, a):hover { background: var(--sidebar-accent); }
+  .workspace-bar [aria-label="Account and workspaces"] > span:first-child {
+    color: var(--color-ink);
+    background: var(--color-action);
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  @keyframes workspace-heading {
+    from { opacity: 0; transform: translateY(5px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+  @keyframes active-destination {
+    from { transform: scale(.89); }
+    to { transform: scale(1); }
+  }
+  [data-slot="sidebar-inset"] main h1 {
+    animation: workspace-heading 180ms ease-out;
+  }
+  .workspace-destination[aria-current] svg {
+    animation: active-destination 200ms ease-out;
+  }
+  .workspace-destination svg, .workspace-bar :is(button,a) {
+    transition: transform 155ms ease-out, background-color 155ms ease-out;
+  }
+  .workspace-destination:not([aria-current]):hover svg { transform: translateX(2px); }
+  .workspace-bar :is(button,a):active { transform: scale(.96); }
 }

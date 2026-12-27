@@ -8,7 +8,7 @@ import { AssetOperations } from '@/components/resource/asset-operations'
 import { readEquipment } from '@/lib/asset-operations'
 import { notFound } from 'next/navigation'
 import { RouteLink as Link } from '@/components/ui/route-link'
-import { ArrowLeft, ChevronRight, MapPin, ShieldAlert, UserRound } from 'lucide-react'
+import { ArrowLeft, CalendarClock, ChevronRight, MapPin, ShieldAlert, UserRound } from 'lucide-react'
 import { EmptyState, SectionCard } from '@/components/page-header'
 import { ResourceImage } from '@/components/resource/resource-image'
 import { AvailabilityBadge } from '@/components/status-badge'
@@ -24,7 +24,10 @@ import { PackageSearch } from 'lucide-react'
 function PublicBookingCard({ resource, intent }: { resource: Resource; intent?: BookingIntent }) {
   return (
     <div className="surface-panel p-5">
-      <h2 className="text-base font-semibold">Request time on this resource</h2>
+      <h2 className="-mx-5 -mt-5 flex items-center gap-3 rounded-t-xl bg-navy px-5 py-4 text-base font-semibold text-white">
+        <CalendarClock className="size-5 shrink-0 text-emphasis" aria-hidden />
+        Request time on this resource
+      </h2>
       <dl className="mt-4 space-y-3 text-sm">
         <div className="flex justify-between gap-4">
           <dt className="text-ink-muted">Cost</dt>
@@ -39,7 +42,7 @@ function PublicBookingCard({ resource, intent }: { resource: Resource; intent?: 
           <dd className="font-medium">{resource.maxDurationHours} hours</dd>
         </div>
       </dl>
-      <Link href={authHref('/login',intent)} className={`${buttonVariants({ size: 'lg' })} mt-5 w-full`}>
+      <Link href={authHref('/login',intent)} className={buttonVariants({ className: 'mt-5 w-full whitespace-normal text-center' })}>
         Log in to view times and book
       </Link>
       <p className="text-ink-muted mt-3 text-center text-[13px]">
@@ -152,23 +155,23 @@ export async function ResourceDetail({
           <div>
             <Link
               href={`${catalogue}?category=${encodeURIComponent(resource.category)}`}
-              className="eyebrow inline-flex items-center gap-2 hover:underline"
+              className="eyebrow inline-flex items-center gap-2 rounded-md bg-teal-soft px-2.5 py-1.5 transition-colors hover:underline"
             >
               {CategoryIcon ? <CategoryIcon className="size-4" aria-hidden /> : null}
               {resource.category}
             </Link>
-            <h1 className="mt-1.5 text-3xl leading-tight font-semibold text-balance">{resource.name}</h1>
+            <h1 className="mt-2 text-3xl leading-tight font-semibold tracking-[-.05em] text-balance sm:text-4xl">{resource.name}</h1>
             <div className="text-ink-muted mt-3 flex flex-wrap items-center gap-x-5 gap-y-2 text-sm">
               <AvailabilityBadge underRepair={resource.underRepair} availability={resource.availability} />
               <span className="flex items-center gap-1.5">
                 <MapPin className="size-4" aria-hidden="true" />
-                {resource.institution} · {resource.location}
+                {hasCampusName(resource.institution) && resource.institution + ' · '}{resource.location}
               </span>
               <span className="flex items-center gap-1.5">
                 <UserRound className="size-4" aria-hidden="true" />
                 {resource.ownerName}
               </span>
-              {access?.canBook && <a href="#schedule" className="text-teal font-semibold hover:underline">View weekly schedule</a>}
+              {access?.canBook && <a href="#schedule" className="inline-flex min-h-11 items-center gap-2 rounded-lg bg-navy px-3 font-medium text-white transition-colors hover:bg-primary"><CalendarClock size={16} className="text-emphasis" aria-hidden />View weekly schedule</a>}
               {access?.saved != null ? (
                 <FavoriteButton resourceId={resource.id} initialSaved={access.saved} />
               ) : <span role="alert">Saved status is unavailable.</span>}
@@ -186,7 +189,7 @@ export async function ResourceDetail({
             {room && <p className="text-ink-muted">Check seating, access, AV and setup time with {resource.ownerName || 'the manager'} before inviting guests. Include setup and cleanup in the requested time.</p>}
             {resource.useCases.length > 0 && <BulletList items={resource.useCases} />}
             <h3 className="font-semibold">Who can book</h3>
-            <p>Active students and researchers at {resource.institution} · {resource.approval} · Up to {resource.maxDurationHours} h</p>
+            <p>Active students and researchers at {hasCampusName(resource.institution) ? resource.institution : 'the host institution'} · {resource.approval} · Up to {resource.maxDurationHours} h</p>
             {!hasCampusName(resource.institution) && <p className="text-status-pending">Check the campus name with {resource.ownerName || 'the manager'} or your institution office before joining.</p>}
             <BulletList items={resource.eligibility} />
             {resource.training.length>0 && <>

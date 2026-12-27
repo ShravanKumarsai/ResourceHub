@@ -11,7 +11,7 @@ const WORKSPACES = {
 
 export function RolePicker({ available, studentPath }: { available: WorkspaceId[]; studentPath: string }) {
   return (
-    <section className="w-full max-w-lg bg-card py-6 sm:py-10">
+    <section className="w-full">
       <h1 className="text-2xl font-semibold tracking-tight">Choose a workspace</h1>
       <p className="mt-2 text-sm text-ink-muted">We’ll remember your choice on this device. Switch anytime from your account menu.</p>
       <nav aria-label="Your workspaces" className="my-6 grid gap-3">
@@ -21,14 +21,14 @@ export function RolePicker({ available, studentPath }: { available: WorkspaceId[
             <Link
               key={workspace}
               href={workspace === 'student' ? studentPath : workspaceDestination(workspace, null)}
-              className="flex items-center gap-3 rounded-2xl border border-line p-4 hover:bg-surface focus-visible:ring-2 focus-visible:ring-teal motion-safe:transition-colors"
+              className="group flex items-center gap-3 rounded-xl border border-line p-3 hover:border-link hover:bg-teal-soft sm:p-4 focus-visible:ring-2 focus-visible:ring-teal motion-safe:transition-colors"
             >
-              <Icon className="size-5 shrink-0 text-teal" aria-hidden />
+              <Icon className="size-10 shrink-0 rounded-lg bg-navy p-2.5 text-emphasis" aria-hidden />
               <span>
                 <span className="block font-semibold">{label}</span>
                 <span className="mt-1 block text-sm text-ink-muted">{hint}</span>
               </span>
-              <ArrowUpRight className="ml-auto size-4 shrink-0" aria-hidden />
+              <ArrowUpRight className="ml-auto size-4 shrink-0 text-link motion-safe:transition-transform motion-safe:group-hover:translate-x-0.5 motion-safe:group-hover:-translate-y-0.5" aria-hidden />
             </Link>
           )
         })}

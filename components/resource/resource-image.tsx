@@ -2,7 +2,6 @@
 
 import { useState } from 'react'
 import Image from 'next/image'
-import { cn } from '@/lib/utils'
 
 const PLACEHOLDER = '/images/resource-placeholder.svg'
 
@@ -16,11 +15,12 @@ export function ResourceImage({
   priority?: boolean
 }) {
   const [failed, setFailed] = useState<string>()
-  const [loaded, setLoaded] = useState<string>()
   const url = src && failed !== src ? src : PLACEHOLDER
 
   return (
     <>
+      {/* Keep the skeleton behind the image so slow hydration cannot hide a decoded photo. */}
+      <span aria-hidden className="pointer-events-none absolute inset-0 bg-line motion-safe:animate-pulse motion-safe:[animation-iteration-count:2]" />
       <Image
         key={url}
         src={url}
@@ -31,18 +31,7 @@ export function ResourceImage({
         loading={priority ? "eager" : "lazy"}
         fetchPriority={priority ? "high" : "auto"}
         unoptimized={!url.startsWith('https://')}
-        onError={() => {
-          if (url === PLACEHOLDER) setLoaded(url)
-          else setFailed(url)
-        }}
-        onLoad={() => setLoaded(url)}
-      />
-      <span
-        aria-hidden
-        className={cn(
-          'bg-surface pointer-events-none absolute inset-0 transition-opacity duration-300',
-          loaded === url ? 'opacity-0' : 'motion-safe:animate-pulse',
-        )}
+        onError={() => setFailed(url)}
       />
     </>
   )

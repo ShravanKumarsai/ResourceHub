@@ -6,6 +6,7 @@ import { FavoriteButton } from '@/components/resource/favorite-button'
 import type { Opening } from '@/lib/resources/catalogue'
 import { formatPrice, formatINR, formatDate } from '@/lib/format'
 import type { Resource } from '@/lib/types'
+import { hasCampusName } from '@/lib/auth/campus'
 import { cn } from '@/lib/utils'
 
 export function ResourceCard({
@@ -13,6 +14,7 @@ export function ResourceCard({
   href,
   className,
   wide = false,
+  priority = false,
   showFavorite = false,
   initialSaved = false,
   showInstitution = true,
@@ -25,6 +27,7 @@ export function ResourceCard({
   href?: string
   className?: string
   wide?: boolean
+  priority?: boolean
   showFavorite?: boolean
   initialSaved?: boolean
   showInstitution?: boolean
@@ -35,6 +38,7 @@ export function ResourceCard({
       <div className={cn("bg-surface relative aspect-[16/10] overflow-hidden", wide && "md:aspect-auto md:min-h-60 md:w-[40%]")}>
         <ResourceImage
           src={resource.image}
+          priority={priority}
           alt={resource.name}
           sizes="(min-width: 1280px) 33vw, (min-width: 768px) 50vw, 100vw"
           className={
@@ -44,16 +48,16 @@ export function ResourceCard({
           }
         />
         <div className="absolute top-3 left-3">
-          <AvailabilityBadge underRepair={resource.underRepair} availability={resource.availability} className="bg-white" />
+          <AvailabilityBadge underRepair={resource.underRepair} availability={resource.availability} className="shadow-sm" />
         </div>
       </div>
-      <div className={cn("flex min-w-0 flex-1 flex-col gap-3 wrap-anywhere p-4", wide && "md:p-7")}>
+      <div className={cn("flex min-w-0 flex-1 flex-col gap-3 wrap-anywhere p-4", wide && "md:px-7 md:py-5")}>
         <div>
           <p className="eyebrow">{resource.category}</p>
           <h3
             className={cn(
               'text-ink mt-1 text-lg leading-6 tracking-[-.035em] font-semibold text-pretty',
-              wide && 'md:text-2xl md:leading-tight',
+              wide && 'md:text-[28px] md:leading-tight',
               href && 'group-hover:text-teal',
             )}
           >
@@ -62,14 +66,7 @@ export function ResourceCard({
         </div>
         <p className="text-ink-muted flex items-start gap-1.5 text-[13px] leading-5">
           <MapPin className="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />
-          <span>
-            {showInstitution ? resource.institution : null}
-            {showInstitution ? (
-              <span className="text-ink-muted"> · {resource.location}</span>
-            ) : (
-              resource.location
-            )}
-          </span>
+          <span>{showInstitution && hasCampusName(resource.institution) && resource.institution + ' · '}{resource.location}</span>
         </p>
         {date && <div className="rounded-lg bg-canvas p-3 text-sm leading-6 tabular-nums">
           <p className="font-semibold">{formatDate(date)} · {minutes} min</p>
@@ -94,7 +91,7 @@ export function ResourceCard({
         <div className="border-line-muted mt-auto flex flex-wrap items-center justify-between gap-2 border-t pt-3 text-[13px]">
           <span className="text-ink font-medium">{formatPrice(resource.hourlyRate)}</span>
           <span className="text-ink-muted">{resource.approval}</span>
-          {wide && <span className="inline-flex items-center gap-1 font-medium text-teal">View times <ArrowUpRight size={16} aria-hidden /></span>}
+          {wide && <span className="inline-flex min-h-10 items-center gap-2 rounded-lg bg-teal-soft px-3 font-semibold text-teal transition-colors group-hover:bg-teal group-hover:text-white">View times <ArrowUpRight size={16} aria-hidden /></span>}
         </div>
       </div>
     </>
@@ -103,8 +100,8 @@ export function ResourceCard({
   return (
     <article
       className={cn(
-        'border-line relative flex flex-col overflow-hidden rounded-xl border bg-white',
-        href && 'transition-colors duration-150 hover:border-teal/50',
+        'border-line relative flex flex-col overflow-hidden rounded-2xl border bg-white shadow-[0_3px_12px_#17171508]',
+        href && 'transition-[border-color,box-shadow] duration-200 hover:border-teal/50 hover:shadow-[0_8px_24px_#17171510]',
         className,
       )}
     >

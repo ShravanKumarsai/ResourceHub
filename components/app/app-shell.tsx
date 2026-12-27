@@ -10,9 +10,10 @@ import {
   Repeat,
   Search,
   UserRound,
+  X,
 } from 'lucide-react'
 
-import { BrandLogo } from '@/components/brand-logo'
+import { BrandLogo, LogoMark } from '@/components/brand-logo'
 import { Avatar } from '@/components/app/avatar'
 import dynamic from 'next/dynamic'
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog'
@@ -49,6 +50,7 @@ const WorkspaceSearch = dynamic(() => import('./workspace-search'), {
 
 function isActive(pathname: string, href: string, all: string[]) {
   if (pathname === href) return true
+  if (href === '/institution') return false
   if (!pathname.startsWith(`${href}/`)) return false
   return !all.some((other) => other !== href && other.startsWith(`${href}/`) && pathname.startsWith(other))
 }
@@ -72,8 +74,8 @@ function BrandHeader() {
 
   return (
     <div className="flex h-full items-center justify-between gap-2 text-sm">
-      {!collapsed && <BrandLogo className="min-w-0" />}
-      <SidebarTrigger className="hidden md:inline-flex" aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'} />
+      {!collapsed && <BrandLogo light className="min-w-0" />}
+      <SidebarTrigger className="text-white hover:bg-white/10 focus-visible:ring-emphasis focus-visible:ring-offset-navy" aria-label={isMobile ? 'Close navigation' : collapsed ? 'Expand sidebar' : 'Collapse sidebar'}>{isMobile ? <X aria-hidden /> : null}</SidebarTrigger>
     </div>
   )
 }
@@ -89,7 +91,7 @@ function SidebarNav({ role }: { role: Role }) {
       {NAV[role].map((group) => (
         <div key={group.heading} className="mb-5 last:mb-0">
           {!collapsed && (
-            <p className="text-ink-muted mb-2 px-3 text-[11px] font-semibold tracking-[0.08em] uppercase">
+            <p className="text-white/65 mb-2 px-3 text-[11px] font-semibold tracking-[0.11em] uppercase">
               {group.heading}
             </p>
           )}
@@ -106,17 +108,14 @@ function SidebarNav({ role }: { role: Role }) {
                       if (isMobile) setOpenMobile(false)
                     }}
                     className={cn(
-                      'relative flex h-11 items-center gap-3 rounded-xl px-3 text-sm font-medium transition-colors duration-150 focus-visible:ring-2 focus-visible:ring-teal focus-visible:outline-none',
+                      'workspace-destination relative flex min-h-11 items-center gap-3 rounded-lg px-3 text-sm font-medium transition-colors duration-150 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-white focus-visible:outline-none',
                       collapsed ? 'justify-center px-0' : 'justify-start',
                       active
-                        ? 'bg-teal-soft text-navy shadow-[inset_0_0_0_1px_rgba(22,125,141,0.08)]'
-                        : 'text-ink-muted hover:bg-surface hover:text-navy',
+                        ? 'bg-sidebar-primary text-sidebar-primary-foreground font-semibold'
+                        : 'text-white/80 hover:bg-sidebar-accent hover:text-white',
                     )}
                   >
-                    {active && (
-                      <span className="bg-teal absolute top-2.5 bottom-2.5 left-1.5 w-[3px] rounded-full" aria-hidden="true" />
-                    )}
-                    <item.icon className={cn('size-[18px] shrink-0', active ? 'text-teal' : 'text-ink-muted')} aria-hidden="true" />
+                    <item.icon className="size-[18px] shrink-0" aria-hidden="true" />
                     {!collapsed && <span>{item.label}</span>}
                   </Link>
                 </li>
@@ -139,6 +138,7 @@ function Breadcrumbs({ role }: { role: Role }) {
     bookings: 'My bookings',
     handover: role === 'owner' ? 'Handover' : 'Collect & return',
     incidents: role === 'owner' ? 'Incidents' : role === 'institution' ? 'Institution incidents' : 'Incident reports',
+    reports: 'Reports',
     settings: 'Booking rules',
     saved: 'Saved',
     activity: role === 'owner' ? 'Activity' : role === 'institution' ? 'Activity history' : 'Activity history',
@@ -256,8 +256,8 @@ export function AppShell({
           {palette && <WorkspaceSearch role={role} close={() => setPalette(false)} />}
         </DialogContent>
       </Dialog>
-      <Sidebar collapsible="icon" variant="sidebar" className="border-r border-line bg-white">
-        <SidebarHeader className="border-b border-line-muted h-16 px-3 py-0">
+      <Sidebar collapsible="icon" variant="sidebar" className="border-r border-sidebar-border bg-sidebar">
+        <SidebarHeader className="border-b border-sidebar-border h-16 px-3 py-0">
           <BrandHeader />
         </SidebarHeader>
 
@@ -265,12 +265,12 @@ export function AppShell({
           <SidebarNav role={role} />
         </SidebarContent>
 
-        <SidebarFooter className="border-t border-line-muted p-3 group-data-[collapsible=icon]:hidden">
-          <div className="flex items-center gap-3 rounded-xl border border-line bg-surface/70 p-2">
-            <Avatar initials={user.initials} />
+        <SidebarFooter className="border-t border-sidebar-border p-3 group-data-[collapsible=icon]:hidden [&_button]:w-full [&_button]:border-white/20 [&_button]:bg-transparent [&_button]:text-white [&_button:hover]:bg-white/10">
+          <div className="flex items-center gap-3 rounded-xl p-1">
+            <Avatar initials={user.initials} className="bg-action text-ink" />
             <div className="min-w-0 flex-1">
-              <p className="truncate text-[13px] font-semibold text-navy">{user.name}</p>
-              <p className="text-ink-muted truncate text-[11px]">{user.institutionName ?? ROLE_LABEL[role]}</p>
+              <p className="truncate text-[13px] font-semibold text-white">{user.name}</p>
+              <p className="text-white/70 truncate text-xs">{user.institutionName ?? ROLE_LABEL[role]}</p>
             </div>
           </div>
           <div className="mt-3">
@@ -280,14 +280,17 @@ export function AppShell({
       </Sidebar>
 
       <SidebarInset className="min-w-0 bg-transparent">
-          <header className="border-line sticky top-0 z-20 flex h-16 items-center gap-3 border-b bg-white px-4 sm:px-6 lg:px-8">
+          <header className="workspace-bar sticky top-0 z-20 flex h-16 items-center gap-2 border-b border-line bg-white px-4 sm:gap-3 sm:px-6 lg:px-8">
             <SidebarTrigger className="size-11 md:hidden" aria-label="Open navigation" />
+            <Link href={`/${role}/dashboard`} aria-label="ResourceHub dashboard" className="grid size-11 place-items-center md:hidden">
+              <LogoMark className="size-8" />
+            </Link>
 
             <Breadcrumbs role={role} />
             <span className="text-ink-muted hidden whitespace-nowrap border-l border-line pl-3 font-mono text-xs xl:inline">India · IST</span>
 
             <div className="ml-auto flex items-center gap-2">
-              <Button type="button" variant="outline" size="sm" aria-label="Search workspace" onClick={() => setPalette(true)} className="gap-2 max-md:size-11 [&_span]:max-sm:hidden">
+              <Button type="button" variant="outline" size="sm" aria-label="Search workspace" onClick={() => setPalette(true)} className="gap-2 max-md:size-11 [&_span]:max-md:hidden">
                 <Search className="size-4" aria-hidden="true" />
                 <span>Search</span>
                 <span className="rounded border border-line bg-white/70 px-1 text-[10px] font-semibold text-ink-muted">⌘K</span>
@@ -300,7 +303,7 @@ export function AppShell({
               >
                 <Bell className="size-5" />
                 {unreadCount > 0 && (
-                  <span className="bg-teal absolute top-1.5 right-1.5 flex size-4 items-center justify-center rounded-full text-[10px] font-semibold text-white">
+                  <span className="bg-action absolute top-1 right-0 flex min-w-4 h-4 px-1 items-center justify-center rounded-full text-[10px] font-bold text-ink motion-safe:animate-in motion-safe:zoom-in-75">
                     {unreadCount > 99 ? '99+' : unreadCount}
                   </span>
                 )}
@@ -314,7 +317,7 @@ export function AppShell({
                     <span className="text-ink-muted block text-xs leading-4">{ROLE_LABEL[role]}</span>
                   </span>
                 </DropdownMenuTrigger>
-                <DropdownMenuContent align="end" className="w-64">
+                <DropdownMenuContent align="end" className="w-64 wrap-anywhere">
                   <DropdownMenuGroup>
                     <DropdownMenuLabel className="font-normal">
                       <span className="block text-sm font-semibold text-navy">{user.name}</span>
@@ -371,8 +374,8 @@ function StudentSubnav() {
         <Link
           key={item.href} href={item.href} aria-current={pathname === item.href ? 'page' : undefined}
           className={cn(
-            'inline-flex min-h-11 items-center rounded-xl px-3 text-sm font-medium',
-            pathname === item.href ? 'bg-teal-soft text-teal' : 'text-ink-muted hover:bg-surface',
+            'inline-flex min-h-11 items-center rounded-lg px-3 text-sm font-medium transition-colors',
+            pathname === item.href ? 'bg-navy text-white' : 'text-ink-muted hover:bg-surface',
           )}
         >
           {item.href === '/student/incidents' ? 'Incidents' : item.label}
@@ -390,7 +393,7 @@ function StudentMobileNavigation() {
   return (
     <nav
       aria-label="Student shortcuts"
-      className="fixed inset-x-0 bottom-0 z-20 grid grid-cols-5 border-t border-line bg-card px-1 pb-[env(safe-area-inset-bottom)] shadow-[0_-3px_20px_#06282009] md:hidden"
+      className="fixed inset-x-0 bottom-0 z-20 grid grid-cols-5 border-t border-sidebar-border bg-sidebar px-1 pb-[env(safe-area-inset-bottom)] shadow-[0_-3px_20px_#17171512] md:hidden"
     >
       {NAV.student[0].items.map(({ href, icon: Icon, label }) => {
         const current = href === '/student/' + active
@@ -398,11 +401,11 @@ function StudentMobileNavigation() {
           <Link
             key={href} href={href} aria-current={current ? 'location' : undefined}
             className={cn(
-              'flex min-h-16 flex-col items-center justify-center gap-1 rounded-xl px-0.5 text-center text-[11px] font-medium focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-teal motion-safe:transition-colors',
-              current ? 'font-semibold text-teal' : 'text-ink-muted',
+              'flex min-h-16 flex-col items-center justify-center gap-1 rounded-xl px-0.5 text-center text-[11px] font-medium focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-emphasis motion-safe:transition-colors',
+              current ? 'font-semibold text-white' : 'text-white/75',
             )}
           >
-            <span className={cn('rounded-full px-3 py-1 motion-safe:transition-colors', current && 'bg-teal-soft')}>
+            <span className={cn('rounded-full px-3 py-1 motion-safe:transition-colors', current && 'bg-action text-ink motion-safe:animate-in motion-safe:zoom-in-90')}>
               <Icon className="size-5" aria-hidden />
             </span>
             {label}

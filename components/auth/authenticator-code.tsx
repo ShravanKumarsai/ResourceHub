@@ -35,7 +35,7 @@ export function AuthenticatorCode({ factors, destination }: { factors: string[];
   }
 
   return (
-    <form onSubmit={submit} className="grid gap-3">
+    <form onSubmit={submit} className="grid gap-3 motion-safe:animate-in motion-safe:fade-in motion-safe:slide-in-from-top-1 motion-safe:duration-150">
       {factors.length > 1 && (
         <label className="text-sm font-medium">
           Authenticator
@@ -47,7 +47,7 @@ export function AuthenticatorCode({ factors, destination }: { factors: string[];
       <label className="text-sm font-medium">
         Verification code
         <Input
-          className="mt-2 h-11 text-base tracking-widest" name="code" inputMode="numeric"
+          className="mt-2 h-12 text-center font-mono text-base tracking-[.35em]" name="code" inputMode="numeric"
           autoComplete="one-time-code" required maxLength={6} pattern="[0-9]{6}" placeholder="000000"
           aria-invalid={!!error} aria-describedby={error ? 'code-error' : undefined}
         />

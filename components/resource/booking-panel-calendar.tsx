@@ -141,17 +141,18 @@ export function SlotCalendar({ resource, maxHours, onChange, choice }: {
       ) : (
         <>
           {changed && <p role="alert" className="text-status-pending text-sm">That start time is no longer open. Choose another time.</p>}
-          <div role="group" aria-label="Choose a start time" className="grid max-h-56 grid-cols-[repeat(auto-fit,minmax(82px,1fr))] gap-1.5 overflow-y-auto p-1">
+          <div role="group" aria-label="Choose a start time" className="grid max-h-56 grid-cols-[repeat(auto-fit,minmax(90px,1fr))] gap-1.5 overflow-y-auto p-1 motion-safe:animate-in motion-safe:fade-in duration-150">
             {day.map((row, index) => (
               <button key={row.starts_at} type="button" onClick={() => selectStart(index)} disabled={unavailable(row)}
                 aria-pressed={index === first}
-                className={'flex min-h-12 flex-col items-center justify-center rounded-xl border px-1 py-1.5 text-sm font-medium tabular-nums transition-colors ' +
-                  (index === first ? 'border-teal bg-teal text-white'
+                className={'flex min-h-12 flex-col items-center justify-center rounded-lg border px-1 py-1.5 text-sm font-semibold tabular-nums transition-colors motion-safe:enabled:active:scale-95 ' +
+                  (index === first ? 'border-navy bg-navy text-white'
                     : index > first && index <= last ? 'border-teal bg-teal-soft text-teal'
+                    : row.state === 'Maintenance' ? 'border-transparent bg-status-maintenance-bg text-status-maintenance'
                     : unavailable(row) ? 'border-line-muted bg-surface text-ink-muted'
                     : 'border-line hover:border-teal hover:bg-teal-soft')}>
                 {row.label}
-                <span className="text-xs">{row.state}</span>
+                <span className={index === first ? 'text-xs font-medium text-emphasis' : 'text-xs font-normal'}>{row.state}</span>
               </button>
             ))}
           </div>
@@ -171,7 +172,7 @@ export function SlotCalendar({ resource, maxHours, onChange, choice }: {
           </div>
           {first < 0 && <p className="text-ink-muted text-sm" role="status">Choose a start time above or try a different date.</p>}
           {day[first] && day[last] && (
-            <p className="text-ink-muted text-[13px]" role="status">
+            <p className="rounded-lg bg-teal-soft p-3 text-[13px] font-medium leading-5 tabular-nums" role="status">
               Selected · {new Intl.DateTimeFormat('en-IN',{timeZone:'Asia/Kolkata',dateStyle:'medium',timeStyle:'short'}).formatRange(new Date(day[first].starts_at),new Date(day[last].ends_at))} IST
             </p>
           )}

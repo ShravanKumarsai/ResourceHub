@@ -22,7 +22,7 @@ export default async function VerifyPage({
   if (!factors.length || data.claims.aal === 'aal2') redirect(destination)
 
   return (
-    <div className="w-full max-w-md space-y-5 rounded-3xl border border-line bg-card p-6 shadow-sm">
+    <div className="w-full space-y-5">
       <h1 className="text-2xl font-semibold">Verify your sign-in</h1>
       <p className="text-sm text-ink-muted">Enter the six-digit code from your authenticator app.</p>
       <AuthenticatorCode factors={factors.map(factor => factor.id)} destination={destination} />

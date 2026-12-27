@@ -1,12 +1,13 @@
 'use client'
 
+import { OperationsSummary } from '@/components/dashboard/operations-summary'
 import { useBookingWorkspace } from '@/components/app/booking-workspace'
 import type { QueueBooking, QueuePage } from '@/app/bookings/workspace'
 import { useState } from 'react'
 import {
   AlertTriangle,
   CalendarDays,
-  CheckCheck,
+  Clock3,
   ClipboardList,
   ListFilter,
   Search,
@@ -76,7 +77,7 @@ function RequestCard({
   return (
     <>
       <article
-        className={`surface-panel wrap-anywhere overflow-hidden ${booking.status === 'pending' ? 'border border-teal/30 bg-teal-soft/20' : ''}`}
+        className={`surface-panel wrap-anywhere overflow-hidden ${booking.status === 'pending' ? 'border-l-4 border-l-action' : ''}`}
       >
         <div className="border-b border-line-muted p-5">
           <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
@@ -97,7 +98,7 @@ function RequestCard({
 
         <div className="grid gap-4 p-5 lg:grid-cols-2">
           <div className="space-y-3">
-            <div className="rounded-2xl border border-line bg-surface/60 p-3.5">
+            <div className="rounded-lg bg-canvas p-3.5">
               <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-ink-muted">Student</p>
               <div className="mt-2 flex items-center gap-2">
                 <UserRound className="size-4 text-teal" aria-hidden="true" />
@@ -113,7 +114,7 @@ function RequestCard({
               ) : null}
               <p className="mt-2 text-xs text-ink-muted">{booking.requesterAffiliation}</p>
             </div>
-            <div className="rounded-2xl border border-line bg-surface/60 p-3.5">
+            <div className="rounded-lg bg-canvas p-3.5">
               <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-ink-muted">Date & time</p>
               <div className="mt-2 flex items-center gap-2">
                 <CalendarDays className="size-4 text-teal" aria-hidden="true" />
@@ -128,12 +129,12 @@ function RequestCard({
           </div>
 
           <div className="space-y-3">
-            <div className="rounded-2xl border border-line bg-surface/60 p-3.5">
+            <div className="rounded-lg bg-canvas p-3.5">
               <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-ink-muted">Resource</p>
               <p className="mt-2 text-sm font-medium text-ink">{resourceName}</p>
               <p className="mt-2 text-xs text-ink-muted">Booking reference {booking.id}</p>
             </div>
-            <div className="rounded-2xl border border-line bg-surface/60 p-3.5">
+            <div className="rounded-lg bg-canvas p-3.5">
               <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-ink-muted">Purpose</p>
               <p className="mt-2 text-sm leading-6 text-ink">{booking.purpose}</p>
             </div>
@@ -152,7 +153,7 @@ function RequestCard({
           </>}
         </div>
         {booking.replaces && <p className="bg-teal-soft px-5 py-3 text-sm">Booking change. Approving releases the original booking. Declining leaves it unchanged.</p>}
-        {booking.underRepair && <p className="bg-status-pending-bg px-5 py-3 text-sm text-status-pending">Under maintenance. Approval is paused until the manager completes repairs.</p>}
+        {booking.underRepair && <p className="bg-status-maintenance-bg px-5 py-3 text-sm text-status-maintenance">Under maintenance. Approval is paused until the manager completes repairs.</p>}
         {started ? (
           <p className="mx-5 mb-4 text-status-pending text-sm">The start time has passed. You can still decline this request.</p>
         ) : conflicts.length ? (
@@ -294,27 +295,15 @@ export function OwnerRequests({ initial }: { initial: QueuePage | null }) {
         description="Review in submission order before each session starts. Explain declines and priority exceptions privately."
       />
 
-      <div className="grid gap-4 md:grid-cols-3">
-        <div className="surface-panel p-4">
-          <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-ink-muted">Pending</p>
-          <p className="mt-2 text-3xl font-semibold tracking-tight text-ink">{pendingCount ?? '—'}</p>
-          <p className="mt-1 text-xs text-ink-muted">Needs attention</p>
-        </div>
-        <div className="surface-panel p-4">
-          <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-ink-muted">Approved</p>
-          <p className="mt-2 text-3xl font-semibold tracking-tight text-ink">{approvedCount ?? '—'}</p>
-          <p className="mt-1 text-xs text-ink-muted">Scheduled sessions</p>
-        </div>
-        <div className="surface-panel p-4">
-          <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-ink-muted">Decision history</p>
-          <p className="mt-2 text-3xl font-semibold tracking-tight text-ink">{decisionHistoryCount ?? '—'}</p>
-          <p className="mt-1 text-xs text-ink-muted">Includes approved sessions</p>
-        </div>
-      </div>
+      <OperationsSummary label="Request totals" items={[
+        { label: 'Pending', value: pendingCount, detail: 'Needs attention', icon: Clock3 },
+        { label: 'Approved', value: approvedCount, detail: 'Scheduled sessions', icon: CalendarDays },
+        { label: 'Decision history', value: decisionHistoryCount, detail: 'Includes approved sessions', icon: ClipboardList },
+      ]} />
 
       <div className="surface-panel p-4">
         <div className="flex flex-col gap-3 xl:flex-row xl:items-center">
-          <div className="relative flex-1">
+          <div className="relative min-w-0 flex-1">
             <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-ink-muted" aria-hidden="true" />
             <Input
               aria-label="Search booking requests"
@@ -325,7 +314,7 @@ export function OwnerRequests({ initial }: { initial: QueuePage | null }) {
             />
           </div>
           <div className="flex w-full flex-col gap-2 sm:flex-row xl:w-auto">
-            <div className="min-w-[180px] flex-1 xl:flex-none">
+            <div className="min-w-0 flex-1 xl:w-48 xl:flex-none">
               <div className="relative">
                 <ListFilter className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-ink-muted" aria-hidden="true" />
                 <NativeSelect
@@ -342,7 +331,7 @@ export function OwnerRequests({ initial }: { initial: QueuePage | null }) {
                 </NativeSelect>
               </div>
             </div>
-            <div className="min-w-[180px] flex-1 xl:flex-none">
+            <div className="min-w-0 flex-1 xl:w-48 xl:flex-none">
               <div className="relative">
                 <CalendarDays className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-ink-muted" aria-hidden="true" />
                 <NativeSelect
@@ -367,12 +356,12 @@ export function OwnerRequests({ initial }: { initial: QueuePage | null }) {
       {page && (
         <>
           <section aria-labelledby="pending-heading" className="space-y-4">
-            <div className="flex items-center justify-between gap-3">
+            <div className="flex flex-wrap items-center justify-between gap-3">
               <h2 id="pending-heading" className="text-lg font-semibold text-ink">
                 Awaiting decision ({pendingCount ?? '—'})
               </h2>
               <span className="inline-flex items-center gap-1.5 rounded-full bg-status-pending-bg px-2.5 py-1 text-[11px] font-semibold uppercase tracking-[0.08em] text-status-pending">
-                <CheckCheck className="size-3.5" aria-hidden="true" />
+                <Clock3 className="size-3.5" aria-hidden="true" />
                 Pending review
               </span>
             </div>

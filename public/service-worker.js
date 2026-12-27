@@ -48,9 +48,9 @@ self.addEventListener('fetch', event => {
     <html lang="en"><head><meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Connection lost | ResourceHub</title><style>
-      body { margin: 0; background: #062820; color: #fff; font: 1rem/1.6 system-ui,sans-serif }
+      body { margin: 0; background: #171715; color: #fff; font: 1rem/1.6 system-ui,sans-serif }
       main { margin: 12vh auto; padding: 1.5rem; max-width: 32rem }
-      h1 { line-height: 1.2 } a { color: #9bf4ca; display: inline-block; padding: .75rem 0 }
+      strong { color: #ff944f } h1 { line-height: 1.2 } a { color: #ff944f; display: inline-block; padding: .75rem 0 }
     </style></head><body><main><strong>ResourceHub</strong>
     <h1>Check your connection</h1><p>Reconnect to view live availability. Check your bookings before sending a request again.</p>
     <a href="/lite">Open the low-data catalogue</a>

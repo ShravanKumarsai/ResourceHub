@@ -1,5 +1,5 @@
 import { RouteLink as Link } from '@/components/ui/route-link'
-import { ChevronDown } from 'lucide-react'
+import { ChevronDown, LayoutGrid } from 'lucide-react'
 import { getLandingInventory } from '@/lib/resources/queries'
 import { Categories } from './discovery'
 import styles from './landing.module.css'
@@ -9,11 +9,12 @@ export async function CategorySelector() {
   if (!inventory?.total) return null
   return (
     <div className={styles.category}>
-      <select name="category" className="h-11 w-full appearance-none truncate pr-6 text-sm font-medium" aria-label="Category">
+      <LayoutGrid size={16} aria-hidden className="pointer-events-none absolute left-3" />
+      <select name="category" className="h-11 w-full appearance-none truncate px-9 text-sm font-medium" aria-label="Category">
         <option value="">All categories</option>
         {inventory.categories.map(([name]) => <option key={name} value={name}>{name}</option>)}
       </select>
-      <ChevronDown size={16} aria-hidden className="pointer-events-none absolute right-0" />
+      <ChevronDown size={16} aria-hidden className="pointer-events-none absolute right-3" />
     </div>
   )
 }
@@ -24,7 +25,6 @@ export async function Suggestions() {
     .map(r => r.name.trim()).filter(name => name.length && name.length <= 150))].slice(0, 3)
   if (!suggestions.length) return <div className={styles.examples}>
     <Link href="/explore">Browse all resources</Link>
-    <Link href="#how-it-works">Booking guide</Link>
   </div>
   return (
     <div className={styles.examples}>

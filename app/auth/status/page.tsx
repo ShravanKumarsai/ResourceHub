@@ -87,7 +87,7 @@ export default async function AccountStatusPage({
           : null
 
   return (
-    <div className="border-line w-full max-w-2xl rounded-2xl border bg-card p-6 [overflow-wrap:anywhere] shadow-sm sm:p-8">
+    <div className="w-full">
       <h1 className="text-2xl font-semibold">Your workspaces</h1>
       <p className="text-ink-muted mt-1.5 text-sm leading-6">
         Signed in as <span className="font-medium text-ink">{user.email}</span>
@@ -134,7 +134,12 @@ export default async function AccountStatusPage({
                     <span className="font-medium">
                       {institutionNames.get(membership.institution_id) ?? 'Inactive institution'}
                     </span>
-                    <span className="text-ink-muted capitalize">{membership.status}</span>
+                    <span className={`rounded-md px-2.5 py-1 text-xs font-semibold capitalize ${
+                      membership.status === 'active' ? 'bg-status-approved-bg text-status-approved'
+                      : membership.status === 'pending' ? 'bg-status-pending-bg text-status-pending'
+                      : membership.status === 'rejected' ? 'bg-status-rejected-bg text-status-rejected'
+                      : 'bg-surface text-ink-muted'
+                    }`}>{membership.status}</span>
                   </div>
                   <p className="text-ink-muted mt-1 text-xs">
                     {membership.status === 'active'
@@ -152,7 +157,7 @@ export default async function AccountStatusPage({
                     {campus.support_email && <a className="font-medium text-teal underline" href={'mailto:' + campus.support_email}>Contact campus support</a>}
                   </p>}
                   {membership.status === 'active' && institutionNames.has(membership.institution_id) ? (
-                    <div className="mt-3 flex flex-wrap gap-2">
+                    <div className="mt-3 flex flex-wrap gap-2 [&_a]:max-w-full [&_a]:whitespace-normal">
                       {membership.institution_membership_roles.some(
                         (role) => role.role === 'institution_admin',
                       ) ? (
@@ -181,13 +186,13 @@ export default async function AccountStatusPage({
             })}
           </ul>
           {membershipRecords.some((membership) => membership.status === 'pending') ? (
-            <p role="status" className="text-status-pending text-sm">
+            <p role="status" className="rounded-lg bg-status-pending-bg p-3 text-sm leading-6 text-status-pending">
               Your request is pending. {user.email_confirmed_at ? 'Email verified.' : 'Check your inbox to verify your email.'}
               {' '}Your campus decides when to review requests. Ask your department office for the review date or to correct your requested role. Include the request date above.
             </p>
           ) : null}
           {membershipRecords.some((membership) => membership.status === 'rejected') ? (
-            <p role="status" className="text-status-rejected text-sm">
+            <p role="status" className="rounded-lg bg-status-rejected-bg p-3 text-sm leading-6 text-status-rejected">
               A membership request was rejected. Contact that institution’s administrator if you need more information.
             </p>
           ) : null}

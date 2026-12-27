@@ -11,6 +11,7 @@ export interface InstitutionResourceEntry {
   description: string
   owner_name: string
   listed: boolean
+  under_repair: boolean
   availability: string
   hourly_rate: number
   max_duration_hours: number
@@ -63,7 +64,7 @@ export async function getInstitutionDashboardData(query: Record<string, string |
     supabase
       .from('resources')
       .select(
-        'id, name, category, location, description, owner_name, listed, availability, hourly_rate, max_duration_hours, approval_mode, created_at',
+        'id, name, category, location, description, owner_name, listed, under_repair, availability, hourly_rate, max_duration_hours, approval_mode, created_at',
         { count: 'exact' },
       )
       .eq('institution_id', institution.id)

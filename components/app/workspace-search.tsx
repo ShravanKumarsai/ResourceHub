@@ -16,12 +16,12 @@ export default function WorkspaceSearch({ role, close }: { role: Role; close: ()
   }
   return (
     <Palette shouldFilter={false}>
-      <CommandInput autoFocus value={query} onValueChange={setQuery} placeholder="Find pages or search equipment" />
+      <CommandInput autoFocus value={query} onValueChange={setQuery} aria-label="Find pages or search equipment" placeholder="Find pages or equipment" />
       <CommandList>
         {NAV[role].flatMap(group => group.items)
           .filter(item => item.label.toLowerCase().includes(query.trim().toLowerCase()))
-          .map(item => <CommandItem key={item.href} onSelect={() => navigate(item.href)}><item.icon />{item.label}</CommandItem>)}
-        <CommandItem onSelect={() => navigate((role === 'student' ? '/student/explore' : '/explore') + '?q=' + encodeURIComponent(query.trim()))}>
+          .map(item => <CommandItem value={item.href} key={item.href} onSelect={() => navigate(item.href)}><item.icon />{item.label}</CommandItem>)}
+        <CommandItem value="catalogue-search" className="wrap-anywhere" onSelect={() => navigate((role === 'student' ? '/student/explore' : '/explore') + '?q=' + encodeURIComponent(query.trim()))}>
           <Search /> Search equipment {query.trim()}
         </CommandItem>
       </CommandList>

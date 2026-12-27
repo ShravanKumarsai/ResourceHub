@@ -23,7 +23,7 @@ for (const role of ['STUDENT', 'OWNER', 'ADMIN']) {
   const { data, error } = await admin.auth.admin.createUser({ email, password, email_confirm: true })
   if (error) throw error
   ids[role] = data.user.id
-  if (role === 'ADMIN') continue
+  console.log('::add-mask::' + password)
   env['RH_TEST_' + role + '_EMAIL'] = email
   env['RH_TEST_' + role + '_PASSWORD'] = password
 }

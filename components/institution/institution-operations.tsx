@@ -1,6 +1,7 @@
 'use client'
 
-import { formatINR } from '@/lib/format'
+import { AvailabilityBadge, BookingStatusBadge } from '@/components/status-badge'
+import { BOOKING_STATUS_LABEL, formatINR } from '@/lib/format'
 import { useState } from 'react'
 import Link from 'next/link'
 import { CalendarDays, PackageOpen, Search } from 'lucide-react'
@@ -11,7 +12,7 @@ import type {
 } from '@/lib/institution/dashboard-queries'
 
 const BOOKING_STATUSES = ['pending', 'approved', 'in_use', 'completed', 'rejected', 'cancelled']
-const RESOURCE_AVAILABILITY = ['available', 'limited', 'unavailable']
+const RESOURCE_AVAILABILITY = ['available', 'limited', 'unavailable', 'maintenance']
 
 function formatDateTime(value: string) {
   const date = new Date(value)
@@ -25,6 +26,12 @@ function formatDateTime(value: string) {
 
 function formatStatus(value: string) {
   return value.replace(/_/g, ' ')
+}
+
+function BookingState({ status }: { status: string }) {
+  const key = status === 'in_use' ? 'in-use' : status
+  if (!Object.hasOwn(BOOKING_STATUS_LABEL, key)) return <span>{formatStatus(status)}</span>
+  return <BookingStatusBadge className="w-fit" status={key as keyof typeof BOOKING_STATUS_LABEL} />
 }
 
 function ResourceAdministration({
@@ -49,20 +56,20 @@ function ResourceAdministration({
     ].some((value) => value.toLocaleLowerCase().includes(normalizedSearch))
     return (
       matchesSearch &&
-      (availability === 'all' || resource.availability === availability) &&
+      (availability === 'all' || (resource.under_repair ? 'maintenance' : resource.availability) === availability) &&
       (visibility === 'all' ||
         (visibility === 'listed' ? resource.listed : !resource.listed))
     )
   })
 
   return (
-    <section id="resources" className="scroll-mt-24 rounded-2xl border border-line bg-white p-5 shadow-[0_8px_24px_-22px_rgba(16,37,56,0.5)] sm:p-6">
+    <section id="resources" className="scroll-mt-24 surface-panel min-w-0 wrap-anywhere p-4 sm:p-6">
       <header className="mb-5 flex items-start justify-between gap-4">
         <div>
           <p className="eyebrow">RESOURCE MANAGEMENT</p>
           <h2 className="mt-1.5 text-lg font-semibold">Institution resources</h2>
         </div>
-        <span className="flex size-10 items-center justify-center rounded-xl bg-surface text-navy">
+        <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-navy text-emphasis">
           <PackageOpen className="size-5" aria-hidden="true" />
         </span>
       </header>
@@ -78,8 +85,8 @@ function ResourceAdministration({
         </p>
       ) : (
         <>
-          <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_180px_180px]">
-            <label className="relative block">
+          <div className="grid min-w-0 gap-3 sm:grid-cols-2 sm:[&>label:first-child]:col-span-2">
+            <label className="relative block min-w-0">
               <span className="sr-only">Search institution resources</span>
               <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-ink-muted" aria-hidden="true" />
               <input
@@ -87,7 +94,7 @@ function ResourceAdministration({
                 value={search}
                 onChange={(event) => setSearch(event.target.value)}
                 placeholder="Search resources or owners"
-                className="h-10 w-full rounded-lg border border-line bg-white pl-9 pr-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-teal"
+                className="h-11 w-full min-w-0 rounded-lg border border-input bg-white pl-9 pr-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-teal"
               />
             </label>
             <label className="sr-only" htmlFor="institution-resource-availability">Filter by availability</label>
@@ -95,7 +102,7 @@ function ResourceAdministration({
               id="institution-resource-availability"
               value={availability}
               onChange={(event) => setAvailability(event.target.value)}
-              className="h-10 rounded-lg border border-line bg-white px-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-teal"
+              className="h-11 w-full min-w-0 rounded-lg border border-input bg-white px-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-teal"
             >
               <option value="all">All availability</option>
               {RESOURCE_AVAILABILITY.map((status) => (
@@ -107,7 +114,7 @@ function ResourceAdministration({
               id="institution-resource-visibility"
               value={visibility}
               onChange={(event) => setVisibility(event.target.value)}
-              className="h-10 rounded-lg border border-line bg-white px-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-teal"
+              className="h-11 w-full min-w-0 rounded-lg border border-input bg-white px-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-teal"
             >
               <option value="all">All visible records</option>
               <option value="listed">Listed</option>
@@ -130,13 +137,15 @@ function ResourceAdministration({
                       <p className="text-ink-muted mt-1 text-xs">Owner: {resource.owner_name || 'Not recorded'}</p>
                     </div>
                     <div className="flex flex-wrap gap-2 text-[11px] font-semibold">
-                      <span className="rounded-full bg-white px-2.5 py-1 capitalize text-navy">{resource.availability}</span>
+                      {resource.availability === 'available' || resource.availability === 'limited' || resource.availability === 'unavailable'
+                        ? <AvailabilityBadge underRepair={resource.under_repair} availability={resource.availability} />
+                        : <span>{resource.availability}</span>}
                       <span className="rounded-full bg-white px-2.5 py-1 text-navy">{resource.listed ? 'Listed' : 'Unlisted'}</span>
                     </div>
                   </div>
-                  <details className="mt-3 border-t border-line pt-3">
-                    <summary className="cursor-pointer text-xs font-semibold text-teal">View authorized resource details</summary>
-                    <dl className="mt-3 grid gap-3 text-xs sm:grid-cols-2">
+                  <details className="mt-3 border-t border-line">
+                    <summary className="cursor-pointer pt-3 pb-1 text-sm font-semibold text-link marker:text-link hover:underline">View resource details</summary>
+                    <dl className="mt-3 grid gap-3 text-sm sm:grid-cols-2 motion-safe:animate-in motion-safe:fade-in motion-safe:slide-in-from-top-1 duration-150">
                       <div>
                         <dt className="text-ink-muted">Description</dt>
                         <dd className="mt-1 whitespace-pre-wrap text-ink">{resource.description}</dd>
@@ -196,13 +205,13 @@ function BookingAdministration({
   })
 
   return (
-    <section id="bookings" className="scroll-mt-24 rounded-2xl border border-line bg-white p-5 shadow-[0_8px_24px_-22px_rgba(16,37,56,0.5)] sm:p-6">
+    <section id="bookings" className="scroll-mt-24 surface-panel min-w-0 wrap-anywhere p-4 sm:p-6">
       <header className="mb-5 flex items-start justify-between gap-4">
         <div>
           <p className="eyebrow">BOOKING MANAGEMENT</p>
           <h2 className="mt-1.5 text-lg font-semibold">Requests and schedules</h2>
         </div>
-        <span className="flex size-10 items-center justify-center rounded-xl bg-surface text-navy">
+        <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-navy text-emphasis">
           <CalendarDays className="size-5" aria-hidden="true" />
         </span>
       </header>
@@ -218,8 +227,8 @@ function BookingAdministration({
         </p>
       ) : (
         <>
-          <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_200px]">
-            <label className="relative block">
+          <div className="grid min-w-0 gap-3 sm:grid-cols-[minmax(0,1fr)_200px]">
+            <label className="relative block min-w-0">
               <span className="sr-only">Search institution bookings</span>
               <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-ink-muted" aria-hidden="true" />
               <input
@@ -227,7 +236,7 @@ function BookingAdministration({
                 value={search}
                 onChange={(event) => setSearch(event.target.value)}
                 placeholder="Search resource, owner or purpose"
-                className="h-10 w-full rounded-lg border border-line bg-white pl-9 pr-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-teal"
+                className="h-11 w-full min-w-0 rounded-lg border border-input bg-white pl-9 pr-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-teal"
               />
             </label>
             <label className="sr-only" htmlFor="institution-booking-status">Filter by booking status</label>
@@ -235,7 +244,7 @@ function BookingAdministration({
               id="institution-booking-status"
               value={status}
               onChange={(event) => setStatus(event.target.value)}
-              className="h-10 rounded-lg border border-line bg-white px-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-teal"
+              className="h-11 w-full min-w-0 rounded-lg border border-input bg-white px-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-teal"
             >
               <option value="all">All booking statuses</option>
               {BOOKING_STATUSES.map((bookingStatus) => (
@@ -258,13 +267,11 @@ function BookingAdministration({
                       <p className="text-ink-muted mt-1 text-xs">Owner: {booking.owner_name ?? 'Not available under current resource access'}</p>
                       <p className="text-ink-muted mt-1 text-xs">{formatDateTime(booking.starts_at)} – {formatDateTime(booking.ends_at)}</p>
                     </div>
-                    <span className="w-fit rounded-full bg-white px-2.5 py-1 text-xs font-semibold capitalize text-navy">
-                      {formatStatus(booking.status)}
-                    </span>
+                    <BookingState status={booking.status} />
                   </div>
-                  <details className="mt-3 border-t border-line pt-3">
-                    <summary className="cursor-pointer text-xs font-semibold text-teal">View booking details</summary>
-                    <dl className="mt-3 grid gap-3 text-xs sm:grid-cols-2">
+                  <details className="mt-3 border-t border-line">
+                    <summary className="cursor-pointer pt-3 pb-1 text-sm font-semibold text-link marker:text-link hover:underline">View booking details</summary>
+                    <dl className="mt-3 grid gap-3 text-sm sm:grid-cols-2 motion-safe:animate-in motion-safe:fade-in motion-safe:slide-in-from-top-1 duration-150">
                       <div>
                         <dt className="text-ink-muted">Purpose</dt>
                         <dd className="mt-1 whitespace-pre-wrap text-ink">{booking.purpose}</dd>

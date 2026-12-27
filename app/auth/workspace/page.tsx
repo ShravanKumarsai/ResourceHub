@@ -49,10 +49,10 @@ export default async function WorkspaceAccessPage({
   const { status: access, institutionIds } = await getWorkspaceAccess(supabase, user.id, workspace)
   if (access === 'authorized') redirect(destination(workspace, institutionIds))
 
-  const waitingForReview = access === 'pending' || access === 'rejected'
+  const waitingForReview = access === 'pending'
 
   return (
-    <div className="border-line w-full max-w-2xl rounded-2xl border bg-white p-6 shadow-sm sm:p-8">
+    <div className="w-full">
       <span
         className={`flex size-12 items-center justify-center rounded-2xl ${
           waitingForReview
@@ -83,7 +83,7 @@ export default async function WorkspaceAccessPage({
       </p>
 
       <div className="mt-6 flex flex-wrap gap-3">
-        <Link href={withResource('/auth/status', params.resource)} className={buttonVariants()}>
+        <Link href={withResource('/auth/status', params.resource)} className={buttonVariants({ className: 'max-w-full whitespace-normal' })}>
           View memberships and workspaces
         </Link>
         <Link href="/explore" className={buttonVariants({ variant: 'outline' })}>

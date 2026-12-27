@@ -41,7 +41,7 @@ export function MembershipDirectory({
   lateFlagLoadError: boolean
 }) {
   return (
-    <main className="container-page min-h-dvh max-w-5xl py-8 sm:py-12">
+    <div className="mt-6 min-w-0 wrap-anywhere">
       <Link
         href="/institution/dashboard"
         className="text-ink-muted hover:text-navy inline-flex items-center gap-2 text-sm font-medium"
@@ -53,7 +53,7 @@ export function MembershipDirectory({
       <header className="mt-7">
         <p className="eyebrow">INSTITUTION ADMINISTRATION</p>
         <div className="mt-2 flex items-center gap-3">
-          <span className="flex size-11 items-center justify-center rounded-xl bg-teal-soft text-teal">
+          <span className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-navy text-emphasis">
             <UsersRound className="size-5" aria-hidden="true" />
           </span>
           <div>
@@ -65,7 +65,7 @@ export function MembershipDirectory({
         </div>
         <p className="text-ink-muted mt-4 max-w-2xl text-sm leading-6">
           Membership details are available only to active administrators of this institution.
-          Applicant email addresses are returned by a restricted institution-scoped database function.
+          Keep contact details private when reviewing requests.
         </p>
       </header>
 
@@ -78,7 +78,7 @@ export function MembershipDirectory({
             Membership information could not be loaded
           </h2>
           <p className="text-ink-muted mt-1 text-sm">
-            Refresh to retry. No broader profile or Auth-user access was enabled.
+            Refresh the page to try again.
           </p>
         </section>
       ) : entries.length === 0 ? (
@@ -107,11 +107,11 @@ export function MembershipDirectory({
             return (
               <li
                 key={entry.membership_id}
-                className="rounded-xl border border-line bg-white p-4 shadow-sm sm:p-5"
+                className="surface-panel p-4 sm:p-5"
               >
                 <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
                   <div className="min-w-0">
-                    <h2 className="truncate font-semibold">
+                    <h2 className="wrap-anywhere font-semibold">
                       {entry.applicant_name?.trim() || 'Name not provided'}
                     </h2>
                     <p className="text-ink-muted mt-1 flex min-w-0 items-center gap-1.5 break-all text-sm">
@@ -139,7 +139,9 @@ export function MembershipDirectory({
                       </p>
                     ) : null}
                   </div>
-                  <span className="w-fit rounded-full bg-surface px-3 py-1 text-xs font-semibold capitalize text-navy">
+                  <span className={`w-fit rounded-md px-3 py-1 text-xs font-semibold capitalize ${entry.status === 'active'
+                    ? 'bg-status-approved-bg text-status-approved' : entry.status === 'pending'
+                      ? 'bg-status-pending-bg text-status-pending' : 'bg-surface text-navy'}`}>
                     {entry.status}
                   </span>
                 </div>
@@ -153,6 +155,6 @@ export function MembershipDirectory({
         </ul>
         </>
       )}
-    </main>
+    </div>
   )
 }
