@@ -26,8 +26,10 @@ function toggle<T>(list: T[], value: T) {
 }
 
 function FilterGroup({ name, count, children }: { name: string; count: number; children: React.ReactNode }) {
+  // Keep the group open when the last selection is cleared.
+  const [initiallyOpen] = useState(count > 0)
   return (
-    <details className="group" open={count > 0}>
+    <details className="group" open={initiallyOpen}>
       <summary className="flex min-h-12 cursor-pointer list-none items-center gap-2 text-sm font-semibold hover:text-link [&::-webkit-details-marker]:hidden">
         {name}
         {count > 0 && <span className="rounded-md bg-teal-soft px-2 py-0.5 text-xs text-link">{count}<span className="sr-only"> selected</span></span>}
@@ -315,7 +317,7 @@ export function ResourceCatalogue({
                   resultsHeader.current?.focus({ preventScroll: true })
                 }
               }}
-              placeholder="Search equipment, spaces or institutions"
+              placeholder="Find spaces or equipment"
               className="border-input bg-card h-12 rounded-xl px-11"
             />
             {filters.q ? (
