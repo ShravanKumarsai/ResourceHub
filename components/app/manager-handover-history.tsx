@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react'
 import { AlertTriangle, ChevronLeft, ChevronRight } from 'lucide-react'
 import { loadManagedHandoverHistory, type HandoverHistoryFilters, type ManagerHandover } from '@/app/bookings/handover-history'
+import { PageHeader } from '@/components/page-header'
 import { Button } from '@/components/ui/button'
 import { NativeSelect } from '@/components/ui/native-select'
 import { formatDateTime } from '@/lib/format'
@@ -254,13 +255,8 @@ export function ManagerHandoverHistory() {
 
   return (
     <div className="space-y-6">
-      <header>
-        <p className="eyebrow">Operations</p>
-        <h1 className="text-navy mt-2 text-3xl font-semibold">Handover history</h1>
-        <p className="text-ink-muted mt-2 text-sm leading-6">
-          Verify collection when a student checks out. Confirm receipt and condition when they return the resource.
-        </p>
-      </header>
+      <PageHeader title="Handover history"
+        description="Verify collection when a student checks out. Confirm receipt and condition when they return the resource." />
 
       <div className="flex flex-wrap items-center gap-2">
         {([['all','All records'],['pending','Needs review'],['repairs','Under maintenance'],['confirmed','Returns confirmed']] as const).map(([review, label]) => (
@@ -272,7 +268,7 @@ export function ManagerHandoverHistory() {
       </div>
       <details className="surface-panel p-4">
         <summary className="cursor-pointer text-sm font-semibold">Filter handovers</summary>
-      <form className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4" onSubmit={applyFilters}>
+      <form className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4 motion-safe:animate-in motion-safe:fade-in motion-safe:slide-in-from-top-1 duration-150" onSubmit={applyFilters}>
         {institutionIds.length > 1 ? (
           <div>
             <label htmlFor="handover-institution" className="mb-1.5 block text-xs font-medium">Institution</label>

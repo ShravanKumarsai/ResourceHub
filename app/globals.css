@@ -114,14 +114,14 @@
   --chart-4: #804609;
   --chart-5: #654197;
   --radius: 0.5rem;
-  --sidebar: #ffffff;
-  --sidebar-foreground: #171715;
-  --sidebar-primary: #171715;
-  --sidebar-primary-foreground: #ffffff;
-  --sidebar-accent: #ffede0;
-  --sidebar-accent-foreground: #171715;
-  --sidebar-border: #deded9;
-  --sidebar-ring: #9c3606;
+  --sidebar: #171715;
+  --sidebar-foreground: #ffffff;
+  --sidebar-primary: var(--color-action);
+  --sidebar-primary-foreground: #171715;
+  --sidebar-accent: #30302d;
+  --sidebar-accent-foreground: #ffffff;
+  --sidebar-border: #383836;
+  --sidebar-ring: var(--color-emphasis);
 }
 
 @layer base {
@@ -232,4 +232,51 @@
 }
 @media (forced-colors: active) {
   [data-status] { border: 1px solid CanvasText; }
+}
+
+/* The workspace rail stays dark when it becomes a sheet on a phone. */
+[data-sidebar="sidebar"] :focus-visible {
+  outline-color: var(--color-emphasis);
+}
+@media (max-width: 767px) {
+  .workspace-bar {
+    color: white;
+    background: var(--color-navy);
+    border-color: var(--sidebar-border);
+  }
+  .workspace-bar :is(button, a) {
+    color: white;
+    background: transparent;
+    border-color: transparent;
+  }
+  .workspace-bar :is(button, a):focus-visible {
+    outline: 2px solid var(--color-emphasis);
+    outline-offset: 1px;
+  }
+  .workspace-bar :is(button, a):hover { background: var(--sidebar-accent); }
+  .workspace-bar [aria-label="Account and workspaces"] > span:first-child {
+    color: var(--color-ink);
+    background: var(--color-action);
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  @keyframes workspace-heading {
+    from { opacity: 0; transform: translateY(5px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+  @keyframes active-destination {
+    from { transform: scale(.89); }
+    to { transform: scale(1); }
+  }
+  [data-slot="sidebar-inset"] main h1 {
+    animation: workspace-heading 180ms ease-out;
+  }
+  .workspace-destination[aria-current] svg {
+    animation: active-destination 200ms ease-out;
+  }
+  .workspace-destination svg, .workspace-bar :is(button,a) {
+    transition: transform 155ms ease-out, background-color 155ms ease-out;
+  }
+  .workspace-destination:not([aria-current]):hover svg { transform: translateX(2px); }
+  .workspace-bar :is(button,a):active { transform: scale(.96); }
 }

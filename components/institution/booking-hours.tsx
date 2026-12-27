@@ -39,7 +39,7 @@ export function BookingHours({ initial, institution }: { initial: Hours | null; 
   return (
     <SectionCard title="Booking hours" description="Set daily hours in the institution time zone above. Saving applies these rules to new requests. Existing reservations are unchanged.">
       <form onSubmit={save} className="max-w-xl space-y-4 text-sm">
-        <fieldset className="grid grid-cols-2 gap-4" disabled={pending}>
+        <fieldset className="grid min-w-0 gap-4 sm:grid-cols-2" disabled={pending}>
           {(['open', 'close'] as const).map((name) => (
             <label key={name}>{name === 'open' ? 'Opens' : 'Closes'}
               <NativeSelect className="mt-1" name={name} defaultValue={name === 'open' ? initial.opening_hour : initial.closing_hour}>

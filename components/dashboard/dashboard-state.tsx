@@ -25,7 +25,7 @@ export function DashboardQueryError({
           type="button"
           disabled={isPending}
           onClick={() => startTransition(() => router.refresh())}
-          className="inline-flex h-9 shrink-0 items-center justify-center gap-2 rounded-lg border border-line bg-white px-3 text-xs font-semibold text-navy transition-colors hover:bg-surface disabled:cursor-wait disabled:opacity-60"
+          className="inline-flex min-h-11 shrink-0 items-center justify-center gap-2 rounded-lg border border-line bg-white px-3 text-xs font-semibold text-navy transition-colors hover:bg-surface disabled:cursor-wait disabled:opacity-60"
         >
           <RefreshCw className={`size-3.5 ${isPending ? 'animate-spin' : ''}`} aria-hidden="true" />
           {isPending ? 'Retrying…' : 'Retry'}
@@ -61,14 +61,14 @@ export function DashboardErrorFallback({ reset }: { reset: () => void }) {
 
 export function DashboardLoading({ label = 'dashboard' }: { label?: string }) {
   return (
-    <div className="container-page min-h-[60vh] py-8 sm:py-10" aria-label={`Loading ${label}`}>
-      <div className="animate-pulse" aria-hidden="true">
-        <div className="h-4 w-40 rounded bg-line" />
+    <div role="status" className="min-h-[60vh] py-4" aria-label={`Loading ${label}`}>
+      <div className="motion-safe:animate-pulse motion-safe:[animation-iteration-count:2]" aria-hidden="true">
+        <div className="h-4 w-40 rounded bg-teal-soft" />
         <div className="mt-4 h-10 w-72 max-w-full rounded bg-line" />
         <div className="mt-3 h-5 max-w-xl rounded bg-line-muted" />
-        <div className="mt-8 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        <div className="mt-8 grid grid-cols-2 gap-px overflow-hidden rounded-2xl bg-navy/70 xl:grid-cols-4">
           {Array.from({ length: 4 }, (_, index) => (
-            <div key={index} className="h-32 rounded-2xl border border-line bg-white" />
+            <div key={index} className="h-32 bg-navy" />
           ))}
         </div>
         <div className="mt-8 h-64 rounded-2xl border border-line bg-white" />

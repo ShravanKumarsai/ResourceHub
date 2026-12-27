@@ -119,8 +119,8 @@ export function LoginForm({
   }
 
   return (
-    <div className="w-full max-w-md bg-card py-6 sm:py-10">
-      <h1 className="text-[30px] leading-tight font-semibold tracking-[-.05em] sm:text-[36px]">
+    <div className="w-full">
+      <h1 key={recovering ? 'recovery' : 'login'} className="text-[30px] leading-tight font-semibold motion-safe:animate-in motion-safe:fade-in motion-safe:slide-in-from-bottom-1 motion-safe:duration-200 sm:text-[36px]">
         {recovering ? 'Reset your password' : 'Log in to ResourceHub'}
       </h1>
       {recovering && !sent ? (
@@ -129,7 +129,7 @@ export function LoginForm({
         </p>
       ) : null}
       {sent ? (
-        <p role="status" className="mt-6 rounded-xl bg-teal-soft p-4 text-sm leading-6">
+        <p role="status" className="mt-6 rounded-xl bg-status-approved-bg p-4 text-sm leading-6 text-status-approved motion-safe:animate-in motion-safe:fade-in">
           If an account matches this email, you’ll receive a reset link. Open it in this browser.
         </p>
       ) : (
@@ -165,9 +165,9 @@ export function LoginForm({
           </div>
           {!recovering ? (
             <div>
-              <div className="mb-1.5 flex items-center justify-between">
+              <div className="mb-1.5 flex flex-wrap items-center justify-between gap-x-2">
                 <label htmlFor="login-password" className="text-sm font-medium">Password</label>
-                <button type="button" className="min-h-11 text-teal text-[13px] hover:underline" onClick={changeMode} disabled={pending}>
+                <button type="button" className="min-h-11 text-[13px] font-medium text-link underline-offset-4 hover:underline" onClick={changeMode} disabled={pending}>
                   Forgot password?
                 </button>
               </div>
@@ -184,7 +184,7 @@ export function LoginForm({
                 />
                 <button
                   type="button"
-                  className="absolute inset-y-0 right-0 grid w-11 place-items-center rounded-lg text-ink-muted hover:text-ink"
+                  className="absolute inset-y-0 right-0 grid w-11 place-items-center rounded-lg text-ink-muted hover:text-link motion-safe:transition-colors"
                   onClick={() => setVisible(!visible)}
                   aria-label={visible ? 'Hide password' : 'Show password'}
                 >
@@ -206,13 +206,13 @@ export function LoginForm({
           </ProgressButton>
         </form>
       )}
-      <p className="text-ink-muted mt-6 text-center text-sm">
+      <p className="mt-5 border-t border-line-muted pt-3 text-center text-sm text-ink-muted">
         {recovering ? (
-          <button type="button" className="text-teal font-medium hover:underline" onClick={changeMode} disabled={pending}>
+          <button type="button" className="inline-flex min-h-11 items-center font-semibold text-link underline-offset-4 hover:underline" onClick={changeMode} disabled={pending}>
             Back to login
           </button>
         ) : (
-          <>New to ResourceHub? <Link href={authHref('/register', intent)} className="text-teal font-medium hover:underline">Create an account</Link></>
+          <>New to ResourceHub? <Link href={authHref('/register', intent)} className="inline-flex min-h-11 items-center font-semibold text-link underline-offset-4 hover:underline">Create an account</Link></>
         )}
       </p>
     </div>

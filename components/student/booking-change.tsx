@@ -53,9 +53,9 @@ function Alternatives({ booking }: { booking: Booking }) {
     <p>Similar resources at your institution appear first. Review the equipment, cost and requirements before switching.</p>
     {rows.length > 4 && <Input type="search" aria-label="Filter alternatives" placeholder="Name, category or location" value={search} onChange={e => setSearch(e.target.value)} />}
     {!filtered.length && <p role="status">No matching alternatives.</p>}
-    <ul className="grid gap-3">
+    <ul className="grid gap-3 motion-safe:animate-in motion-safe:fade-in duration-150">
       {filtered.map(r => (
-        <li key={r.resource_id} className="rounded-xl border border-line p-3">
+        <li key={r.resource_id} className="min-w-0 rounded-xl border border-line p-3 transition-colors focus-within:border-link hover:border-action">
           <div className="flex flex-wrap items-center justify-between gap-1">
             <h3 className="font-semibold">{r.name}</h3>
             <span className="font-medium">{formatPrice(r.hourly_rate)}</span>
@@ -175,7 +175,7 @@ function PreferredTime({ booking, saved }: { booking: Booking; saved: () => void
   }
 
   return <form className="grid min-w-0 grid-cols-1 gap-3" onSubmit={e => { e.preventDefault(); void save(false) }}>
-    <div className="rounded-lg bg-canvas p-3">
+    <div className="rounded-lg border border-line bg-canvas p-3 transition-colors has-checked:border-action has-checked:bg-teal-soft">
       {approved && <label className="flex min-h-10 items-start gap-2 font-semibold">
         <input type="checkbox" className="mt-1 size-4 shrink-0 accent-teal" checked={automatic}
           disabled={busy} onChange={event => setAutomatic(event.target.checked)} aria-describedby="move-help" />
@@ -194,9 +194,9 @@ function PreferredTime({ booking, saved }: { booking: Booking; saved: () => void
       const rank = i + 1
       const candidate = preview?.find(item => item.slot === rows.slice(0,i+1).filter(c => c.first && c.last).length)
       const edit = (patch: Partial<Choice>) => change(choices.map(c => c.id === id ? { ...c, ...patch } : c))
-      return <fieldset key={id} disabled={busy} className="min-w-0 rounded-xl border border-line px-3 pb-3">
-        <legend className="px-1 font-semibold">Choice {rank}</legend>
-        {rows.length > 1 && <div className="flex justify-end gap-1">
+      return <fieldset key={id} disabled={busy} className="min-w-0 rounded-xl border border-line px-3 pb-3 transition-colors focus-within:border-action motion-safe:animate-in motion-safe:fade-in motion-safe:slide-in-from-bottom-1 duration-150">
+        <legend className="mb-2 rounded-md bg-navy px-2 py-1 text-xs font-semibold text-white">Choice {rank}</legend>
+        {rows.length > 1 && <div className="mb-1 flex justify-end gap-1">
           <Button type="button" size="icon" variant="ghost" disabled={!i} aria-label={`Move choice ${rank} up`} onClick={() => move(i, i - 1)}><ArrowUp /></Button>
           <Button type="button" size="icon" variant="ghost" disabled={rank === rows.length} aria-label={`Move choice ${rank} down`} onClick={() => move(i, i + 1)}><ArrowDown /></Button>
           <Button type="button" size="icon" variant="ghost" aria-label={`Remove choice ${rank}`} onClick={() => change(choices.filter(c => c.id !== id))}><Trash2 /></Button>
@@ -250,7 +250,7 @@ export function BookingChange({ booking, name, initial, close, saved }: {
         <DialogTitle>Change booking</DialogTitle>
         <DialogDescription>{name} · {formatDate(booking.date)}, {booking.start}–{booking.end} IST</DialogDescription>
       </DialogHeader>
-      {booking.underRepair && <div className="flex flex-wrap gap-2">
+      {booking.underRepair && <div role="group" aria-label="Change options" className="flex flex-wrap gap-2">
         <Button size="sm" variant={mode === 'time' ? 'default' : 'outline'} aria-pressed={mode === 'time'} onClick={() => setMode('time')}>After repair</Button>
         <Button size="sm" variant={mode === 'resource' ? 'default' : 'outline'} aria-pressed={mode === 'resource'} onClick={() => setMode('resource')}>Alternatives</Button>
       </div>}

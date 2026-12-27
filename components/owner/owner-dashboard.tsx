@@ -1,8 +1,9 @@
+import { OperationsSummary } from '@/components/dashboard/operations-summary'
 import { BookingStatusBadge } from '@/components/status-badge'
 import { PENDING_REVIEW } from '@/lib/handover'
 import { RouteLink as Link } from '@/components/ui/route-link'
 import { AlertTriangle, ArrowRight, CalendarClock, ClipboardList, Layers, ShieldAlert, Wrench } from 'lucide-react'
-import { indiaDate } from '@/lib/format'
+import { formatDate, indiaDate } from '@/lib/format'
 import { EmptyState, PageHeader, SectionCard } from '@/components/page-header'
 import { buttonVariants } from '@/components/ui/button'
 import { DashboardQueryError } from '@/components/dashboard/dashboard-state'
@@ -27,7 +28,7 @@ export async function OwnerDashboard() {
     supabase.from('profiles').select('display_name').eq('id', user.id).maybeSingle(),
     supabase
       .from('resources')
-      .select('id, name, listed, availability, under_repair, created_at')
+      .select('id, name, listed, availability, under_repair, archived_at, created_at')
       .eq('owner_user_id', user.id)
       .order('created_at', { ascending: false }),
   ])
@@ -80,37 +81,6 @@ export async function OwnerDashboard() {
   const overdue = bookings.filter(b => b.status === 'in_use' && Date.parse(b.ends_at) <= Date.now())
   const openIncidents = incidents.filter((incident) => incident.status !== 'resolved')
 
-  const statCards = [
-    {
-      label: 'Pending requests',
-      value: bookingsUnavailable ? '—' : pendingRequests.length,
-      detail: bookingsUnavailable ? 'Live booking data is unavailable.' : pendingRequests.length ? 'Awaiting your decision' : 'No requests waiting on you',
-      tone: 'bg-status-pending-bg text-status-pending',
-      icon: CalendarClock,
-    },
-    {
-      label: 'Sessions today',
-      value: bookingsUnavailable ? '—' : sessionsToday.length,
-      detail: bookingsUnavailable ? 'Unable to load sessions today.' : sessionsToday.length ? 'Approved or in use' : 'No sessions scheduled today',
-      tone: 'bg-status-approved-bg text-status-approved',
-      icon: ClipboardList,
-    },
-    {
-      label: 'Listed resources',
-      value: resourcesResult.error ? '—' : resources.filter((resource) => resource.listed).length,
-      detail: resourcesResult.error ? 'Unable to load resource inventory.' : 'Visible to students',
-      tone: 'bg-navy text-white',
-      icon: Layers,
-    },
-    {
-      label: 'Open incidents',
-      value: incidentsUnavailable ? '—' : openIncidents.length,
-      detail: incidentsUnavailable ? 'Incident feed is unavailable.' : openIncidents.length ? 'Need review' : 'No open incidents',
-      tone: 'bg-surface text-navy',
-      icon: ShieldAlert,
-    },
-  ]
-
   return (
     <div className="space-y-6">
       <PageHeader
@@ -119,17 +89,43 @@ export async function OwnerDashboard() {
         actions={<Link href="/owner/resources/new" className={buttonVariants()}><ClipboardList aria-hidden /> Add resource</Link>}
       />
 
-      <section className="surface-panel p-4">
-        <h2 className="font-semibold">Today · {today} IST</h2>
-        <div className="mt-3 grid gap-2 text-sm sm:grid-cols-2 lg:grid-cols-4">
+      <OperationsSummary label="Resource manager overview" items={[
+        {
+          label: 'Pending requests', value: bookingsUnavailable ? null : pendingRequests.length,
+          detail: bookingsUnavailable ? 'Requests unavailable' : 'Review requests',
+          icon: CalendarClock, href: '/owner/requests',
+        },
+        {
+          label: 'Sessions today', value: bookingsUnavailable ? null : sessionsToday.length,
+          detail: bookingsUnavailable ? 'Bookings unavailable' : 'Approved or in use',
+          icon: ClipboardList, href: '/owner/handover',
+        },
+        {
+          label: 'Listed resources', value: resourcesResult.error ? null : resources.filter(r => r.listed).length,
+          detail: resourcesResult.error ? 'Inventory unavailable' : 'Visible to students',
+          icon: Layers, href: '/owner/resources',
+        },
+        {
+          label: 'Open incidents', value: incidentsUnavailable ? null : openIncidents.length,
+          detail: incidentsUnavailable ? 'Incidents unavailable' : 'View incident log',
+          icon: ShieldAlert, href: '/owner/incidents',
+        },
+      ]} />
+
+      <section className="surface-panel p-4 sm:p-5">
+        <h2 className="font-semibold">Today · {formatDate(today, { weekday: true })} IST</h2>
+        <div className="mt-3 grid gap-2 text-sm sm:grid-cols-3">
           {[
-            ['Overdue sessions', overdue.length, '/owner/handover'],
-            ['Collection windows', sessionsToday.filter(b => b.status === 'approved').length, '/owner/handover'],
-            ['Awaiting approval', pendingRequests.length, '/owner/requests'],
-            ['Maintenance holds', paused, '/owner/handover'],
-          ].map(([label, count, url]) => <Link key={label} href={String(url)} className="flex items-center justify-between gap-2 rounded-lg bg-canvas p-3 hover:underline">
-            {label}<strong>{bookingsUnavailable ? '—' : count}</strong>
-          </Link>)}
+            { label: 'Overdue sessions', count: bookingsUnavailable ? null : overdue.length, url: '/owner/handover' },
+            { label: 'Collection windows', count: bookingsUnavailable ? null : sessionsToday.filter(b => b.status === 'approved').length, url: '/owner/handover' },
+            { label: 'Maintenance holds', count: resourcesResult.error ? null : paused, url: '/owner/handover?review=repairs' },
+          ].map(({ label, count, url }) => (
+            <Link key={label} href={url} className="group flex min-h-12 items-center justify-between gap-2 rounded-lg bg-canvas p-3 transition-colors hover:bg-teal-soft">
+              {label}
+              <strong className="ml-auto tabular-nums">{count ?? '—'}</strong>
+              <ArrowRight size={15} aria-hidden className="shrink-0 text-link motion-safe:transition-transform motion-safe:group-hover:translate-x-0.5" />
+            </Link>
+          ))}
         </div>
         {overdue.slice(0,3).map(row => <Link key={row.id} href={`/owner/handover?bookingId=${row.id}`} className="mt-3 block text-sm text-status-rejected underline">
           {(row.resources as { name?: string } | null)?.name} · session ended {formatDateTime(row.ends_at)}
@@ -141,6 +137,7 @@ export async function OwnerDashboard() {
           <span className="inline-flex items-center gap-2">Review repairs <ArrowRight size={16} aria-hidden /></span>
         </Link>
       )}
+      {inspections?.error && <DashboardQueryError title="Handover reviews could not be loaded" />}
       {inspections?.count ? (
         <Link href="/owner/handover?review=pending" className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-teal/20 bg-teal-soft px-5 py-4 text-sm font-medium text-navy">
           <span>{inspections.count} {inspections.count === 1 ? 'handover needs' : 'handovers need'} your review</span>
@@ -162,27 +159,7 @@ export async function OwnerDashboard() {
         />
       ) : null}
 
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        {statCards.map((card) => {
-          const Icon = card.icon
-          return (
-            <article key={card.label} className="surface-panel flex h-full flex-col justify-between p-4">
-              <div className="flex items-start justify-between gap-3">
-                <div className="min-w-0">
-                  <p className="text-ink-muted text-[11px] font-semibold uppercase tracking-[0.08em]">{card.label}</p>
-                  <p className="mt-3 text-3xl font-semibold tracking-tight text-navy">{card.value}</p>
-                </div>
-                <span className={`flex size-10 items-center justify-center rounded-xl ${card.tone}`}>
-                  <Icon className="size-4" aria-hidden="true" />
-                </span>
-              </div>
-              <p className="text-ink-muted mt-3 text-xs">{card.detail}</p>
-            </article>
-          )
-        })}
-      </div>
-
-      <div className="grid gap-6 xl:grid-cols-[1.2fr_0.8fr]">
+      <div className="grid min-w-0 grid-cols-1 gap-6 xl:grid-cols-[minmax(0,1.2fr)_minmax(0,0.8fr)]">
         <SectionCard
           title="Requests awaiting approval"
           actions={
@@ -196,12 +173,12 @@ export async function OwnerDashboard() {
           ) : pendingRequests.length ? (
             <ul className="space-y-3">
               {pendingRequests.slice(0, 4).map((booking) => (
-                <li key={booking.id} className="border-line-muted flex items-start justify-between gap-4 border-b pb-3 last:border-b-0 last:pb-0">
+                <li key={booking.id} className="border-line-muted flex flex-col items-start justify-between gap-2 wrap-anywhere sm:flex-row sm:gap-4 border-b pb-3 last:border-b-0 last:pb-0">
                   <div className="min-w-0">
                     <p className="font-medium text-navy">{((booking.resources as { name?: string } | null)?.name) ?? 'Resource'}</p>
                     <p className="text-ink-muted mt-1 text-sm">{booking.purpose}</p>
                   </div>
-                  <div className="shrink-0 text-right text-sm">
+                  <div className="shrink-0 text-sm sm:text-right">
                     <p className="font-medium text-navy">{formatDateTime(booking.starts_at)}</p>
                     <BookingStatusBadge status="pending" className="mt-1" />
                   </div>
@@ -231,7 +208,7 @@ export async function OwnerDashboard() {
           ) : openIncidents.length ? (
             <ul className="space-y-3">
               {openIncidents.slice(0, 3).map((incident) => (
-                <li key={incident.id} className="border-line-muted border-b pb-3 last:border-b-0 last:pb-0">
+                <li key={incident.id} className="wrap-anywhere border-line-muted border-b pb-3 last:border-b-0 last:pb-0">
                   <p className="text-sm font-semibold text-navy">{incident.title}</p>
                   <p className="text-ink-muted mt-1 text-xs">{((incident.resources as { name?: string } | null)?.name) ?? 'Resource'}</p>
                   <div className="mt-2 flex items-center gap-2 text-[11px] font-medium uppercase tracking-[0.08em] text-ink-muted">
@@ -256,22 +233,24 @@ export async function OwnerDashboard() {
         </SectionCard>
       </div>
 
-      <SectionCard title="Resource overview" description="Published and draft resources currently under your ownership">
+      <SectionCard title="Resource overview" description="Open a resource to review its details and booking rules.">
         {resourcesResult.error ? (
           <p className="text-ink-muted text-sm">Resource inventory is unavailable until the query succeeds.</p>
         ) : resources.length ? (
-          <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+          <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">
             {resources.map((resource) => (
-              <div key={resource.id} className="rounded-xl border border-line bg-surface/70 p-4">
+              <Link href={resource.archived_at ? '/owner/resources' : `/owner/resources/${resource.id}`} key={resource.id} className="group rounded-xl border border-line bg-canvas p-4 wrap-anywhere transition-colors hover:border-link">
                 <div className="flex items-center justify-between gap-3">
                   <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-ink-muted">{resource.under_repair ? 'Under maintenance' : resource.availability}</p>
                   <span className="rounded-full bg-white px-2 py-1 text-[10px] font-semibold uppercase tracking-[0.08em] text-navy">
-                    {resource.listed ? 'Listed' : 'Draft'}
+                    {resource.archived_at ? 'Archived' : resource.listed ? 'Listed' : 'Draft'}
                   </span>
                 </div>
-                <h3 className="mt-3 text-base font-semibold text-navy">{resource.name}</h3>
-                <p className="text-ink-muted mt-1 text-sm">{resource.under_repair ? 'Bookings paused for repair' : resource.listed ? 'Visible to students' : 'Saved for later publication'}</p>
-              </div>
+                <h3 className="mt-3 flex items-center justify-between gap-2 font-semibold group-hover:text-link">
+                  {resource.name}<ArrowRight size={16} className="shrink-0 text-link motion-safe:transition-transform motion-safe:group-hover:translate-x-1" aria-hidden />
+                </h3>
+                <p className="text-ink-muted mt-1 text-sm">{resource.archived_at ? 'Restore from My resources' : resource.under_repair ? 'Bookings paused for repair' : resource.listed ? 'Visible to students' : 'Saved for later publication'}</p>
+              </Link>
             ))}
           </div>
         ) : (

@@ -198,8 +198,8 @@ export function BookingPanel({ resource, bookingsHref }: { resource: Resource; b
 
   if (submitted) {
     return (
-      <div className="surface-panel p-5" role="status">
-        <div className="bg-status-approved-bg text-status-approved flex size-10 items-center justify-center rounded-full">
+      <div className="surface-panel p-5 motion-safe:animate-in motion-safe:fade-in motion-safe:slide-in-from-bottom-1 duration-200" role="status">
+        <div className="flex size-10 items-center justify-center rounded-full bg-navy text-emphasis motion-safe:animate-in motion-safe:zoom-in-75 duration-200">
           <CheckCircle2 className="size-5" />
         </div>
         <h2 className="mt-4 text-base font-semibold">
@@ -259,11 +259,13 @@ export function BookingPanel({ resource, bookingsHref }: { resource: Resource; b
 
   return (
     <form id="booking" aria-label="Booking request" tabIndex={-1} onSubmit={onSubmit} noValidate className="surface-panel scroll-mt-24 p-4 sm:p-5">
-      <div className="flex items-baseline justify-between gap-3">
-        <h2 className="text-base font-semibold">Request a booking</h2>
-        <span className="text-ink text-sm font-medium">{formatPrice(resource.hourlyRate)}</span>
+      <div className="-mx-4 -mt-4 rounded-t-xl bg-navy px-4 py-4 sm:-mx-5 sm:-mt-5 sm:px-5">
+        <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+          <h2 className="text-base font-semibold text-white">Request a booking</h2>
+          <span className="text-sm font-semibold text-emphasis">{formatPrice(resource.hourlyRate)}</span>
+        </div>
+        <p className="mt-1 text-[13px] text-white/80">{resource.approval} · up to {resource.maxDurationHours} hours</p>
       </div>
-      <p className="text-ink-muted mt-1 text-[13px]">{resource.approval} · up to {resource.maxDurationHours} hours</p>
 
       {unavailable ? (
         <div className="bg-status-rejected-bg text-status-rejected mt-4 flex gap-2 rounded-lg p-3 text-[13px] leading-5">
@@ -385,7 +387,7 @@ export function BookingPanel({ resource, bookingsHref }: { resource: Resource; b
         </ul>
       ) : null}
 
-      <div className="border-line-muted mt-5 flex items-center justify-between border-t pt-4 text-sm">
+      <div className="mt-5 flex flex-wrap items-center justify-between gap-2 rounded-lg bg-surface px-3 py-3 text-sm tabular-nums">
         <span className="text-ink-muted">{duration * weeks} h · Estimated cost</span>
         <span className="font-semibold">{cost === 0 ? 'No charge' : formatINR(cost)}</span>
       </div>

@@ -123,11 +123,11 @@ export function OwnerResources({ resources }: { resources: Resource[] }) {
 
       {resources.length ? (
         <div className="grid min-w-0 gap-4">
-          <div className="flex flex-wrap items-center gap-3">
+          <div className="surface-panel flex flex-wrap items-center gap-3 p-3">
             <label className="relative min-w-0 grow basis-64">
               <Search aria-hidden className="absolute left-3.5 top-3 size-4 text-ink-muted" />
               <input type="search" aria-label="Search my resources" value={search} onChange={e => setSearch(e.target.value)}
-                className="h-10 w-full rounded-lg border border-line bg-white pr-3 pl-10 text-sm" placeholder="Name, category or location" />
+                className="h-11 w-full rounded-lg border border-input bg-white pr-3 pl-10 text-sm" placeholder="Name, category or location" />
             </label>
             <NativeSelect aria-label="Listing status" className="w-auto bg-white" value={scope} onChange={e => setScope(e.target.value)}>
               <option value="all">All listings</option>
@@ -140,7 +140,7 @@ export function OwnerResources({ resources }: { resources: Resource[] }) {
           {!visible.length && <EmptyState icon={Search} title="No matching resources" description="Try another name or listing status."
             action={<Button variant="outline" onClick={() => { setSearch(''); setScope('all') }}>Clear filters</Button>} />}
           {visible.map((r) => (
-            <article key={r.id} className="surface-panel grid min-w-0 overflow-hidden lg:grid-cols-[minmax(140px,23%)_minmax(0,1fr)]">
+            <article key={r.id} className="surface-panel grid min-w-0 overflow-hidden wrap-anywhere transition-colors focus-within:border-link lg:grid-cols-[minmax(140px,23%)_minmax(0,1fr)]">
               <div className="relative h-36 overflow-hidden bg-surface lg:h-full">
                 <ResourceImage src={r.image} alt="" sizes="(min-width: 1024px) 25vw, 100vw" />
               </div>

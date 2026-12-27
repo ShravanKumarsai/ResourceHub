@@ -1,7 +1,8 @@
 export default function WorkspaceAccessLoading() {
   return (
     <div
-      className="border-line w-full max-w-2xl animate-pulse rounded-2xl border bg-white p-6 shadow-sm sm:p-8"
+      role="status"
+      className="w-full motion-safe:animate-pulse"
       aria-label="Checking workspace access"
     >
       <div className="size-12 rounded-2xl bg-surface" />

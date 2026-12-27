@@ -39,10 +39,10 @@ export function ResetPasswordForm({ email }: { email?: string }) {
   }
 
   return (
-    <div className="w-full max-w-md bg-card py-6 sm:py-10">
+    <div className="w-full">
       <h1 className="text-2xl font-semibold tracking-tight">{complete ? 'Password updated' : 'Set a new password'}</h1>
       {complete ? (
-        <p role="status" className="mt-4 text-sm text-ink-muted">Use your new password the next time you log in.</p>
+        <p role="status" className="mt-4 rounded-lg bg-status-approved-bg p-3 text-sm text-status-approved motion-safe:animate-in motion-safe:fade-in">Use your new password the next time you log in.</p>
       ) : (
         <form className="mt-5 space-y-4" onSubmit={submit}>
           <p className="break-words text-sm text-ink-muted">Signed in as {email}</p>
@@ -60,7 +60,7 @@ export function ResetPasswordForm({ email }: { email?: string }) {
           </ProgressButton>
         </form>
       )}
-      <Link href="/auth/status" className="mt-5 inline-block text-sm font-medium text-teal hover:underline">View account and workspaces</Link>
+      <Link href="/auth/status" className="mt-5 inline-flex min-h-11 items-center text-sm font-medium text-link hover:underline">View account and workspaces</Link>
     </div>
   )
 }

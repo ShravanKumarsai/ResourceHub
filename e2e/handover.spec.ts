@@ -198,3 +198,63 @@ test('a stale checkout stays open with an error and the actual loan can be retur
     await manager.close()
   }
 })
+
+// Exercise the real layouts and policies against the disposable Supabase stack.
+// The resource IDs belong to the local fixture only.
+const resource = process.env.RH_TEST_HANDOVER_RESOURCE
+const routes = {
+  student: ['dashboard','explore','explore/' + resource,'bookings','saved','handover','incidents','activity','notifications','profile'],
+  owner: ['dashboard','resources','resources/new','resources/new/import','resources/' + resource,'requests','handover','incidents','activity','notifications','profile'],
+  institution: ['dashboard','','settings','reports','incidents','activity','notifications','profile'],
+}
+
+for (const role of ['student','owner','institution'] as const) {
+  test(role + ' workspace supports navigation, motion preferences and small screens', async ({ page, baseURL }) => {
+    const key = role === 'institution' ? 'ADMIN' : role.toUpperCase()
+    const address = process.env['RH_TEST_' + key + '_EMAIL']
+    const pass = process.env['RH_TEST_' + key + '_PASSWORD']
+    test.skip(!resource || !address || !pass, 'Requires disposable local workspace accounts')
+    expect(new URL(baseURL!).hostname).toBe('127.0.0.1')
+    test.setTimeout(180_000)
+    await page.setViewportSize({ width: 1366, height: 900 })
+    await page.goto(role === 'institution' ? '/institution/login' : '/login', { waitUntil: 'networkidle' })
+    await page.fill('#login-email', address!)
+    await page.fill('#login-password', pass!)
+    await page.locator('button[type=submit]').click()
+    await page.waitForURL('**/' + role + '/dashboard')
+    const main = page.locator('main#main')
+    const rail = page.getByRole('navigation', { name: 'Main', exact: true })
+    await expect(rail.locator('[aria-current=page]')).toHaveCSS('background-color','rgb(255, 114, 30)')
+    await expect(main.locator('h1').first()).toHaveCSS('animation-name','workspace-heading')
+    await page.getByRole('button', { name: 'Collapse sidebar' }).click()
+    await page.getByRole('button', { name: 'Expand sidebar' }).click()
+    await page.keyboard.press('Control+k')
+    await expect(page.getByRole('dialog', {name:'Search workspace'})).toBeVisible()
+    await page.keyboard.press('Escape')
+    await page.emulateMedia({ reducedMotion: 'reduce' })
+    await expect(main.locator('h1').first()).toHaveCSS('animation-name','none')
+    await page.setViewportSize({ width: 320, height: 730 })
+    await page.getByRole('button', {name:'Open navigation'}).click()
+    await expect(rail).toBeVisible()
+    await page.getByRole('button', {name:'Close navigation'}).click()
+    await expect(rail).toBeHidden()
+    for (const slug of routes[role]) {
+      const path = '/' + role + (slug ? '/' + slug : '')
+      await test.step(path, async () => {
+        const response = await page.goto(path)
+        expect(response?.ok()).toBe(true)
+        expect(new URL(page.url()).pathname).toBe(path)
+        await expect(main.locator('h1').first()).toBeVisible()
+        await page.evaluate(() => document.fonts.ready)
+        for (const width of [320, 820, 1366]) {
+          await page.setViewportSize({width, height:800})
+          await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth),
+            { timeout: 2500, message: path + ' at ' + width }).toBeLessThanOrEqual(width)
+        }
+      })
+    }
+    await page.getByRole('button',{ name:'Account and workspaces' }).click()
+    await page.getByRole('menuitem',{ name:'Log out' }).click()
+    await page.waitForURL('**/login')
+  })
+}

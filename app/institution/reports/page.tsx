@@ -1,7 +1,9 @@
+import { OperationsSummary } from '@/components/dashboard/operations-summary'
+import { buttonVariants } from '@/components/ui/button'
 import { reportTimestamp } from '@/lib/institution/report'
 import type { Metadata } from 'next'
 import { RouteLink as Link } from '@/components/ui/route-link'
-import { ArrowLeft, Download } from 'lucide-react'
+import { ArrowLeft, Download, CalendarDays, Clock3, CircleCheck, CircleX, ShieldAlert } from 'lucide-react'
 import { institutionReport } from '@/lib/institution/report-queries'
 
 export const metadata: Metadata = { title: 'Institution reports' }
@@ -24,11 +26,11 @@ export default async function Reports({ searchParams }: {
 
   const { window, total, rows, assets, delivery } = report
   const metrics = [
-    ['Bookings', total.bookings, 'All statuses'],
-    ['Reserved hours', total.hours.toFixed(1), 'Approved, in use and completed'],
-    ['Completion rate', percent(total.completed, total.bookings), total.completed + ' completed'],
-    ['Cancellation rate', percent(total.cancelled, total.bookings), total.cancelled + ' cancelled'],
-    ['Incidents', total.incidents, total.unresolved + ' still open'],
+    { label: 'Bookings', value: total.bookings, detail: 'All statuses', icon: CalendarDays },
+    { label: 'Reserved hours', value: total.hours.toFixed(1), detail: 'Approved, in use and completed', icon: Clock3 },
+    { label: 'Completion rate', value: percent(total.completed, total.bookings), detail: total.completed + ' completed', icon: CircleCheck },
+    { label: 'Cancellation rate', value: percent(total.cancelled, total.bookings), detail: total.cancelled + ' cancelled', icon: CircleX },
+    { label: 'Incidents', value: total.incidents, detail: total.unresolved + ' still open', icon: ShieldAlert },
   ]
   return (
     <div className="min-w-0 space-y-6">
@@ -39,14 +41,14 @@ export default async function Reports({ searchParams }: {
           <h1 className="mt-1 text-3xl font-semibold tracking-tight">Equipment usage</h1>
         </div>
         <a href={'/institution/reports/download?days=' + window.days} download
-          className="inline-flex min-h-11 items-center gap-2 rounded-full bg-navy px-5 text-sm font-medium text-white hover:bg-teal">
+          className={buttonVariants()}>
           <Download size={16} aria-hidden /> Download CSV
         </a>
       </header>
-      <nav aria-label="Reporting period" className="flex flex-wrap gap-2">
+      <nav aria-label="Reporting period" className="inline-grid max-w-full grid-cols-3 rounded-xl bg-surface p-1">
         {[7, 30, 90].map(days => <Link key={days} href={'/institution/reports?days=' + days} prefetch={false}
           aria-current={days === window.days ? 'page' : undefined}
-          className="inline-flex min-h-11 items-center rounded-full border border-line px-4 text-sm font-semibold hover:bg-teal-soft aria-[current=page]:bg-teal aria-[current=page]:text-white">
+          className="inline-flex min-h-11 items-center justify-center rounded-lg px-2 text-sm font-semibold transition-colors hover:bg-teal-soft aria-[current=page]:bg-navy aria-[current=page]:text-white sm:px-5">
           {days} days
         </Link>)}
       </nav>
@@ -54,13 +56,7 @@ export default async function Reports({ searchParams }: {
         {reportTimestamp(window.from).slice(0, 10)} through {reportTimestamp(window.until).slice(0, 16)} IST.
         Includes overlapping bookings and incidents filed during this period. Durations stop at the period boundaries. Rates use all included bookings.
       </p>
-      <dl className="grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
-        {metrics.map(([label, value, detail]) => <div key={label} className="surface-panel p-4">
-          <dt className="text-sm text-ink-muted">{label}</dt>
-          <dd className="my-2 text-3xl font-semibold tabular-nums">{value}</dd>
-          <dd className="text-xs text-ink-muted">{detail}</dd>
-        </div>)}
-      </dl>
+      <OperationsSummary key={window.days} label="Usage summary" items={metrics} />
       <section className="surface-panel p-5">
         <h2 className="text-lg font-semibold">Activity by resource</h2>
         <p className="my-2 text-sm text-ink-muted">Reserved hours reflect scheduled time. Restricted resources are grouped together.</p>
@@ -72,7 +68,7 @@ export default async function Reports({ searchParams }: {
                   <th scope="col" key={title} className="px-3 py-4 font-medium first:pl-0 first:text-left">{title}</th>)}
               </tr></thead>
               <tbody>{rows.map((row, i) =>
-                <tr key={i} className="border-t border-line">
+                <tr key={i} className="border-t border-line transition-colors hover:bg-teal-soft">
                   <th scope="row" className="min-w-40 max-w-72 py-4 pr-4 text-left font-medium wrap-anywhere">
                     {row.name}<span className="block text-xs font-normal text-ink-muted">{row.location}</span>
                   </th>
@@ -95,7 +91,7 @@ export default async function Reports({ searchParams }: {
             <table className="w-full text-right text-sm tabular-nums">
               <thead><tr>{['Resource','Use (h)','Serviceable (h)','Utilization','Repair (h)','Inspection (min)','Uncollected','Wait (min)','Expired requests','Claim rate','Auto moves'].map(title =>
                 <th key={title} className="min-w-24 px-3 py-4 font-medium first:pl-0 first:text-left" scope="col">{title}</th>)}</tr></thead>
-              <tbody>{assets.map(asset => <tr key={asset.id} className="border-t border-line">
+              <tbody>{assets.map(asset => <tr key={asset.id} className="border-t border-line transition-colors hover:bg-teal-soft">
                 <th scope="row" className="min-w-40 py-4 pr-4 text-left font-medium wrap-anywhere">{asset.name}
                   <span className="block text-xs text-ink-muted">{asset.location}</span>
                 </th>

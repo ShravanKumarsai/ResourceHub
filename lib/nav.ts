@@ -3,6 +3,7 @@ import {
   ArrowLeftRight,
   Bookmark,
   Building2,
+  ChartColumn,
   CalendarCheck,
   ClipboardList,
   FlaskConical,
@@ -92,6 +93,7 @@ export const NAV: Record<Role, NavGroup[]> = {
       items: [
         { href: '/institution/incidents', label: 'Incidents', icon: ShieldAlert },
         { href: '/institution/activity', label: 'Activity history', icon: Activity },
+        { href: '/institution/reports', label: 'Reports', icon: ChartColumn },
         { href: '/institution/settings', label: 'Booking rules', icon: Settings2 },
       ],
     },

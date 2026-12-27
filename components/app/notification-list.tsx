@@ -220,7 +220,7 @@ export function NotificationList({
         <div role="group" aria-label="Filter messages" className="relative flex rounded-full bg-muted p-1">
           <span
             aria-hidden
-            className={`absolute inset-y-1 left-1 w-18 rounded-full bg-card shadow-sm motion-safe:transition-transform motion-safe:duration-200 ${unreadOnly ? 'translate-x-full' : ''}`}
+            className={`absolute inset-y-1 left-1 w-18 rounded-full bg-navy shadow-sm motion-safe:transition-transform motion-safe:duration-200 ${unreadOnly ? 'translate-x-full' : ''}`}
           />
           {['All', 'Unread'].map((label, index) => (
             <button
@@ -228,7 +228,7 @@ export function NotificationList({
               type="button"
               aria-pressed={unreadOnly === (index === 1)}
               onClick={() => setUnreadOnly(index === 1)}
-              className="relative h-8 w-18 cursor-pointer rounded-full text-sm text-muted-foreground aria-pressed:font-medium aria-pressed:text-foreground"
+              className="relative min-h-10 w-18 cursor-pointer rounded-full text-sm text-muted-foreground aria-pressed:font-medium aria-pressed:text-white"
             >
               {label}
             </button>
@@ -251,7 +251,7 @@ export function NotificationList({
             >
               <span
                 aria-hidden
-                className={`mt-1.5 size-2 shrink-0 rounded-full bg-primary transition-transform ${unread ? '' : 'scale-0'}`}
+                className={`mt-1.5 size-2 shrink-0 rounded-full bg-action transition-transform ${unread ? '' : 'scale-0'}`}
               />
               <div className="min-w-0 flex-1 [overflow-wrap:anywhere]">
                 <h3 className="text-sm font-semibold">

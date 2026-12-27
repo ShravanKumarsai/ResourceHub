@@ -1,5 +1,5 @@
 import Link from 'next/link'
-import { ArrowRight, BookOpen, Search, Wifi, Wrench } from 'lucide-react'
+import { ArrowRight, BookOpen, ChevronDown, Languages, Search, Wifi, Wrench } from 'lucide-react'
 import { LogoMark } from '@/components/brand-logo'
 import { buttonVariants } from '@/components/ui/button'
 import { REQUEST_STATUS } from '@/lib/resources/catalogue'
@@ -52,40 +52,42 @@ export async function CompactCatalogue({ lang, searchParams }: CompactProps & { 
   const alternative = (hi ? '/lite' : '/hi') + '?' + catalogueQuery(filters)
   const currency = new Intl.NumberFormat(hi ? 'hi-IN' : 'en-IN', { style: 'currency', currency: 'INR', minimumFractionDigits: 0 })
   return (
-    <div lang={lang} className="mx-auto max-w-4xl px-4 pb-14 sm:px-6">
+    <div lang={lang} className="min-h-dvh bg-canvas pb-14">
       <a href="#results" className="sr-only focus:not-sr-only">{hi ? 'नतीजों पर जाएँ' : 'Skip to results'}</a>
-      <header className="flex flex-wrap items-center justify-between gap-3 border-b border-line py-4">
-        <Link href="/" prefetch={false} className="inline-flex items-center gap-2 text-xl font-semibold tracking-tight">
-          <LogoMark className="size-7" />ResourceHub
-        </Link>
-        <Link className="inline-flex min-h-11 items-center font-medium text-teal underline underline-offset-4"
-          prefetch={false} lang={hi ? 'en' : 'hi'} href={alternative}>
-          {hi ? 'English' : 'हिन्दी'}
-        </Link>
+      <header className="bg-navy text-white [&_:focus-visible]:outline-action">
+        <div className="mx-auto flex max-w-4xl flex-wrap items-center justify-between gap-2 px-4 py-2.5 sm:px-6">
+          <Link href="/" prefetch={false} className="inline-flex min-h-11 items-center gap-2 text-xl font-bold tracking-[-.06em]">
+            <LogoMark className="size-8" />ResourceHub
+          </Link>
+          <Link className="inline-flex min-h-11 items-center gap-2 rounded-lg px-2 font-medium hover:bg-white/10 motion-safe:transition-colors"
+            prefetch={false} lang={hi ? 'en' : 'hi'} href={alternative}>
+            <Languages size={17} aria-hidden className="text-emphasis" />{hi ? 'English' : 'हिन्दी'}
+          </Link>
+        </div>
       </header>
-      <main>
-        <section className="mt-7 rounded-3xl bg-navy p-5 text-white sm:p-8">
-          <p className="flex items-center gap-2 text-sm text-emerald-200"><Wifi size={16} aria-hidden />
+      <main className="mx-auto max-w-4xl px-4 sm:px-6">
+        <section className="mt-6 rounded-2xl bg-navy p-5 text-white sm:p-8">
+          <p className="flex items-center gap-2 text-sm text-emphasis"><Wifi size={16} aria-hidden />
             {hi ? 'कम डेटा में खोजें' : 'Low-data catalogue'}</p>
-          <h1 className="my-4 text-white text-3xl leading-snug font-semibold sm:text-4xl">
+          <h1 className="my-4 text-white text-3xl leading-snug font-semibold motion-safe:animate-in motion-safe:fade-in motion-safe:slide-in-from-bottom-1 motion-safe:duration-200 sm:text-4xl">
             {hi ? 'प्रयोगशाला के उपकरण खोजें' : 'Find lab equipment'}
           </h1>
           <form action={path} method="get" role="search" className="grid gap-3 sm:grid-cols-[1fr_auto_auto]">
             <input type="search" name="q" defaultValue={filters.q} maxLength={QUERY_LIMIT}
-              className="h-12 min-w-0 rounded-xl bg-white px-4 text-ink placeholder:text-ink-muted focus-visible:outline-white"
+              className="h-12 min-w-0 rounded-xl bg-white px-4 text-ink placeholder:text-ink-muted focus-visible:outline-action"
               aria-label={hi ? 'उपकरण या संस्थान' : 'Equipment or institution'}
               placeholder={hi ? 'उपकरण या संस्थान' : 'Equipment or institution'} />
             <select name="cost" defaultValue={filters.cost} aria-label={hi ? 'शुल्क' : 'Cost'}
-              className="h-12 rounded-xl bg-white px-3 text-ink focus-visible:outline-white">
+              className="h-12 rounded-xl bg-white px-3 text-ink focus-visible:outline-action">
               <option value="any">{hi ? 'सभी शुल्क' : 'Any cost'}</option>
               <option value="free">{hi ? 'निःशुल्क' : 'No charge'}</option>
               <option value="paid">{hi ? 'सशुल्क' : 'Paid'}</option>
             </select>
-            <button className="inline-flex h-12 items-center justify-center gap-2 rounded-xl bg-action px-5 font-semibold text-navy focus-visible:outline-white">
+            <button className="inline-flex h-12 items-center justify-center gap-2 rounded-xl bg-action px-5 font-semibold text-navy hover:bg-action-hover focus-visible:outline-white motion-safe:transition-[background-color,scale] motion-safe:active:scale-[.975]">
               <Search size={18} aria-hidden/>{hi ? 'खोजें' : 'Search'}
             </button>
           </form>
-          <a href="#guide" className="mt-3 inline-flex min-h-11 items-center gap-2 underline underline-offset-4 hover:text-emerald-200 focus-visible:outline-white">
+          <a href="#guide" className="mt-3 inline-flex min-h-11 items-center gap-2 underline underline-offset-4 hover:text-emphasis focus-visible:outline-action">
             <BookOpen size={18} aria-hidden />{hi ? 'बुकिंग कैसे करें' : 'How to book'}
           </a>
         </section>
@@ -108,13 +110,13 @@ export async function CompactCatalogue({ lang, searchParams }: CompactProps & { 
             <p className="mt-4">{hi ? 'कोई उपकरण नहीं मिला। दूसरा नाम आज़माएँ।' : 'No matching equipment. Try a different name.'}</p>
           ) : (
             <>
-              <ul className="mt-4 divide-y divide-line border-y border-line">
+              <ul className="surface-panel mt-4 divide-y divide-line">
                 {result.resources.map(r => (
                   <li key={r.id}>
-                    <Link prefetch={false} href={'/resources/' + r.id+'?mode='+path.slice(1)+'&from='+encodeURIComponent(catalogueQuery(filters))} className="block py-5 hover:text-teal">
+                    <Link prefetch={false} href={'/resources/' + r.id+'?mode='+path.slice(1)+'&from='+encodeURIComponent(catalogueQuery(filters))} className="group block rounded-xl px-4 py-5 hover:bg-teal-soft motion-safe:transition-colors">
                       <div className="flex items-center justify-between gap-3">
                         <h3 className="text-lg font-semibold wrap-anywhere" lang="en">{r.name}</h3>
-                        <ArrowRight size={18} className="shrink-0 text-teal" aria-hidden/>
+                        <ArrowRight size={18} className="shrink-0 text-link motion-safe:transition-transform motion-safe:group-hover:translate-x-1" aria-hidden/>
                       </div>
                       <p className="mt-1 text-sm wrap-anywhere text-ink-muted" lang="en">{r.institution} · {r.location}</p>
                       <p className="mt-2 text-sm font-medium leading-6">
@@ -137,16 +139,18 @@ export async function CompactCatalogue({ lang, searchParams }: CompactProps & { 
             </>
           )}
         </section>
-        <section id="guide" className="mt-8 scroll-mt-5 rounded-2xl bg-surface p-5 sm:p-7">
+        <section id="guide" className="surface-panel mt-8 scroll-mt-5 p-5 sm:p-7">
           <h2 className="text-xl font-semibold">{hi ? 'बुकिंग कैसे करें' : 'How to book'}</h2>
-          <ol className="mt-4 list-decimal space-y-3 pl-5 leading-7">
+          <ol className="mt-4 list-decimal space-y-3 pl-5 leading-7 marker:font-bold marker:text-link">
             {steps[lang].map(step => <li key={step} className="pl-2">{step}</li>)}
           </ol>
           <Link href="/login" prefetch={false} className={buttonVariants({className:'mt-5'})}>{hi ? 'लॉग इन करें' : 'Log in'}</Link>
         </section>
-        <details className="mt-6 rounded-xl border border-line px-5">
-          <summary className="cursor-pointer py-4 font-medium">{hi ? 'होम स्क्रीन पर जोड़ें' : 'Add ResourceHub to your home screen'}</summary>
-          <p className="pb-5 leading-7 text-ink-muted">{hi
+        <details className="group mt-6 rounded-xl border border-line bg-white px-5">
+          <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between gap-2 py-4 font-medium [&::-webkit-details-marker]:hidden">{hi ? 'होम स्क्रीन पर जोड़ें' : 'Add ResourceHub to your home screen'}
+            <ChevronDown aria-hidden className="size-4 shrink-0 text-link group-open:rotate-180 motion-safe:transition-transform" />
+          </summary>
+          <p className="pb-5 leading-7 text-ink-muted motion-safe:animate-in motion-safe:fade-in motion-safe:slide-in-from-top-1 motion-safe:duration-150">{hi
             ? 'ब्राउज़र मेनू से ऐप इंस्टॉल करें या होम स्क्रीन पर जोड़ें चुनें। iPhone पर Safari के शेयर मेनू से होम स्क्रीन पर जोड़ें चुनें। बुकिंग के लिए इंटरनेट आवश्यक है।'
             : 'In a supported browser, choose Install app or Add to Home Screen. On iPhone, open Safari’s Share menu and choose Add to Home Screen. Bookings require a connection.'}</p>
         </details>

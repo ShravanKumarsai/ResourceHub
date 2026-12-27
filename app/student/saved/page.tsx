@@ -1,6 +1,6 @@
 import type { Metadata } from 'next'
 import { RouteLink as Link } from '@/components/ui/route-link'
-import { Bookmark } from 'lucide-react'
+import { Bookmark, ListChecks } from 'lucide-react'
 import { EmptyState, PageHeader } from '@/components/page-header'
 import { ResourceCard } from '@/components/resource-card'
 import { buttonVariants } from '@/components/ui/button'
@@ -22,7 +22,7 @@ export default async function SavedResourcesPage() {
           </Link>
         }
       />
-      <Link className="inline-flex min-h-11 items-center text-sm font-semibold text-teal underline" href="/explore/compare">Open project shortlists</Link>
+      <Link className="inline-flex min-h-11 items-center gap-2 rounded-lg bg-teal-soft px-3 text-sm font-semibold text-link transition-colors hover:bg-navy hover:text-white" href="/explore/compare"><ListChecks size={17} aria-hidden />Open project shortlists</Link>
       {resources.length ? (
         <div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-3">
           {resources.map((resource) => (

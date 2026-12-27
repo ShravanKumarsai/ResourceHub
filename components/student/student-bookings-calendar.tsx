@@ -1,6 +1,7 @@
 'use client'
 
 import { useState } from 'react'
+import { CalendarSync } from 'lucide-react'
 import { toast } from 'sonner'
 import { createClient } from '@/lib/supabase/client'
 import { calendarFile, calendarLinks, type CalendarEvent } from '@/app/bookings/calendar'
@@ -51,14 +52,14 @@ export function CalendarFeed() {
     finally { setBusy(false) }
   }
   return <Dialog onOpenChange={open => { if (!open) setUrl('') }}>
-    <DialogTrigger render={<Button variant="outline" />}>Calendar sync</DialogTrigger>
+    <DialogTrigger render={<Button variant="outline" />}><CalendarSync aria-hidden /> Calendar sync</DialogTrigger>
     <DialogContent>
       <DialogHeader>
         <DialogTitle>Private calendar subscription</DialogTitle>
         <DialogDescription>Anyone with this link can read equipment names, dates, cancellations and booking IDs. Never share it. Creating a new link disables the previous one.</DialogDescription>
       </DialogHeader>
       <p className="text-sm">Choose Subscribe from URL in your calendar and paste the link. Refreshes may take hours. Revoking stops future updates. Remove any saved copies separately.</p>
-      {url && <label className="grid min-w-0 gap-2 text-sm">Copy now. This link is shown only once.
+      {url && <label className="grid min-w-0 gap-2 rounded-lg bg-teal-soft p-3 text-sm motion-safe:animate-in motion-safe:fade-in duration-150">Copy now. This link is shown only once.
         <input className="min-w-0 rounded-lg border p-2" readOnly value={url} onFocus={e => e.target.select()} />
       </label>}
       <Button disabled={busy} onClick={() => update(true)}>Create new private link</Button>

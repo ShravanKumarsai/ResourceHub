@@ -4,7 +4,7 @@ export function WorkspaceDemoNotice() {
   return (
     <aside
       role="status"
-      className="container-page mx-auto mt-4 mb-6 flex max-w-[1440px] items-start gap-3 rounded-xl border border-blue-200 bg-blue-50 p-4 text-blue-950"
+      className="container-page mx-auto mt-4 mb-6 flex max-w-[1440px] items-start gap-3 rounded-xl border border-line bg-teal-soft p-4 text-ink"
     >
       <CircleHelp className="mt-0.5 size-5 shrink-0" aria-hidden="true" />
       <p className="text-xs leading-5">

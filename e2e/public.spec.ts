@@ -154,3 +154,17 @@ test('Landing search keeps an IST session through keyboard edits and catalogue n
   expect(params.get('date')).toBe(date)
   expect(params.get('minutes')).toBe('120')
 })
+
+test('Role selection works with a keyboard and keeps the account form on screen', async ({page}) => {
+  await page.setViewportSize({width:320,height:720})
+  await page.goto('/register',{waitUntil:'networkidle'})
+  const student = page.getByRole('radio',{ name:/Book a resource/i })
+  const manager = page.getByRole('radio',{ name:/Manage resources/i })
+  await student.focus()
+  await student.press('ArrowRight')
+  await expect(manager).toBeChecked()
+  await expect(student).not.toBeChecked()
+  await manager.press('ArrowLeft')
+  await expect(student).toBeChecked()
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBe(320)
+})

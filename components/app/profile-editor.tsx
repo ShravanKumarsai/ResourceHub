@@ -84,10 +84,10 @@ export function ProfileEditor({
         <section className="surface-panel overflow-hidden">
           <div className="bg-navy p-5 text-white">
             <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-              <div className="flex items-center gap-4">
+              <div className="flex min-w-0 items-center gap-4 wrap-anywhere">
                 <Avatar
                   initials={getInitials(displayName)}
-                  className="size-14 border border-white/20 bg-white/10 text-base text-white shadow-inner"
+                  className="size-14 border border-white/20 bg-action text-base text-ink shadow-inner"
                 />
                 <div>
                   <p className="text-xs font-medium uppercase tracking-[0.12em] text-white/75">{roleLabel}</p>
@@ -111,9 +111,9 @@ export function ProfileEditor({
           <div className="p-5">
             <div className="grid gap-3 md:grid-cols-3">
               {statCards.map((stat) => (
-                <div key={stat.label} className="rounded-2xl border border-line bg-surface/60 p-3.5">
+                <div key={stat.label} className="min-w-0 rounded-xl border border-line bg-canvas p-3.5 wrap-anywhere">
                   <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-ink-muted">{stat.label}</p>
-                  <p className="mt-2 truncate text-2xl font-semibold tracking-tight text-ink">{stat.value}</p>
+                  <p className="mt-2 text-2xl font-semibold tracking-tight text-ink">{stat.value}</p>
                   <p className="mt-1 text-[12px] text-ink-muted">{stat.hint}</p>
                 </div>
               ))}
@@ -232,7 +232,7 @@ export function ProfileEditor({
 
             <div className="mt-4 space-y-3">
               {memberSummary.map((item) => (
-                <div key={item.label} className="flex items-center justify-between gap-3 rounded-xl border border-line bg-surface/50 px-3 py-2.5">
+                <div key={item.label} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-line bg-surface/50 px-3 py-2.5">
                   <span className="text-sm text-ink-muted">{item.label}</span>
                   <span className="text-right text-sm font-medium text-ink">{item.value}</span>
                 </div>
@@ -271,21 +271,21 @@ export function ProfileEditor({
             </div>
 
             <div className="mt-4 space-y-3">
-              <div className="flex items-center justify-between gap-3 rounded-xl border border-line bg-surface/50 px-3 py-2.5">
+              <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-line bg-surface/50 px-3 py-2.5">
                 <div className="flex items-center gap-2 text-sm text-ink">
                   <Mail className="size-4 text-ink-muted" aria-hidden="true" />
                   Email address
                 </div>
                 <span className="truncate text-xs text-ink-muted">{userEmail}</span>
               </div>
-              <div className="flex items-center justify-between gap-3 rounded-xl border border-line bg-surface/50 px-3 py-2.5">
+              <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-line bg-surface/50 px-3 py-2.5">
                 <div className="flex items-center gap-2 text-sm text-ink">
                   <Building2 className="size-4 text-ink-muted" aria-hidden="true" />
                   Institution
                 </div>
                 <span className="truncate text-xs text-ink-muted">{institutionName}</span>
               </div>
-              <div className="flex items-center justify-between gap-3 rounded-xl border border-line bg-surface/50 px-3 py-2.5">
+              <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-line bg-surface/50 px-3 py-2.5">
                 <div className="flex items-center gap-2 text-sm text-ink">
                   <UserRound className="size-4 text-ink-muted" aria-hidden="true" />
                   Account status
@@ -294,7 +294,7 @@ export function ProfileEditor({
                   {isVerified ? 'Verified' : 'Pending'}
                 </span>
               </div>
-              <div className="flex items-center justify-between gap-3 rounded-xl border border-line bg-surface/50 px-3 py-2.5">
+              <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-line bg-surface/50 px-3 py-2.5">
                 <div className="flex items-center gap-2 text-sm text-ink">
                   <BriefcaseBusiness className="size-4 text-ink-muted" aria-hidden="true" />
                   Preferences

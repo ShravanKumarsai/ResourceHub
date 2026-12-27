@@ -19,12 +19,12 @@ export default async function ComparePage({
   const items = ids.length ? await getPublicShortlist(ids, await createClient()) : []
   return (
     <div className="container-page space-y-6 py-8 lg:py-12">
-      <Link href="/explore" className="text-teal inline-flex min-h-11 items-center gap-2 text-sm font-medium hover:underline">
-        <ArrowLeft className="size-4" aria-hidden /> Explore all resources
+      <Link href="/explore" className="group inline-flex min-h-11 text-link items-center gap-2 text-sm font-medium hover:underline">
+        <ArrowLeft className="size-4 motion-safe:transition-transform motion-safe:group-hover:-translate-x-1" aria-hidden /> Explore all resources
       </Link>
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div className="max-w-2xl">
-          <h1 className="text-3xl font-semibold tracking-tight sm:text-4xl">Research shortlist</h1>
+          <h1 className="text-[32px] leading-[1.12] font-semibold tracking-[-.05em] sm:text-[44px]">Research shortlist</h1>
           <p className="text-ink-muted mt-3 text-sm leading-6">
             Compare public equipment listings across institutions. Each lab sets its own booking, training and safety rules.
           </p>
@@ -38,7 +38,7 @@ export default async function ComparePage({
       )}
       <ProjectLists ids={items.map(item => item.id)} />
       {items.length ? <ComparisonTable items={items} /> : (
-        <p className="text-ink-muted text-sm">
+        <p className="rounded-xl border border-dashed border-input bg-canvas p-5 text-sm leading-6 text-ink-muted motion-safe:animate-in motion-safe:fade-in">
           To start a shortlist, select Compare on one to four resource cards in the catalogue.
         </p>
       )}

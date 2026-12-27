@@ -3,6 +3,7 @@
 import { RouteLink as Link } from '@/components/ui/route-link'
 import { useEffect, useState } from 'react'
 import { toast } from 'sonner'
+import { BriefcaseBusiness, GraduationCap } from 'lucide-react'
 import { ProgressButton } from '@/components/app/action-progress'
 import { authHref, saveIntent, type BookingIntent } from '@/lib/auth/intent'
 import { campusName } from '@/lib/auth/campus'
@@ -11,6 +12,11 @@ import { Input } from '@/components/ui/input'
 import { NativeSelect } from '@/components/ui/native-select'
 import { createClient } from '@/lib/supabase/client'
 import { logSupabaseError } from '@/lib/supabase/dev-error'
+
+const roles = [
+  { value: 'student', label: 'Book a resource', description: 'Student / Researcher', icon: GraduationCap },
+  { value: 'resource_owner', label: 'Manage resources', description: 'Equipment manager', icon: BriefcaseBusiness },
+] as const
 
 interface InstitutionOption {
   id: string
@@ -145,32 +151,31 @@ export function RegisterForm({ intent }: { intent?: BookingIntent }) {
     ) : null
 
   return (
-    <div className="w-full max-w-xl overflow-hidden bg-card py-6 sm:py-10">
-      <h1 className="text-[30px] leading-tight font-semibold tracking-[-.05em] sm:text-[36px]">Create your account</h1>
+    <div className="w-full">
+      <h1 className="text-[30px] leading-tight font-semibold motion-safe:animate-in motion-safe:fade-in motion-safe:slide-in-from-bottom-1 motion-safe:duration-200 sm:text-[36px]">Create your account</h1>
       <p className="text-ink-muted mt-2 text-sm leading-6 sm:text-[15px]">
         Verify your email, then wait for your campus administrator to approve access. Manager requests need separate approval.
       </p>
 
       <form onSubmit={onSubmit} noValidate className="mt-6 space-y-5">
+        <fieldset disabled={isSubmitting} className="min-w-0">
+          <legend className="mb-2 text-sm font-medium">What do you want to do?</legend>
+          <div className="grid gap-2 sm:grid-cols-2">
+            {roles.map(({ value, label, description, icon: Icon }) => (
+              <label key={value} className="group flex cursor-pointer items-center gap-3 rounded-xl border border-line p-3 hover:border-link has-checked:border-link has-checked:bg-teal-soft has-focus-visible:ring-2 has-focus-visible:ring-link has-focus-visible:ring-offset-2 motion-safe:transition-colors">
+                <Icon className="size-5 shrink-0 text-ink-muted group-has-checked:text-link motion-safe:transition-transform motion-safe:group-has-checked:scale-110" aria-hidden />
+                <span className="min-w-0 flex-1">
+                  <span className="block text-sm font-semibold">{label}</span>
+                  <span className="block text-xs leading-5 text-ink-muted">{description}</span>
+                </span>
+                <input type="radio" name="requested_role" value={value} checked={requestedRole === value}
+                  onChange={() => setRequestedRole(value)} className="size-4 shrink-0 accent-link" />
+              </label>
+            ))}
+          </div>
+        </fieldset>
         <div>
-          <label htmlFor="reg-role" className="mb-1.5 block text-[13px] font-medium">
-            What do you want to do?
-          </label>
-          <NativeSelect
-            id="reg-role"
-            value={requestedRole}
-            onChange={(event) =>
-              setRequestedRole(event.target.value as 'student' | 'resource_owner')
-            }
-            disabled={isSubmitting}
-            required
-          >
-            <option value="student">Book a resource · Student / Researcher</option>
-            <option value="resource_owner">Manage resources · Equipment manager</option>
-          </NativeSelect>
-        </div>
-        <div>
-          <label htmlFor="reg-name" className="mb-1.5 block text-[13px] font-medium">
+          <label htmlFor="reg-name" className="mb-1.5 block text-sm font-medium">
             Full name
           </label>
           <Input
@@ -187,7 +192,7 @@ export function RegisterForm({ intent }: { intent?: BookingIntent }) {
           {fieldError('name')}
         </div>
         <div>
-          <label htmlFor="reg-email" className="mb-1.5 block text-[13px] font-medium">
+          <label htmlFor="reg-email" className="mb-1.5 block text-sm font-medium">
             Institutional email
           </label>
           <Input
@@ -206,11 +211,12 @@ export function RegisterForm({ intent }: { intent?: BookingIntent }) {
           {fieldError('email')}
         </div>
         <div>
-          <label htmlFor="reg-institution" className="mb-1.5 block text-[13px] font-medium">
+          <label htmlFor="reg-institution" className="mb-1.5 block text-sm font-medium">
             Institution
           </label>
           <NativeSelect
             id="reg-institution"
+            className="h-11"
             value={institutionId}
             onChange={(e) => setInstitutionId(e.target.value)}
             disabled={isLoadingInstitutions || institutions.length === 0}
@@ -229,7 +235,7 @@ export function RegisterForm({ intent }: { intent?: BookingIntent }) {
           <p className="mt-1.5 text-xs text-ink-muted">Campus missing or unnamed? Check with your department office before submitting.</p>
         </div>
         <div>
-          <label htmlFor="reg-password" className="mb-1.5 block text-[13px] font-medium">
+          <label htmlFor="reg-password" className="mb-1.5 block text-sm font-medium">
             Password
           </label>
           <Input
@@ -253,7 +259,7 @@ export function RegisterForm({ intent }: { intent?: BookingIntent }) {
           </p>
         ) : null}
         {success ? (
-          <p role="status" className="rounded-lg bg-surface px-3 py-2 text-[13px]">
+          <p role="status" className="rounded-lg bg-status-approved-bg px-3 py-2 text-sm leading-6 text-status-approved motion-safe:animate-in motion-safe:fade-in">
             {success}
           </p>
         ) : null}
@@ -268,9 +274,9 @@ export function RegisterForm({ intent }: { intent?: BookingIntent }) {
         </ProgressButton>
       </form>
 
-      <p className="text-ink-muted mt-6 text-center text-sm">
+      <p className="mt-5 border-t border-line-muted pt-3 text-center text-sm text-ink-muted">
         Already registered?{' '}
-        <Link href={authHref('/login', intent)} className="text-teal font-medium hover:underline">
+        <Link href={authHref('/login', intent)} className="inline-flex min-h-11 items-center font-semibold text-link underline-offset-4 hover:underline">
           Log in
         </Link>
       </p>
