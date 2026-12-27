@@ -42,7 +42,7 @@ export function Categories({ counts }: { counts: [string, number][] }) {
           <BookOpen size={17} aria-hidden /> Equipment guides
           <ChevronDown size={16} aria-hidden className="motion-safe:transition-transform group-aria-expanded:rotate-180" />
         </button>
-        <div id="equipment-guides" hidden={!expanded} className="w-full border-t border-line-muted pt-5">
+        <div id="equipment-guides" hidden={!expanded} className="w-full border-t border-line-muted pt-5 motion-safe:animate-in motion-safe:fade-in motion-safe:slide-in-from-top-1 duration-200">
           <p className="text-sm text-ink-muted">Planning tips for common projects. Check the catalogue for published listings.</p>
           <dl className="mt-4 grid gap-5 pb-3 sm:grid-cols-2 lg:grid-cols-4">
             {guides.map(([label,key,advice])=><div key={key}>
@@ -78,14 +78,19 @@ export function Guide() {
               const Icon = icons[i]
               return <button key={name} aria-pressed={i === step} onClick={() => setStep(i)}
                 className="relative flex flex-col items-center justify-center gap-2 rounded-lg py-3 text-xs font-medium text-ink-muted hover:text-link aria-pressed:text-white motion-safe:transition-colors sm:text-sm lg:flex-row">
-                <Icon size={18} aria-hidden />{name}
+                <Icon size={18} aria-hidden className={i === step ? 'text-emphasis' : undefined} />{name}
               </button>
             })}
           </div>
         </div>
         <div aria-live="polite" aria-atomic="true" className="min-h-44">
           <div key={step} className="motion-safe:animate-in motion-safe:fade-in motion-safe:slide-in-from-bottom-2 duration-200">
-            <p className="eyebrow text-link">Step 0{step + 1} of 04</p>
+            <div className="flex items-center gap-3">
+              <p className="eyebrow">Step {step + 1} of 4</p>
+              <span aria-hidden className="flex gap-1">
+                {steps.map(([name], i) => <span key={name} className={`h-1.5 w-5 rounded-full ${i <= step ? 'bg-action' : 'bg-line'}`} />)}
+              </span>
+            </div>
             <h3 className="mt-2 text-2xl font-semibold tracking-tight">{steps[step][1]}</h3>
             <p className="mt-2 max-w-lg leading-7 text-ink-muted">{steps[step][2]}</p>
           </div>

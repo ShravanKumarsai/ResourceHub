@@ -100,8 +100,8 @@ export function ResourceCard({
   return (
     <article
       className={cn(
-        'border-line relative flex flex-col overflow-hidden rounded-2xl border bg-white shadow-[0_3px_12px_#14233f08]',
-        href && 'transition-[border-color,box-shadow] duration-200 hover:border-teal/50 hover:shadow-[0_8px_24px_#14233f10]',
+        'border-line relative flex flex-col overflow-hidden rounded-2xl border bg-white shadow-[0_3px_12px_#17171508]',
+        href && 'transition-[border-color,box-shadow] duration-200 hover:border-teal/50 hover:shadow-[0_8px_24px_#17171510]',
         className,
       )}
     >

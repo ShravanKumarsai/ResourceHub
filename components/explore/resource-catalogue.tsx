@@ -35,7 +35,7 @@ function FilterGroup({ name, count, children }: { name: string; count: number; c
         {count > 0 && <span className="rounded-md bg-teal-soft px-2 py-0.5 text-xs text-link">{count}<span className="sr-only"> selected</span></span>}
         <ChevronDown className="ml-auto size-4 text-ink-muted motion-safe:transition-transform group-open:rotate-180" aria-hidden />
       </summary>
-      <fieldset className="pb-3">
+      <fieldset className="pb-3 motion-safe:animate-in motion-safe:fade-in motion-safe:slide-in-from-top-1 duration-150">
         <legend className="sr-only">{name}</legend>
         {children}
       </fieldset>

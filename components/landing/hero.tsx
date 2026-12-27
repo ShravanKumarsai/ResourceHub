@@ -1,6 +1,5 @@
 import { RouteLink as Link } from '@/components/ui/route-link'
 import { Suspense } from 'react'
-import '@fontsource/instrument-serif/latin-400-italic.css'
 import { ArrowUpRight, PlayCircle, MapPin, Clock3, Landmark } from 'lucide-react'
 import { CategorySelector, Suggestions } from './inventory'
 import { HeroSearch } from './hero-search'
@@ -18,7 +17,7 @@ async function Spotlight() {
   if (!item) return <Walkthrough />
   const capacity = item.specs.find(s=>/capacity|seats|seating/i.test(s.label))
   return <article className={styles.spotlight}>
-    <div className="relative aspect-[2/1] bg-surface">
+    <div className="relative aspect-[2/1] overflow-hidden bg-surface">
       <ResourceImage src={item.image} alt={item.name} sizes="(max-width: 760px) 95vw, 46vw" priority />
       <div className="absolute top-3 left-3"><AvailabilityBadge availability={item.availability} underRepair={item.underRepair} className="shadow-sm" /></div>
     </div>
@@ -28,7 +27,7 @@ async function Spotlight() {
         <h2 className="mt-1 text-[26px] leading-tight font-semibold text-white sm:text-3xl">
           <Link href={'/resources/'+item.id} className={styles.spotLink}>
             {item.name}<span className="sr-only"> · View details and times</span>
-            <ArrowUpRight size={22} aria-hidden />
+            <span className={styles.spotArrow}><ArrowUpRight size={22} aria-hidden /></span>
           </Link>
         </h2>
       </div>
@@ -60,9 +59,9 @@ export function Hero() {
     <section aria-labelledby="discovery" className={styles.hero}>
       <div className={`container-page ${styles.layout}`}>
         <div className={styles.copy}>
-          <p className={styles.kicker}>Campus resource network</p>
-          <h1 id="discovery" className={styles.headline}>Book spaces<br /><em>&amp; equipment</em><span>.</span></h1>
-          <p className={styles.intro}>Find rooms, labs and tools across campus. Compare rates, check the schedule and request a time.</p>
+          <p className={styles.kicker}>Campus bookings</p>
+          <h1 id="discovery" className={styles.headline}>Book spaces<br /><span>&amp;</span> equipment</h1>
+          <p className={styles.intro}>Find a room, lab or tool on campus. Compare rates and request a time that works for you.</p>
           <HeroSearch
             categoryInput={<Suspense fallback={<span className={styles.category} aria-hidden />}><CategorySelector /></Suspense>}
             suggestions={<div className={styles.shortcuts}>

@@ -48,22 +48,22 @@
   --color-sidebar-border: var(--sidebar-border);
   --color-sidebar-ring: var(--sidebar-ring);
 
-  /* Orange marks primary actions. Blue marks navigation and selection. */
-  --color-action: #ff8847;
-  --color-action-hover: #ff9c60;
-  --color-link: #304fa3;
-  --color-emphasis: #ffbc95;
+  /* Graphite surfaces, orange actions, and darker burnt orange for small links. */
+  --color-action: #ff721e;
+  --color-action-hover: #ff8a40;
+  --color-link: #9c3606;
+  --color-emphasis: #ff944f;
   --color-lime: var(--color-emphasis);
-  --color-navy: #14233f;
-  --color-navy-deep: #0c1931;
+  --color-navy: #171715;
+  --color-navy-deep: #10100f;
   --color-teal: var(--color-link);
-  --color-teal-soft: #eaf0ff;
-  --color-canvas: #f6f8fc;
-  --color-surface: #edf1f8;
-  --color-ink: #14233f;
-  --color-ink-muted: #52627a;
-  --color-line: #d8e0ec;
-  --color-line-muted: #e7ecf4;
+  --color-teal-soft: #ffede0;
+  --color-canvas: #f8f8f5;
+  --color-surface: #efefeb;
+  --color-ink: #171715;
+  --color-ink-muted: #5f5f59;
+  --color-line: #deded9;
+  --color-line-muted: #e8e8e4;
 
   --color-status-pending: #804609;
   --color-status-pending-bg: #fff1d5;
@@ -72,7 +72,7 @@
   --color-status-rejected: #a52738;
   --color-status-rejected-bg: #ffebee;
   --color-status-completed: #47586e;
-  --color-status-completed-bg: #edf1f8;
+  --color-status-completed-bg: #efefeb;
   --color-status-info: #174d99;
   --color-status-info-bg: #e4efff;
   --color-status-maintenance: #654197;
@@ -91,37 +91,37 @@
 :root {
   color-scheme: light;
   --background: #ffffff;
-  --foreground: #14233f;
+  --foreground: #171715;
   --card: #ffffff;
-  --card-foreground: #14233f;
+  --card-foreground: #171715;
   --popover: #ffffff;
-  --popover-foreground: #14233f;
-  --primary: #172c50;
+  --popover-foreground: #171715;
+  --primary: #222220;
   --primary-foreground: #ffffff;
-  --secondary: #edf1f8;
-  --secondary-foreground: #14233f;
-  --muted: #f6f8fc;
-  --muted-foreground: #52627a;
-  --accent: #eaf0ff;
-  --accent-foreground: #14233f;
+  --secondary: #efefeb;
+  --secondary-foreground: #171715;
+  --muted: #f8f8f5;
+  --muted-foreground: #5f5f59;
+  --accent: #ffede0;
+  --accent-foreground: #171715;
   --destructive: #a52738;
-  --border: #d8e0ec;
-  --input: #818da1;
-  --ring: #304fa3;
-  --chart-1: #14233f;
-  --chart-2: #304fa3;
+  --border: #deded9;
+  --input: #878780;
+  --ring: #9c3606;
+  --chart-1: #171715;
+  --chart-2: #9c3606;
   --chart-3: #116046;
   --chart-4: #804609;
   --chart-5: #654197;
   --radius: 0.5rem;
   --sidebar: #ffffff;
-  --sidebar-foreground: #14233f;
-  --sidebar-primary: #14233f;
+  --sidebar-foreground: #171715;
+  --sidebar-primary: #171715;
   --sidebar-primary-foreground: #ffffff;
-  --sidebar-accent: #eaf0ff;
-  --sidebar-accent-foreground: #14233f;
-  --sidebar-border: #d8e0ec;
-  --sidebar-ring: #304fa3;
+  --sidebar-accent: #ffede0;
+  --sidebar-accent-foreground: #171715;
+  --sidebar-border: #deded9;
+  --sidebar-ring: #9c3606;
 }
 
 @layer base {
@@ -145,7 +145,7 @@
     cursor: pointer;
   }
   ::selection {
-    background: #ccdcff;
+    background: #ffc59a;
   }
   :focus-visible {
     outline: 2px solid var(--color-teal);
@@ -165,7 +165,7 @@
     @apply text-ink-muted text-xs;
   }
   .surface-panel {
-    @apply rounded-xl border border-line bg-white shadow-[0_2px_4px_#14233f05,0_6px_18px_#14233f04];
+    @apply rounded-xl border border-line bg-white shadow-[0_2px_4px_#17171505,0_6px_18px_#17171504];
   }
   .soft-divider {
     @apply border-b border-line-muted;
