@@ -40,7 +40,15 @@ export function BookingList<T extends Booking>({
                 >
                   {resourceName}
                 </Link>
-                <BookingStatusBadge status={b.status} />
+                {b.inspectionPending ? (
+                  <Link href={role === 'student' ? '/student/handover' : `/owner/handover?bookingId=${b.id}`} className="rounded-md bg-status-pending-bg px-2 py-1 text-xs font-medium text-status-pending underline">
+                    Return submitted · Awaiting inspection
+                  </Link>
+                ) : b.expired ? (
+                  <span className="rounded-md bg-surface px-2 py-1 text-xs font-medium text-ink-muted">
+                    {b.status === 'pending' ? 'Request expired' : 'Missed collection'}
+                  </span>
+                ) : <BookingStatusBadge status={b.status} />}
               </div>
               <p className="text-ink-muted mt-1 flex flex-wrap items-center gap-x-3 text-[13px]">
                 <span className="inline-flex items-center gap-1.5">

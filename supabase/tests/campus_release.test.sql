@@ -189,6 +189,10 @@ select throws_ok($$select public.record_booking_condition_report('00000000-0000-
 select set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000009601',true);
 select lives_ok($$select public.record_booking_condition_report('00000000-0000-4000-8000-000000009641','check_in','damaged','Cracked the housing at return',array['Returned condition checked'])$$,
  'Report damage at handback');
+select is((public.booking_workspace(false,'completed','active','')->'rows'->0->>'inspectionPending')::boolean,true,
+ 'Submitted returns stay actionable until inspection');
+select is((public.booking_workspace(false,'pending','history','')->'rows'->0->>'expired')::boolean,true,
+ 'Elapsed pending requests show as expired');
 select ok((select under_repair from public.resources where id='00000000-0000-4000-8000-000000009631'), 'An uninspected damage report blocks bookings immediately');
 select set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000009604',true);
 select throws_ok($$select public.record_booking_condition_report('00000000-0000-4000-8000-000000009642','check_out','good','',array['Item condition checked'])$$,

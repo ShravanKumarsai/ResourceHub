@@ -39,7 +39,7 @@ export async function OwnerDashboard() {
           supabase
             .from('bookings')
             .select('id, status, starts_at, ends_at, purpose, resources(name)')
-             .in('status', ['approved', 'pending', 'in_use'])
+            .in('status', ['approved', 'pending', 'in_use'])
             .or(`status.eq.in_use,ends_at.gt.${new Date().toISOString()}`)
             .in('resource_id', resourceIds)
             .order('starts_at', { ascending: true }),

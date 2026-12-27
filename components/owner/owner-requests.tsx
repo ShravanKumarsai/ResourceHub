@@ -266,9 +266,9 @@ export function OwnerRequests({ initial }: { initial: QueuePage | null }) {
   const { rows, resourceNames, page, query, now, paging, refresh, filter, search, setSearch, busy } = useBookingWorkspace(true, initial)
   const { status: statusFilter, period: dateFilter } = query
   const [reviewingId, setReviewingId] = useState<string | null>(null)
-  const pending = rows.filter(b => b.status === 'pending')
-  const decided = rows.filter(b => b.status !== 'pending')
-  const pendingCount = page && (statusFilter === 'all' || statusFilter === 'pending' ? page.counts?.pending ?? 0 : 0)
+  const pending = rows.filter(b => b.status === 'pending' && !b.expired)
+  const decided = rows.filter(b => b.status !== 'pending' || b.expired)
+  const pendingCount = page?.awaitingDecision
   const approvedCount = page && (statusFilter === 'all' || statusFilter === 'approved' ? page.counts?.approved ?? 0 : 0)
   const decisionHistoryCount = page && page.count - (pendingCount ?? 0)
 

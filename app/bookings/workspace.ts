@@ -24,6 +24,7 @@ type Waiting = Database['public']['Functions']['list_my_resource_waiting_list'][
 type Cursor = { id: string; tier: number; key: string; clock: string }
 export type QueuePage = {
   clock: string
+  awaitingDecision: number
   rows: QueueBooking[]
   waiting: Waiting[] | null
   next: Cursor | null

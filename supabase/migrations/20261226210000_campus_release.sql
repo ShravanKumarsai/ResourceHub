@@ -603,17 +603,21 @@ begin
   return result;
 end $$;
 
-create function resourcehub_private.require_decline_reason() returns trigger language plpgsql set search_path='' as $$
+create function resourcehub_private.require_decision_reason() returns trigger language plpgsql set search_path='' as $$
 begin
+  if new.status='approved' and not exists(select from public.bookings x
+    where x.resource_id=new.resource_id and x.status='pending' and x.id<>new.id
+      and x.starts_at<new.ends_at and x.ends_at>new.starts_at
+      and (x.created_at,x.id)<(new.created_at,new.id)) then return new; end if;
   if length(btrim(regexp_replace(coalesce(new.decision_note,''),'[[:space:]]+',' ','g')))<5 then
-    raise exception 'Explain the decline in at least five characters.' using errcode='22023';
+    raise exception 'Explain the decision in at least five characters.' using errcode='22023';
   end if;
   return new;
 end $$;
-revoke all on function resourcehub_private.require_decline_reason() from public,anon,authenticated,service_role;
-create trigger booking_decline_reason before update of status on public.bookings
-  for each row when (new.status='rejected' and old.status<>'rejected')
-  execute function resourcehub_private.require_decline_reason();
+revoke all on function resourcehub_private.require_decision_reason() from public,anon,authenticated,service_role;
+create trigger booking_decision_reason before update of status on public.bookings
+  for each row when (new.status in ('approved','rejected') and old.status='pending')
+  execute function resourcehub_private.require_decision_reason();
 
 create function public.appeal_booking(p_booking_id uuid,p_reason text)
 returns void language plpgsql security definer set search_path='' as $$
@@ -973,7 +977,9 @@ with opts as (
 ), scoped as materialized (
   select b.id,b.status,b.starts_at,b.created_at,
     case
-      when p_manager and b.status='pending' then 0
+      when p_manager and b.status='pending' and b.starts_at>o.at_clock then 0
+      when b.status='completed' and exists(select from public.handover_records h where h.booking_id=b.id
+        and h.checked_in_at is not null and h.return_confirmed_at is null) then 1
       when b.status='in_use' then 1
       when b.status='approved' and b.starts_at<=o.at_clock and b.ends_at>o.at_clock then 2
       when b.status in ('pending','approved') and b.disrupted_at is not null then 3
@@ -1015,6 +1021,8 @@ with opts as (
     'disruptedAt',b.disrupted_at,'replaces',b.replaces_booking_id,'purpose',b.purpose,'status',replace(b.status::text,'_','-'),
     'createdAt',b.created_at,'updatedAt',b.updated_at,'reviewedAt',b.reviewed_at,'decisionNote',b.decision_note,
     'startsAt',b.starts_at,'endsAt',b.ends_at,'history',p.tier=5,
+    'inspectionPending',p.tier=1 and b.status='completed',
+    'expired',p.tier=5 and b.status in ('approved','pending'),
     'appealed', case when not p_manager and b.status='rejected' then exists(select from public.incidents incident
       where incident.booking_id=b.id and incident.reporter_user_id=auth.uid() and incident.title='Booking appeal') end,
     'seriesId', (select s.series_id from resourcehub_private.weekly_receipts s where s.booking_id=b.id),
@@ -1041,6 +1049,7 @@ select jsonb_build_object(
  'clock',o.at_clock,
  'rows',coalesce((select jsonb_agg(item order by tier,sort_key,id) from details),'[]'),
  'count',(select count(*) from matching),
+ 'awaitingDecision',(select count(*) from matching where status='pending' and tier<5),
  'counts',(select jsonb_object_agg(status,n) from (select replace(status::text,'_','-') status,count(*) n from dated group by 1) c),
  'next',case when (select count(*) from candidates)>12 then
     (select jsonb_build_object('tier',tier,'key',sort_key::text,'id',id,'clock',o.at_clock) from page order by tier desc,sort_key desc,id desc limit 1) end,
@@ -1670,3 +1679,34 @@ begin
 end $$;
 revoke all on function resourcehub_private.require_kit_report() from public,anon,authenticated,service_role;
 create trigger validate_kit before insert on public.condition_reports for each row execute function resourcehub_private.require_kit_report();
+
+-- New custody milestones share a stable correlation ID without recording evidence,
+-- names, private notes or collection references in the activity feed.
+create function resourcehub_private.trace_handover() returns trigger language plpgsql security definer set search_path='' as $$
+declare prior text; current_stage text;
+begin
+  prior:=case when old.repair_started_at is not null then 'maintenance'
+    when old.return_confirmed_at is not null then 'accepted'
+    when old.checked_in_at is not null then 'inspection'
+    when old.checkout_verified_at is not null then 'verified' else 'collected' end;
+  current_stage:=case when new.repair_finished_at is not null then 'repaired'
+    when new.repair_started_at is not null then 'maintenance'
+    when new.return_confirmed_at is not null then 'accepted'
+    when new.checked_in_at is not null then 'inspection'
+    when new.checkout_verified_at is not null then 'verified' else 'collected' end;
+  if prior is distinct from current_stage then
+    insert into public.activity_events(institution_id,actor_id,resource_id,booking_id,event_type,summary,metadata)
+      values(new.institution_id,auth.uid(),new.resource_id,new.booking_id,'handover_'||current_stage,
+        case current_stage when 'repaired' then 'Repair and safety check completed.'
+          when 'maintenance' then 'Maintenance started.' when 'accepted' then 'Manager inspected the return.'
+          when 'inspection' then 'Return submitted for inspection.' else 'Manager verified collection.' end,
+        jsonb_build_object('correlation_id',new.id,'previous',prior,'current',current_stage));
+  end if;
+  return new;
+end $$;
+revoke all on function resourcehub_private.trace_handover() from public,anon,authenticated,service_role;
+create trigger trace_handover after update of checkout_verified_at,checked_in_at,return_confirmed_at,repair_started_at,repair_finished_at
+  on public.handover_records for each row execute function resourcehub_private.trace_handover();
+
+-- Signup invokes this through the Auth trigger, never through an API role.
+revoke all on function public.handle_new_auth_user_profile() from public,anon,authenticated,service_role;
