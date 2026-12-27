@@ -8,7 +8,7 @@ function NativeSelect({ className, children, ...props }: React.ComponentProps<'s
       <select
         data-slot="native-select"
         className={cn(
-          'border-line text-ink hover:border-ink-muted/40 focus-visible:border-teal focus-visible:ring-teal/25 h-10 w-full appearance-none rounded-lg border bg-white pr-9 pl-3 text-sm transition-colors outline-none focus-visible:ring-2 disabled:cursor-not-allowed disabled:opacity-70',
+          'border-input text-ink hover:border-ink-muted/40 focus-visible:border-teal focus-visible:ring-teal/25 h-10 w-full appearance-none rounded-lg border bg-white pr-9 pl-3 text-sm transition-colors outline-none focus-visible:ring-2 disabled:cursor-not-allowed disabled:opacity-70',
           className,
         )}
         {...props}

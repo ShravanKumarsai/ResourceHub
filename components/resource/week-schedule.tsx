@@ -1,7 +1,7 @@
 'use client'
 
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react'
-import { ArrowLeft, ArrowRight, CalendarDays, RefreshCw } from 'lucide-react'
+import { ArrowLeft, ArrowRight, CalendarDays, RefreshCw, CalendarCheck, PlusCircle, Wrench, Clock3, LockKeyhole, TicketCheck } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { createClient } from '@/lib/supabase/client'
@@ -33,11 +33,16 @@ export function useSchedule() {
 
 const tones = {
   Confirmed: 'bg-navy text-white',
-  Open: 'bg-teal-soft text-teal',
+  Open: 'bg-status-approved-bg text-status-approved',
   Pending: 'bg-status-pending-bg text-status-pending',
-  Maintenance: 'bg-surface text-ink-muted',
+  Maintenance: 'bg-status-maintenance-bg text-status-maintenance',
   Held: 'bg-surface text-ink-muted',
   'Your offer': 'bg-status-info-bg text-status-info',
+}
+
+const stateIcons = {
+  Confirmed: CalendarCheck, Open: PlusCircle, Pending: Clock3,
+  Maintenance: Wrench, Held: LockKeyhole, 'Your offer': TicketCheck,
 }
 
 export function WeekSchedule({ resource, unavailable, initialWeek, maxHours }: { maxHours: number; resource: string; unavailable: boolean; initialWeek: Week }) {
@@ -160,11 +165,15 @@ export function WeekSchedule({ resource, unavailable, initialWeek, maxHours }: {
                     {row.periods.length === 0 && <span className="text-ink-muted py-2 text-sm">No open slots</span>}
                     {row.periods.map(period => {
                       const time = formatPeriod(period, row.zone)
-                      const style = 'inline-flex min-h-11 flex-col justify-center rounded-lg px-3 py-1 text-left text-xs leading-4 ' + tones[period.state]
+                      const Icon = stateIcons[period.state]
+                      const style = 'inline-flex min-h-12 items-center gap-2 rounded-lg px-3 py-2 text-left text-xs leading-4 ' + tones[period.state]
                       const key = period.state + period.start
-                      const content = <><span className="font-semibold">{period.state}</span><span className="tabular-nums">{time}</span></>
+                      const content = <>
+                        <Icon aria-hidden size={16} className="shrink-0" />
+                        <span className="grid gap-0.5"><span className="font-semibold">{period.state}</span><span className="tabular-nums">{time}</span></span>
+                      </>
                       return enabled && !unavailable && period.state === 'Open' ? (
-                        <button key={key} type="button" className={style + ' transition-colors hover:ring-1 hover:ring-teal focus-visible:outline-2 focus-visible:outline-teal'}
+                        <button key={key} type="button" className={style + ' transition-[background-color,box-shadow] hover:ring-1 hover:ring-status-approved focus-visible:outline-2 focus-visible:outline-teal'}
                           aria-label={`Open ${time}, ${label}. Select start time`} onClick={() => select(row.day, period.start)}>{content}</button>
                       ) : <span key={key} className={style}>{content}</span>
                     })}

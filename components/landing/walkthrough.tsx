@@ -22,13 +22,15 @@ export function Walkthrough() {
       </div>
       <h2 className="mt-2 flex items-center gap-2 text-xl font-semibold"><Microscope aria-hidden /> Microscope · Lab 4</h2>
       <p className="mt-1 text-sm text-ink-muted">Fictional booking · No changes to real schedules.</p>
-      <div className="my-4 grid grid-cols-3 gap-1 rounded-xl bg-surface p-1" role="group" aria-label="Sample role">
+      <div className="relative my-4 grid grid-cols-3 rounded-xl bg-surface p-1" role="group" aria-label="Sample role">
+        <span aria-hidden className="absolute inset-y-1 left-1 w-[calc((100%-8px)/3)] rounded-lg bg-navy motion-safe:transition-transform motion-safe:duration-200"
+          style={{ transform: 'translateX(' + roles.indexOf(role) * 100 + '%)' }} />
         {roles.map(r => <button key={r} aria-pressed={role===r} onClick={() => setRole(r)}
-          className="min-h-11 rounded-lg text-sm font-medium transition-colors aria-pressed:bg-navy aria-pressed:text-white">{r}</button>)}
+          className="relative min-h-11 rounded-lg text-sm font-medium motion-safe:transition-colors aria-pressed:text-white">{r}</button>)}
       </div>
-      <p role="status" className="flex items-center gap-2 text-sm font-semibold">
-        {fixed ? <><CheckCircle2 className="size-5 text-status-approved" aria-hidden /> Second choice confirmed · {backup} IST</>
-          : <><Wrench className="size-5 text-status-pending" aria-hidden /> Under repair · Friday session affected</>}
+      <p role="status" className={`flex items-center gap-2 rounded-lg px-3 py-2.5 text-sm font-semibold ${fixed ? 'bg-status-approved-bg text-status-approved' : 'bg-status-maintenance-bg text-status-maintenance'}`}>
+        {fixed ? <><CheckCircle2 className="size-5 shrink-0" aria-hidden /> Second choice confirmed · {backup} IST</>
+          : <><Wrench className="size-5 shrink-0" aria-hidden /> Under repair · Friday session affected</>}
       </p>
       <div key={role} className="mt-3 space-y-3 text-sm leading-6 motion-safe:animate-in motion-safe:fade-in duration-200">
         {role==='Student' && (saved ? <>

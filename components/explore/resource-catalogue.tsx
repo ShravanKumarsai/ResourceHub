@@ -3,7 +3,7 @@
 import { useEffect, useId, useMemo, useRef, useState, useTransition } from 'react'
 import { useRouter } from 'next/navigation'
 import {
-  ChevronLeft, ChevronRight, CloudOff, PackageSearch, RefreshCw, Search, SlidersHorizontal, X,
+  CalendarDays, ChevronLeft, ChevronRight, CloudOff, PackageSearch, RefreshCw, Search, SlidersHorizontal, X,
 } from 'lucide-react'
 import { EmptyState } from '@/components/page-header'
 import { ResourceCard } from '@/components/resource-card'
@@ -42,13 +42,13 @@ function CheckGroup<T extends string>({
       {options.map((value) => (
         <label
           key={value}
-          className="text-ink hover:text-primary flex cursor-pointer items-start gap-2.5 py-1.5 text-[13px] leading-5"
+          className="text-ink -mx-2 flex min-h-11 cursor-pointer items-center gap-2.5 rounded-lg px-2 py-1.5 text-sm leading-5 hover:bg-canvas has-checked:bg-teal-soft has-checked:text-teal sm:min-h-9"
         >
           <input
             type="checkbox"
             checked={selected.includes(value)}
             onChange={() => onToggle(value)}
-            className="accent-teal mt-0.5 size-4 shrink-0 cursor-pointer motion-safe:transition-transform active:scale-85"
+            className="accent-teal size-4 shrink-0 cursor-pointer motion-safe:transition-transform active:scale-85"
           />
           <span className="flex-1 wrap-anywhere">{labels?.[value] ??
             (legend === 'Institution' ? campusName(value) : value)}</span>
@@ -77,7 +77,7 @@ function FilterPanel({
   return (
     <div className="divide-line-muted divide-y [&>*]:pb-3 [&>*]:mt-4">
       <fieldset className="grid min-w-0 gap-2 text-sm">
-        <legend className="mb-2 font-semibold">Find a time · IST</legend>
+        <legend className="mb-2 font-semibold"><span className="flex items-center gap-2"><CalendarDays size={16} className="text-teal" aria-hidden /> Find a time · IST</span></legend>
         <label className="grid min-w-0 gap-1">Date
           <Input type="date" className="h-11 min-w-0 px-2" value={filters.date} onChange={e=>update({date:e.target.value})} />
         </label>
@@ -89,13 +89,13 @@ function FilterPanel({
         </label>
         <div className="grid grid-cols-2 gap-2">
           <label className="grid min-w-0 gap-1">From
-            <input type="time" className="h-11 min-w-0 rounded-md border px-1 text-sm" value={filters.start} onChange={e=>update({start:e.target.value})} />
+            <input type="time" className="h-11 min-w-0 rounded-lg border border-input bg-white px-1 text-sm" value={filters.start} onChange={e=>update({start:e.target.value})} />
           </label>
           <label className="grid min-w-0 gap-1">Until
-            <input type="time" className="h-11 min-w-0 rounded-md border px-1 text-sm" value={filters.until} onChange={e=>update({until:e.target.value})} />
+            <input type="time" className="h-11 min-w-0 rounded-lg border border-input bg-white px-1 text-sm" value={filters.until} onChange={e=>update({until:e.target.value})} />
           </label>
         </div>
-        <p className="text-xs leading-5 text-ink-muted">Choose a date to check openings. Only approved students can see times for their campus.</p>
+        <p className="text-xs leading-5 text-ink-muted">Approved students can see campus openings for the selected date.</p>
       </fieldset>
       <CheckGroup
         legend="Category"
@@ -268,7 +268,7 @@ export function ResourceCatalogue({
   return (
     <div className="grid gap-6 lg:grid-cols-[280px_minmax(0,1fr)]">
       <aside className="hidden lg:block" aria-label="Filters">
-        <div className="border-line bg-card sticky top-24 max-h-[calc(100dvh-7rem)] overflow-y-auto rounded-xl border px-5 pb-5">
+        <div className="surface-panel sticky top-24 max-h-[calc(100dvh-7rem)] overflow-y-auto px-5 pb-5">
           <div className="border-line-muted bg-card sticky top-0 z-10 flex items-center justify-between border-b py-4">
             <h2 className="flex items-center gap-2 font-semibold"><SlidersHorizontal className="size-4" aria-hidden />Filters</h2>
             {chips.length ? (
@@ -301,7 +301,7 @@ export function ResourceCatalogue({
                 }
               }}
               placeholder="Search equipment, spaces or institutions"
-              className="border-line bg-card h-12 rounded-lg px-11"
+              className="border-input bg-card h-12 rounded-xl px-11"
             />
             {filters.q ? (
               <Button variant="ghost" size="icon-sm" aria-label="Clear search"
@@ -319,7 +319,7 @@ export function ResourceCatalogue({
             <div className="min-w-0 flex-1 sm:w-48">
               <NativeSelect
                 aria-label="Sort results"
-                className="bg-card h-12 rounded-lg"
+                className="bg-card h-12 rounded-xl"
                 value={filters.sort}
                 onChange={(e) => update({ sort: e.target.value as Filters['sort'] })}
               >
@@ -352,7 +352,7 @@ export function ResourceCatalogue({
 
         <div ref={resultsHeader} tabIndex={-1} className="mt-4 flex scroll-mt-24 flex-wrap items-center gap-2">
           {resources ? (
-            <p role="status" aria-atomic="true" className="text-ink-muted mr-1 text-[13px]">
+            <p role="status" aria-atomic="true" className="text-ink mr-1 text-sm font-semibold tabular-nums">
               {pending ? 'Searching…' : countLabel}{!pending && pageCount > 1 ? ` · Page ${page} of ${pageCount}` : ''}
             </p>
           ) : null}

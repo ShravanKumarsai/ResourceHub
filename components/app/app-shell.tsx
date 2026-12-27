@@ -89,7 +89,7 @@ function SidebarNav({ role }: { role: Role }) {
       {NAV[role].map((group) => (
         <div key={group.heading} className="mb-5 last:mb-0">
           {!collapsed && (
-            <p className="text-ink-muted mb-2 px-3 text-[11px] font-semibold tracking-[0.08em] uppercase">
+            <p className="text-ink-muted mb-2 px-3 text-[11px] font-semibold tracking-[0.11em] uppercase">
               {group.heading}
             </p>
           )}
@@ -109,7 +109,7 @@ function SidebarNav({ role }: { role: Role }) {
                       'relative flex h-11 items-center gap-3 rounded-xl px-3 text-sm font-medium transition-colors duration-150 focus-visible:ring-2 focus-visible:ring-teal focus-visible:outline-none',
                       collapsed ? 'justify-center px-0' : 'justify-start',
                       active
-                        ? 'bg-teal-soft text-navy shadow-[inset_0_0_0_1px_rgba(22,125,141,0.08)]'
+                        ? 'bg-teal-soft text-teal font-semibold'
                         : 'text-ink-muted hover:bg-surface hover:text-navy',
                     )}
                   >

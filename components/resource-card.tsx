@@ -44,16 +44,16 @@ export function ResourceCard({
           }
         />
         <div className="absolute top-3 left-3">
-          <AvailabilityBadge underRepair={resource.underRepair} availability={resource.availability} className="bg-white" />
+          <AvailabilityBadge underRepair={resource.underRepair} availability={resource.availability} className="shadow-sm" />
         </div>
       </div>
-      <div className={cn("flex min-w-0 flex-1 flex-col gap-3 wrap-anywhere p-4", wide && "md:p-7")}>
+      <div className={cn("flex min-w-0 flex-1 flex-col gap-3 wrap-anywhere p-4", wide && "md:px-7 md:py-5")}>
         <div>
           <p className="eyebrow">{resource.category}</p>
           <h3
             className={cn(
               'text-ink mt-1 text-lg leading-6 tracking-[-.035em] font-semibold text-pretty',
-              wide && 'md:text-2xl md:leading-tight',
+              wide && 'md:text-[28px] md:leading-tight',
               href && 'group-hover:text-teal',
             )}
           >
@@ -94,7 +94,7 @@ export function ResourceCard({
         <div className="border-line-muted mt-auto flex flex-wrap items-center justify-between gap-2 border-t pt-3 text-[13px]">
           <span className="text-ink font-medium">{formatPrice(resource.hourlyRate)}</span>
           <span className="text-ink-muted">{resource.approval}</span>
-          {wide && <span className="inline-flex items-center gap-1 font-medium text-teal">View times <ArrowUpRight size={16} aria-hidden /></span>}
+          {wide && <span className="inline-flex min-h-10 items-center gap-2 rounded-lg bg-teal-soft px-3 font-semibold text-teal transition-colors group-hover:bg-teal group-hover:text-white">View times <ArrowUpRight size={16} aria-hidden /></span>}
         </div>
       </div>
     </>
@@ -103,8 +103,8 @@ export function ResourceCard({
   return (
     <article
       className={cn(
-        'border-line relative flex flex-col overflow-hidden rounded-xl border bg-white',
-        href && 'transition-colors duration-150 hover:border-teal/50',
+        'border-line relative flex flex-col overflow-hidden rounded-2xl border bg-white shadow-[0_3px_12px_#14233f08]',
+        href && 'transition-[border-color,box-shadow] duration-200 hover:border-teal/50 hover:shadow-[0_8px_24px_#14233f10]',
         className,
       )}
     >

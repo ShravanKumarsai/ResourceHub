@@ -2,7 +2,7 @@
 
 import { RouteLink as Link } from '@/components/ui/route-link'
 import { usePathname } from 'next/navigation'
-import { Menu, ArrowUpRight, Languages } from 'lucide-react'
+import { Menu, ArrowUpRight, Languages, Feather } from 'lucide-react'
 import { BrandLogo } from '@/components/brand-logo'
 import { buttonVariants } from '@/components/ui/button'
 import {
@@ -28,10 +28,10 @@ export function SiteHeader() {
 
   return (
     <header className="border-line sticky top-0 z-40 border-b bg-white">
-      <div className="container-page flex h-[74px] items-center justify-between gap-2">
+      <div className="container-page flex h-16 lg:h-[76px] items-center justify-between gap-2">
         <BrandLogo />
 
-        <nav aria-label="Primary" className="hidden items-center gap-3 lg:flex">
+        <nav aria-label="Primary" className="ml-8 hidden xl:ml-16 items-center gap-2 lg:flex">
           {NAV.map((item) => {
             const active = item.href === pathname
             return (
@@ -40,11 +40,11 @@ export function SiteHeader() {
                 href={item.href}
                 aria-current={active ? 'page' : undefined}
                 className={cn(
-                  'rounded-md px-2 py-3 text-sm font-medium transition-colors',
-                  active ? 'text-navy bg-surface' : 'text-ink-muted hover:text-navy hover:bg-canvas',
+                  'inline-flex items-center gap-1.5 rounded-lg px-3 py-3 text-sm font-medium transition-colors',
+                  active ? 'text-teal bg-teal-soft' : 'text-ink hover:text-teal hover:bg-canvas',
                 )}
               >
-                {item.label}
+                {item.href === '/lite' && <Feather size={15} aria-hidden />}{item.label}
               </Link>
             )
           })}
@@ -52,16 +52,16 @@ export function SiteHeader() {
 
         <Link
           href="/hi" hrefLang="hi" lang="hi" prefetch={false}
-          className="ml-auto inline-flex min-h-11 min-w-11 items-center justify-center gap-1.5 rounded-lg text-sm font-semibold text-teal hover:bg-surface lg:ml-0 lg:px-2"
+          className="ml-auto inline-flex min-h-11 min-w-11 items-center justify-center gap-1.5 rounded-lg text-sm font-semibold text-ink-muted hover:bg-surface lg:ml-auto lg:mr-2 lg:px-3"
         >
           <Languages aria-hidden className="hidden size-4 sm:block" />
           हिन्दी
         </Link>
-        <div className="hidden items-center gap-3 lg:flex">
+        <div className="hidden items-center gap-2 border-l pl-2 lg:flex">
           <Link href="/login" className={buttonVariants({ variant: 'ghost' })}>
             Log in
           </Link>
-          <Link href="/register" className={cn(buttonVariants(), 'rounded-lg px-5')}>
+          <Link href="/register" className={cn(buttonVariants({variant:'secondary'}), 'rounded-lg bg-navy px-5 text-white hover:bg-primary')}>
             Sign up <ArrowUpRight />
           </Link>
         </div>

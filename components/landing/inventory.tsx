@@ -24,11 +24,10 @@ export async function Suggestions() {
     .map(r => r.name.trim()).filter(name => name.length && name.length <= 150))].slice(0, 3)
   if (!suggestions.length) return <div className={styles.examples}>
     <Link href="/explore">Browse all resources</Link>
-    <Link href="#how-it-works">Booking guide</Link>
   </div>
   return (
     <div className={styles.examples}>
-      <span>Try</span>
+      <span>Quick search</span>
       {suggestions.map(word => (
         <Link key={word} title={word} href={`/explore?q=${encodeURIComponent('"' + word + '"')}`}>{word}</Link>
       ))}

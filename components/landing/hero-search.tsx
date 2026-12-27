@@ -47,7 +47,7 @@ export function HeroSearch({ categoryInput, suggestions }: {categoryInput: React
           />
         </label>
         {query && (
-          <button type="button" onClick={clear} aria-label="Clear search" className="grid size-8 shrink-0 place-items-center rounded-full hover:bg-surface">
+          <button type="button" onClick={clear} aria-label="Clear search" className="grid size-10 shrink-0 place-items-center rounded-full hover:bg-surface">
             <X size={16} />
           </button>
         )}

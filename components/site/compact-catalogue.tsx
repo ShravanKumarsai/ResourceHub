@@ -81,7 +81,7 @@ export async function CompactCatalogue({ lang, searchParams }: CompactProps & { 
               <option value="free">{hi ? 'निःशुल्क' : 'No charge'}</option>
               <option value="paid">{hi ? 'सशुल्क' : 'Paid'}</option>
             </select>
-            <button className="inline-flex h-12 items-center justify-center gap-2 rounded-xl bg-emerald-200 px-5 font-semibold text-navy focus-visible:outline-white">
+            <button className="inline-flex h-12 items-center justify-center gap-2 rounded-xl bg-action px-5 font-semibold text-navy focus-visible:outline-white">
               <Search size={18} aria-hidden/>{hi ? 'खोजें' : 'Search'}
             </button>
           </form>

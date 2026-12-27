@@ -13,14 +13,16 @@ export const metadata: Metadata = {
 
 export default function ExplorePage({ searchParams }: CatalogueProps) {
   return (
-    <div className="container-page space-y-7 py-8 lg:py-12">
+    <div className="min-h-[72vh] bg-canvas">
+      <div className="container-page space-y-6 py-7 lg:py-10">
       <header>
-        <h1 className="text-[34px] leading-[1.1] font-semibold tracking-[-.055em] sm:text-[52px]">Explore resources</h1>
-        <p className="text-ink-muted mt-2 text-[15px]">Compare equipment and hourly rates. Sign in to see confirmed bookings in IST.</p>
+        <h1 className="text-[32px] leading-[1.12] font-semibold tracking-[-.05em] sm:text-[44px]">Explore resources</h1>
+        <p className="text-ink-muted mt-2 text-[15px]">Compare spaces, equipment and prices. Sign in to check confirmed bookings in IST.</p>
       </header>
       <Suspense fallback={<CatalogueSkeleton />}>
         <CatalogueResults searchParams={searchParams} />
       </Suspense>
+      </div>
     </div>
   )
 }

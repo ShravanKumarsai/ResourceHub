@@ -17,14 +17,14 @@ export default function AuthLayout({ children }: { children: React.ReactNode }) 
       </header>
       <main id="main" className="container-page grid flex-1 items-start gap-10 py-4 sm:py-8 lg:grid-cols-2 lg:gap-16">
         <div className="flex min-w-0 justify-center lg:pl-8">{children}</div>
-        <figure className="sticky top-8 hidden overflow-hidden rounded-xl bg-canvas lg:block">
+        <figure className="sticky top-8 hidden overflow-hidden rounded-2xl bg-navy text-white shadow-lg lg:block">
           <div className="relative h-[clamp(320px,55vh,630px)]">
             <Image fill alt="Researchers working in a shared robotics lab" src="/images/hero-lab.png"
               sizes="(min-width: 1024px) 46vw, 1px" className="object-cover" />
           </div>
           <figcaption className="flex items-center justify-between gap-3 p-5 text-sm">
             <span className="font-medium">Shared research facilities</span>
-            <span className="font-mono text-xs text-ink-muted">India · IST</span>
+            <span className="font-mono text-xs text-white/80">India · IST</span>
           </figcaption>
         </figure>
       </main>

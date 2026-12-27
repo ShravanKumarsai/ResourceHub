@@ -180,7 +180,7 @@ export function StudentBookings({ initial }: { initial: QueuePage | null }) {
               const cancellable = active && !replacement && (moving || disrupted || (time && Date.parse(time.start) > now))
               return (
                 <>
-                  {paused && <p className="max-w-xs text-sm font-medium text-status-pending">Under maintenance · Checkout paused</p>}
+                  {paused && <p className="max-w-xs rounded-lg bg-status-maintenance-bg px-3 py-2 text-sm font-medium text-status-maintenance">Under maintenance · Checkout paused</p>}
                   {replacement && <p className="max-w-xs text-sm text-status-pending">Waiting for approval of {replacement}. Your original booking stays in place. Checking out the original withdraws the change.</p>}
                   {moving && <p className="max-w-xs text-sm">Replacement request · Your original booking stays until approval.</p>}
                   {active && b.moveResult === 'moved' && !paused && (

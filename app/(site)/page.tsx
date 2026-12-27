@@ -29,8 +29,8 @@ export default function LandingPage() {
       <Suspense fallback={<ResourceShowcaseLoading />}>
         <LiveResourceShowcase />
       </Suspense>
-      <Suspense><SampleSection /></Suspense>
       <Guide />
+      <Suspense><SampleSection /></Suspense>
       <ForInstitutions />
     </>
   )

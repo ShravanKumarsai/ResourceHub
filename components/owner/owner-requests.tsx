@@ -152,7 +152,7 @@ function RequestCard({
           </>}
         </div>
         {booking.replaces && <p className="bg-teal-soft px-5 py-3 text-sm">Booking change. Approving releases the original booking. Declining leaves it unchanged.</p>}
-        {booking.underRepair && <p className="bg-status-pending-bg px-5 py-3 text-sm text-status-pending">Under maintenance. Approval is paused until the manager completes repairs.</p>}
+        {booking.underRepair && <p className="bg-status-maintenance-bg px-5 py-3 text-sm text-status-maintenance">Under maintenance. Approval is paused until the manager completes repairs.</p>}
         {started ? (
           <p className="mx-5 mb-4 text-status-pending text-sm">The start time has passed. You can still decline this request.</p>
         ) : conflicts.length ? (

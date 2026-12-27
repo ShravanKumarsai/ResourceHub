@@ -135,7 +135,7 @@ export async function OwnerDashboard() {
         </Link>)}
       </section>
       {paused > 0 && (
-        <Link href="/owner/handover?review=repairs" className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-status-pending-bg px-5 py-4 text-sm font-medium text-navy">
+        <Link href="/owner/handover?review=repairs" className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-status-maintenance-bg px-5 py-4 text-sm font-medium text-status-maintenance">
           <span>{paused} {paused === 1 ? 'resource' : 'resources'} under maintenance</span>
           <span className="inline-flex items-center gap-2">Review repairs <ArrowRight size={16} aria-hidden /></span>
         </Link>

@@ -155,7 +155,7 @@ function HandoverCard({ record, now, inspect, repair }: { record: ManagerHandove
       </div>
       {record.checkedInAt && !record.checkoutReview && <p className="mt-3 text-xs text-ink-muted">Checkout was not verified before the return.</p>}
       {record.repairStartedAt ? (
-        <section className={`mt-4 rounded-lg p-4 text-sm ${record.repairFinishedAt ? 'bg-teal-soft' : 'bg-status-pending-bg'}`}>
+        <section className={`mt-4 rounded-lg p-4 text-sm ${record.repairFinishedAt ? 'bg-status-approved-bg text-status-approved' : 'bg-status-maintenance-bg text-status-maintenance'}`}>
           <ServiceNotes booking={record.bookingId} complete={!!record.repairFinishedAt} />
           {record.repairFinishedAt ? <>
             <h3 className="font-semibold">Repair completed · {formatAt(record.repairFinishedAt)}</h3>
