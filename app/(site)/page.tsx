@@ -1,7 +1,7 @@
 import { LiveCategories } from '@/components/landing/inventory'
 import { Guide } from '@/components/landing/discovery'
 import { Suspense } from 'react'
-import { Hero } from '@/components/landing/hero'
+import { Hero, SampleSection } from '@/components/landing/hero'
 import {
   ForInstitutions,
   LiveResourceShowcase,
@@ -29,6 +29,7 @@ export default function LandingPage() {
       <Suspense fallback={<ResourceShowcaseLoading />}>
         <LiveResourceShowcase />
       </Suspense>
+      <Suspense><SampleSection /></Suspense>
       <Guide />
       <ForInstitutions />
     </>

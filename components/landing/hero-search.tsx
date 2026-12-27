@@ -35,7 +35,7 @@ export function HeroSearch({ categoryInput, suggestions }: {categoryInput: React
             ref={input}
             aria-label="Search equipment and spaces"
             autoComplete="off"
-            placeholder="Search equipment, labs, or spaces"
+            placeholder="Find a resource"
             name="q"
             value={query}
             maxLength={120}

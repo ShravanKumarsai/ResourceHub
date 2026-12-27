@@ -49,10 +49,14 @@
   --color-sidebar-ring: var(--sidebar-ring);
 
   /* ResourceHub institutional palette */
-  --color-lime: #ffb58b;
+  --color-action: #ff752f;
+  --color-action-hover: #ff8a4c;
+  --color-link: #a53b09;
+  --color-emphasis: #ffb58b;
+  --color-lime: var(--color-emphasis);
   --color-navy: #191a18;
   --color-navy-deep: #10110f;
-  --color-teal: #a53b09;
+  --color-teal: var(--color-link);
   --color-teal-soft: #ffede2;
   --color-canvas: #f7f7f4;
   --color-surface: #efefeb;
@@ -63,7 +67,7 @@
 
   --color-status-pending: #92540b;
   --color-status-pending-bg: #fff4df;
-  --color-status-approved: #237a50;
+  --color-status-approved: #1c6944;
   --color-status-approved-bg: #e8f5ed;
   --color-status-rejected: #b93838;
   --color-status-rejected-bg: #fcecec;
@@ -195,10 +199,19 @@
 @media (prefers-reduced-motion: no-preference) {
   .route-progress {
     transform-origin: left;
-    animation: route-progress 2.8s cubic-bezier(.15,.8,.3,1) 100ms both;
+    animation: route-progress 2.8s cubic-bezier(.15,.8,.3,1) 150ms both;
   }
   @keyframes route-progress {
     from { transform: scaleX(0); }
     to { transform: scaleX(.92); }
+  }
+}
+
+@layer base {
+  :where(input, select, textarea, button) { scroll-margin-block: 6rem; }
+  :where(time, [type="time"], [type="date"]) { font-variant-numeric: tabular-nums; }
+  @media (forced-colors: active) {
+    :where(button, [role="button"], input, select, textarea) { border: 1px solid ButtonText; }
+    [aria-pressed="true"] { outline: 2px solid Highlight; outline-offset: -3px; }
   }
 }

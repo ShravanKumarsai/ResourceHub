@@ -64,3 +64,41 @@ test('Desktop landing waits for intent before loading dynamic routes', async ({ 
   await page.getByRole('navigation', { name: 'Primary' }).getByRole('link', { name: 'Explore', exact: true }).click()
   await expect(page.getByRole('textbox', { name: 'Search resources' })).toBeVisible()
 })
+
+test('Practice repair moves a sample to the next choice with keyboard controls', async ({page}) => {
+  await page.setViewportSize({width:320,height:700})
+  await page.emulateMedia({reducedMotion:'reduce'})
+  await page.goto('/', {waitUntil:'networkidle'})
+  const sample = page.getByRole('region',{name:'Interactive booking sample'})
+  const writes:string[] = []
+  page.on('request',request=>{ if(request.method() === 'POST') writes.push(new URL(request.url()).pathname) })
+  await sample.getByRole('combobox').selectOption('15:00')
+  await sample.getByRole('button',{name:'Save sample choices'}).press('Enter')
+  await sample.getByRole('button',{name:'Review as manager'}).press('Enter')
+  const finish = sample.getByRole('button',{name:'Finish sample repair'})
+  await expect(finish).toBeDisabled()
+  await sample.getByRole('checkbox').press('Space')
+  await finish.press('Enter')
+  await expect(sample.getByRole('status')).toHaveText(/Second choice confirmed · 15:00 IST/)
+  await sample.getByRole('button',{name:'See activity'}).press('Enter')
+  await expect(sample.getByText(/Backup confirmed at 15:00/)).toBeVisible()
+  for(const width of [320,390,768,1440]){
+    await page.setViewportSize({width,height:800})
+    expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(width)
+  }
+  await sample.getByRole('button',{name:'Reset'}).press('Enter')
+  await expect(sample.getByRole('combobox')).toHaveValue('13:00')
+  expect(writes).toEqual([])
+})
+
+test('Time search preserves the date and duration in a shared catalogue link', async ({page})=>{
+  await page.setViewportSize({width:1440,height:850})
+  await page.goto('/explore?date=2029-03-05&minutes=120&start=10%3A00&until=14%3A00',{waitUntil:'networkidle'})
+  const rail = page.getByRole('complementary',{name:'Filters'})
+  await expect(rail.getByLabel('Date',{exact:true})).toHaveValue('2029-03-05')
+  await expect(rail.getByLabel('Session length')).toHaveValue('120')
+  await rail.getByLabel('Session length').selectOption('90')
+  await expect(page).toHaveURL(/minutes=90/)
+  await page.goBack()
+  await expect(rail.getByLabel('Session length')).toHaveValue('120')
+})

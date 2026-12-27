@@ -1,21 +1,22 @@
 'use client'
 
 import { RouteLink as Link } from '@/components/ui/route-link'
-import { CalendarClock } from 'lucide-react'
+import { toast } from 'sonner'
+import { Copy, CalendarClock } from 'lucide-react'
 import { BookingStatusBadge } from '@/components/status-badge'
 import { formatDate } from '@/lib/format'
 import type { Booking, Role } from '@/lib/types'
 
-export function BookingList({
+export function BookingList<T extends Booking>({
   bookings,
   role,
   renderActions,
   showRequester = false,
   resourceNameMap = {},
 }: {
-  bookings: Booking[]
+  bookings: T[]
   role: Role
-  renderActions?: (booking: Booking) => React.ReactNode
+  renderActions?: (booking: T) => React.ReactNode
   showRequester?: boolean
   resourceNameMap?: Record<string, string>
 }) {
@@ -24,7 +25,7 @@ export function BookingList({
       {bookings.map((b) => {
         const resourceName = resourceNameMap[b.resourceId] ?? 'Unknown resource'
         return (
-          <li key={b.id} className="flex flex-col gap-3 py-4 first:pt-0 last:pb-0 sm:flex-row sm:items-center">
+          <li id={`booking-${b.id}`} key={b.id} className="flex flex-col gap-3 py-4 first:pt-0 last:pb-0 sm:flex-row sm:items-center">
             <div className="bg-surface text-navy flex h-12 w-14 shrink-0 flex-col items-center justify-center rounded-md">
               <span className="text-[11px] leading-3 font-medium uppercase">
                 {formatDate(b.date, { year: false }).split(' ')[1]}
@@ -46,7 +47,13 @@ export function BookingList({
                   <CalendarClock className="size-3.5" aria-hidden="true" />
                   {formatDate(b.date, { weekday: true })}, {b.start}–{b.end} IST
                 </span>
-                <span className="wrap-anywhere">{b.id}</span>
+                <button type="button" className="inline-flex min-h-10 items-center gap-1 font-mono hover:text-teal"
+                  aria-label={`Copy full booking ID ${b.id}`} title="Copy full booking ID" onClick={async () => {
+                    try { await navigator.clipboard.writeText(b.id); toast.success('Booking ID copied') }
+                    catch { window.prompt('Copy this booking ID', b.id) }
+                  }}>
+                  <span aria-hidden>{b.id.slice(0,8)}</span><span className="sr-only">{b.id}</span><Copy className="size-3.5" aria-hidden />
+                </button>
                 {showRequester ? <span>{b.requesterName}</span> : null}
               </p>
             </div>

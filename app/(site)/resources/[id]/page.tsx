@@ -4,7 +4,7 @@ import { getListedResource } from '@/lib/resources/queries'
 
 type Props = {
   params: Promise<{ id: string }>
-  searchParams: Promise<{ from?: string | string[] }>
+  searchParams: Promise<{ from?: string | string[]; mode?: string; date?:string; start?:string; end?:string }>
 }
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
@@ -16,6 +16,6 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 }
 
 export default async function ResourcePage({ params, searchParams }: Props) {
-  const [{ id }, { from }] = await Promise.all([params, searchParams])
-  return <ResourceDetail id={id} from={from} />
+  const [{ id }, { from, mode, date, start, end }] = await Promise.all([params, searchParams])
+  return <ResourceDetail id={id} from={from} mode={mode==="hi" || mode==="lite" ? mode : undefined} lowData={mode==="booking"} draft={{date,start,end}} />
 }

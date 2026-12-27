@@ -1,13 +1,9 @@
 'use client'
 
-import Image from 'next/image'
 import { RouteLink as Link } from '@/components/ui/route-link'
 import { useState } from 'react'
-import { ArrowUpRight, ArrowRight, ChevronDown, Layers } from 'lucide-react'
-import { CATEGORIES } from '@/lib/types'
-import { CATEGORY_BLURB, CATEGORY_ICON } from '@/lib/categories'
-import { Dialog, DialogContent, DialogTitle, DialogDescription, DialogTrigger } from '@/components/ui/dialog'
-import { buttonVariants } from '@/components/ui/button'
+import { Layers } from 'lucide-react'
+import { CATEGORY_ICON } from '@/lib/categories'
 
 const guides = [
   ['Robotics', 0, 'Check payload, reach and gripper compatibility. Allow time to test the motion path with a supervisor.'],
@@ -21,60 +17,41 @@ const guides = [
 ] as const
 
 export function Categories({ counts }: { counts: [string, number][] }) {
-  const [all, setAll] = useState(false)
-  const available = new Map(counts)
-  const entries = guides.map(([label, key, advice], index) => ({
-    label, name:CATEGORIES[key] as string, advice:advice as string, index, count:available.get(CATEGORIES[key]) ?? 0,
-  })).sort((a,b) => b.count-a.count)
-  const other = counts.filter(([name]) => !entries.some(e=>e.name===name))
+  const live = counts.filter(([,count]) => count > 0).sort(([a,x],[b,y]) => y-x || a.localeCompare(b))
   return (
-    <section id="categories" className="container-page scroll-mt-20 pt-10 pb-12 sm:pt-12 sm:pb-16">
-      <div className="mb-5 flex items-center justify-between gap-2">
-        <h2 className="text-[21px] font-semibold tracking-[-.045em] sm:text-[30px]">Browse by category</h2>
-        <button className="flex min-h-11 shrink-0 items-center gap-1.5 text-sm font-medium hover:underline" aria-expanded={all} onClick={() => setAll(!all)}>
-          {all ? 'Show fewer' : 'View all'} <ChevronDown aria-hidden size={16} className={all ? 'rotate-180' : ''} />
-        </button>
-      </div>
-      <div className="grid grid-cols-2 gap-x-3 gap-y-6 sm:gap-x-5 lg:grid-cols-4">
-        {entries.slice(0,all ? undefined : 4).map(({label,name,count,index:i,advice}) => {
-          const Icon = CATEGORY_ICON[name] ?? Layers
-          const contents = <>
-            <span className="relative block aspect-[1.6] overflow-hidden rounded-[10px] bg-surface">
-              <Image alt="" src={i < 4 ? '/images/categories.png' : '/images/categories-more.png'} width={1448} height={1086}
-                sizes="(max-width: 1023px) 96vw, 600px" className="absolute max-w-none motion-safe:transition-transform motion-safe:duration-500 motion-safe:group-hover:scale-[1.04]"
-                style={{width:'202%',left:i%2?'-101%':'0',top:i%4>1?'-131%':'-9%'}} />
-            </span>
-            <span className="mt-3 flex items-center justify-between gap-1 text-[15px] font-semibold tracking-[-.025em] sm:text-lg">
-              {label} <ArrowUpRight aria-hidden className="size-[18px] transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5"/>
-            </span>
-            {count>0 && <span className="text-ink-muted text-xs">{count} {count===1?'listing':'listings'}</span>}
-          </>
-          const style='group min-w-0 rounded-lg text-left motion-safe:animate-in motion-safe:fade-in'
-          return count ? <Link className={style} key={name} href={'/explore?category='+encodeURIComponent(name)}>{contents}</Link> :
-            <Dialog key={name}>
-              <DialogTrigger className={style} aria-label={label+' category guide'}>{contents}</DialogTrigger>
-              <DialogContent className="sm:max-w-md">
-                <Icon aria-hidden className="size-7 text-teal"/>
-                <DialogTitle>{name}</DialogTitle>
-                <DialogDescription>{CATEGORY_BLURB[name]}.</DialogDescription>
-                <div className="border-line border-y py-4 leading-6"><strong>Before you book</strong><p>{advice}</p></div>
-                <p className="text-ink-muted">{counts.length ? 'No listings in this category yet.' : 'Check the catalogue for current availability.'}</p>
-                <Link className={buttonVariants()} href="/explore">Explore all resources <ArrowRight /></Link>
-              </DialogContent>
-            </Dialog>
-        })}
-      </div>
-      {other.length > 0 && <div className="mt-6 flex flex-wrap gap-3">{other.map(([name,n])=>
-        <Link key={name} className={buttonVariants({variant:'outline',className:'h-auto min-h-10 max-w-full whitespace-normal wrap-anywhere'})} href={'/explore?category='+encodeURIComponent(name)}>{name} · {n}</Link>)}</div>}
+    <section id="categories" className="container-page scroll-mt-20 py-8 sm:py-10">
+      {live.length > 0 && <>
+        <h2 className="mb-4 text-2xl font-semibold tracking-tight">Browse by category</h2>
+        <div className="flex flex-wrap gap-2">
+          {live.map(([name,count])=>{
+            const Icon = Object.hasOwn(CATEGORY_ICON,name) ? CATEGORY_ICON[name] : Layers
+            return <Link href={'/explore?category='+encodeURIComponent(name)} key={name}
+              className="flex min-h-14 max-w-full items-center gap-3 rounded-xl border border-line px-4 py-2 font-medium transition-colors hover:border-teal">
+              <Icon className="size-5 shrink-0 text-teal" aria-hidden />
+              <span className="wrap-anywhere">{name}</span>
+              <span className="rounded-md bg-surface px-2 py-1 text-sm tabular-nums">{count}<span className="sr-only"> listings</span></span>
+            </Link>
+          })}
+        </div>
+      </>}
+      <details className="mt-3">
+        <summary className="cursor-pointer py-3 font-medium">Equipment guides</summary>
+        <p className="text-sm text-ink-muted">Planning tips for common projects. Check the catalogue for published listings.</p>
+        <dl className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          {guides.map(([label,key,advice])=><div key={key}>
+            <dt className="font-medium">{label}</dt><dd className="mt-1 text-sm leading-6 text-ink-muted">{advice}</dd>
+          </div>)}
+        </dl>
+      </details>
     </section>
   )
 }
 
 const steps = [
-  ['Find', 'Choose the right equipment', 'Search by institution or category. Check the specifications, training requirements and hourly rate before you book.'],
+  ['Find', 'Choose a resource', 'Search by institution or category. Check the specifications, training requirements and hourly rate before you book.'],
   ['Request', 'Choose your time', 'Sign in with an approved student account and select a time. If the slot is taken, check whether you can join the waiting list.'],
   ['Collect', 'Check the booking status', 'Some bookings need manager approval. When your approved session starts, open Collect & return and record the condition before use.'],
-  ['Return', 'Complete your handover', 'Check the deadline in Collect & return. Bring the equipment back, record its condition and confirm the return.'],
+  ['Return', 'Complete your handover', 'Check the deadline in Collect & return. Bring the equipment back, record its condition and submit the return for inspection.'],
 ]
 
 export function Guide() {
@@ -85,12 +62,12 @@ export function Guide() {
         <div>
           <h2 className="text-3xl font-semibold">How it works</h2>
           <div className="relative mt-6 grid max-w-md grid-cols-4 rounded-full border bg-white p-1">
-            <span className="absolute inset-y-1 left-1 w-[calc(25%-2px)] rounded-full bg-primary transition-transform duration-300" style={{transform:'translateX('+step*100+'%)'}} />
+            <span className="absolute inset-y-1 left-1 w-[calc(25%-2px)] rounded-full bg-primary transition-transform duration-200" style={{transform:'translateX('+step*100+'%)'}} />
             {steps.map(([name],i)=><button key={name} aria-pressed={i===step} onClick={()=>setStep(i)} className="relative rounded-full py-3 text-xs font-medium aria-pressed:text-white sm:text-sm">{name}</button>)}
           </div>
         </div>
         <div aria-live="polite" className="min-h-32">
-          <div key={step} className="motion-safe:animate-in motion-safe:fade-in motion-safe:slide-in-from-bottom-2 duration-300">
+          <div key={step} className="motion-safe:animate-in motion-safe:fade-in motion-safe:slide-in-from-bottom-2 duration-200">
             <h3 className="text-xl font-semibold">{steps[step][1]}</h3>
             <p className="mt-3 max-w-lg leading-7 text-ink-muted">{steps[step][2]}</p>
           </div>

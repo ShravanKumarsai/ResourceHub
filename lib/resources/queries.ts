@@ -1,6 +1,7 @@
 import 'server-only'
+import { campusName } from '@/lib/auth/campus'
 import { cache } from 'react'
-import { interpretSearch, readFilters, type Filters, type SearchPage } from './catalogue'
+import { interpretSearch, readFilters, type Filters, type SearchPage, type Opening } from './catalogue'
 import { isResourceId, shortlistIds } from './resource-id'
 import { getVerifiedViewer, requireAuthenticatedUser } from '@/lib/auth/server'
 import { requireWorkspaceRole } from '@/lib/auth/workspace'
@@ -86,8 +87,7 @@ async function mapResources(rows: ResourceListingRow[], supabase: Awaited<Return
       archivedAt: row.archived_at,
       name: row.name,
       category: normalizeCategoryValue(row.category),
-      institution: institution.trim().toLowerCase() === 'your institution name'
-        ? 'Institution name pending' : institution,
+      institution: campusName(institution),
       location: row.location,
       description: row.description,
       imagePath: row.image_path,
@@ -278,7 +278,7 @@ export async function listResourceOwnerMemberships(): Promise<ResourceOwnerMembe
   return data.map(row => ({
     id: row.id,
     institutionId: row.institution_id,
-    institutionName: row.institutions.name,
+    institutionName: campusName(row.institutions.name),
   }))
 }
 
@@ -313,7 +313,7 @@ export async function listResourceCategories(): Promise<string[]> {
 }
 
 
-type CatalogueRow = Omit<ResourceListingRow, 'owner_name' | 'description' | 'instructions' | 'use_cases'>
+type CatalogueRow = Omit<ResourceListingRow, 'owner_name' | 'instructions' | 'use_cases'> & { opening?: Opening | null }
 
 export async function getCataloguePage(filters: Filters) {
   const supabase = await createClient()
@@ -323,9 +323,9 @@ export async function getCataloguePage(filters: Filters) {
   if (error || !data) throw error ?? new Error('Missing catalogue response')
   const { rows, ...page } = data as unknown as SearchPage & { rows: CatalogueRow[] }
   const resources = await mapResources(rows.map(row => ({
-    ...row, owner_name: '', description: '', instructions: [], use_cases: [],
+    ...row, owner_name: '', description: row.description ?? '', instructions: [], use_cases: [],
   })), supabase)
-  return { ...page, resources }
+  return { ...page, resources, openings:Object.fromEntries(rows.map(r=>[r.id,r.opening ?? null])) }
 }
 
 // Share a single request between the hero, categories and latest cards.

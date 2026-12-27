@@ -25,7 +25,7 @@ function unavailable(slot: Day[number]) {
 }
 
 export function SlotCalendar({ resource, maxHours, onChange, choice }: {
-  choice?: { day: string; start: string }
+  choice?: { day: string; start: string; end?: string }
   resource: string
   maxHours: number
   onChange: (slot: Selection | null) => void
@@ -78,8 +78,12 @@ export function SlotCalendar({ resource, maxHours, onChange, choice }: {
           : hint
             ? rows.findIndex(row => row.label === startHint && !unavailable(row))
             : rows.findIndex(row => row.state === 'Open')
-        const end = hint ? rows.findIndex((row, index) => index >= next && row.end_label === endHint) : next
-        const valid = next >= 0 && end >= next && Date.parse(rows[end].ends_at) - Date.parse(rows[next].starts_at) <= maxHours * 3600000
+        const end = picked && choice.end ? rows.findIndex(row => Date.parse(row.ends_at) === Date.parse(choice.end!))
+          : hint ? rows.findIndex((row, index) => index >= next && row.end_label === endHint) : next
+        const valid = next >= 0 && end >= next && rows.slice(next, end + 1).every((row, index) =>
+          (picked ? row.state === 'Open' : !unavailable(row)) &&
+          (index === 0 || Date.parse(rows[next + index - 1].ends_at) === Date.parse(row.starts_at))) &&
+          Date.parse(rows[end].ends_at) - Date.parse(rows[next].starts_at) <= maxHours * 3600000
         setChanged(Boolean((picked || hint) && !valid))
         setFirst(valid ? next : -1)
         setLast(valid ? end : -1)

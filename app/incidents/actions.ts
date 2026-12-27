@@ -1,5 +1,6 @@
 'use server'
 
+import { evidenceUrl, verifyEvidence } from '@/lib/uploads/server'
 import { revalidatePath } from 'next/cache'
 import { requireInstitutionAdmin } from '@/lib/auth/institution-admin'
 import { requireWorkspaceRole } from '@/lib/auth/workspace'
@@ -133,32 +134,6 @@ export async function loadIncidentWorkspace(
 
   if (eventResult.error) throw eventResult.error
 
-  const evidencePaths = incidentRows.flatMap((incident) => incident.evidence_paths)
-  const evidenceResult = evidencePaths.length
-    ? await supabase.storage
-        .from('incident-evidence')
-        .createSignedUrls(evidencePaths, 10 * 60)
-    : { data: [], error: null }
-  if (evidenceResult.error) throw evidenceResult.error
-
-  const signedUrlByPath = new Map<string, string>()
-  for (const item of evidenceResult.data ?? []) {
-    if (item.path && item.signedUrl) {
-      signedUrlByPath.set(item.path, item.signedUrl)
-    }
-  }
-  if (evidencePaths.some((path) => !signedUrlByPath.has(path))) {
-    throw new Error('One or more incident evidence files could not be opened.')
-  }
-
-  const evidenceByIncident = new Map<string, string[]>()
-  for (const incident of incidentRows) {
-    const signedUrls = incident.evidence_paths
-      .map((path) => signedUrlByPath.get(path))
-      .filter((url): url is string => url !== undefined)
-    evidenceByIncident.set(incident.id, signedUrls)
-  }
-
   const lateFlagCounts = new Map<
     string,
     { count: number; threshold: number }
@@ -276,7 +251,7 @@ export async function loadIncidentWorkspace(
       title: incident.title,
       description: incident.description,
       createdAt: incident.created_at,
-      evidenceUrls: evidenceByIncident.get(incident.id) ?? [],
+      evidenceUrls: incident.evidence_paths.map((_, index) => evidenceUrl('incident', incident.id, index)),
       lateFlagCount: lateFlagCounts.get(incident.reporter_user_id)?.count ?? null,
       lateFlagThreshold: lateFlagCounts.get(incident.reporter_user_id)?.threshold ?? null,
       history: historyByIncident.get(incident.id) ?? [],
@@ -367,6 +342,15 @@ export async function reportIncident(input: {
     }
   }
 
+  if (input.evidencePaths.length) {
+    const { data: resource } = await supabase.from('resources').select('institution_id').eq('id', input.resourceId).maybeSingle()
+    const prefix = `${resource?.institution_id}/${input.resourceId}/${input.bookingId ?? 'none'}/${user.id}/${input.idempotencyKey}/`
+    if (!resource || input.evidencePaths.some((path, index) =>
+      !path.startsWith(prefix + index + '.') || !/^[0-7]\.(jpg|png|webp|pdf)$/.test(path.slice(prefix.length)))) {
+      throw new Error('The attachments do not belong to this report.')
+    }
+    await verifyEvidence(supabase, 'incident-evidence', input.evidencePaths)
+  }
   const { data, error } = await supabase.rpc('report_resource_incident_with_evidence', {
     p_resource_id: input.resourceId,
     p_booking_id: input.bookingId,

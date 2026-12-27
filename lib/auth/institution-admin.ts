@@ -22,7 +22,7 @@ export const requireInstitutionAdmin = cache(async () => {
 
   const { data: institution, error: institutionError } = await supabase
     .from('institutions')
-    .select('id, name, slug, is_active')
+    .select('id, name, slug, is_active, staff_mfa_required, support_email, review_days')
     .in('id', institutionIds)
     .eq('is_active', true)
     .order('id', { ascending: true })
@@ -34,5 +34,8 @@ export const requireInstitutionAdmin = cache(async () => {
     redirect('/auth/status?institution_access=denied')
   }
 
+  if (institution.staff_mfa_required && !user.factors?.some(f => f.factor_type === 'totp' && f.status === 'verified')) {
+    redirect('/auth/enroll?workspace=institution_admin')
+  }
   return { supabase, user, institution }
 })

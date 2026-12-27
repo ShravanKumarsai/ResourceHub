@@ -9,6 +9,7 @@ import { RouteLink as Link } from '@/components/ui/route-link'
 import { Input } from '@/components/ui/input'
 import { NativeSelect } from '@/components/ui/native-select'
 import { durationHours, formatDate, formatPrice, indiaDate, indiaTime } from '@/lib/format'
+import { useChoicePreview } from '@/components/resource/choice-preview'
 import { dayAfter } from '@/lib/resources/schedule'
 import { createClient } from '@/lib/supabase/client'
 import type { Database } from '@/lib/supabase/database.types'
@@ -84,12 +85,13 @@ const maxChoices = 3
 
 function PreferredTime({ booking, saved }: { booking: Booking; saved: () => void }) {
   const [choices, setChoices] = useState<Choice[]>(() => {
-    const future = repairChoices(booking).filter(c => c.timestamp > Date.now())
+    const future = repairChoices(booking)
     return future.length ? future.map((c, id) => ({ ...c, id })) : [{
       id: 0, date: dayAfter(booking.date > indiaDate() ? booking.date : indiaDate(), 1),
       start: booking.start, end: booking.end,
     }]
   })
+  const [announcement, setAnnouncement] = useState('')
   const [days, setDays] = useState<Record<string, Slots>>({})
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
@@ -125,13 +127,15 @@ function PreferredTime({ booking, saved }: { booking: Booking; saved: () => void
     const next = choices.slice()
     next.splice(to, 0, ...next.splice(from, 1))
     change(next)
+    setAnnouncement(`Choice ${from + 1} is now priority ${to + 1}.`)
   }
 
   const rows = choices.map(({ id, date, start, end }, i) => {
     const slots = days[date] ?? []
     const first = slots.find(s => s.label === start)
     const last = slots.find(s => s.end_label === end)
-    const problem = days[date] && !slots.length ? 'No future times loaded. Check the date or try another day.'
+    const problem = Date.parse(`${date}T${start}:00+05:30`) <= Date.now() ? `Expired · ${start}–${end} IST. Choose a new time or remove it.`
+      : days[date] && !slots.length ? 'No future times loaded. Check the date or try another day.'
       : choices.slice(0, i).some(c => c.date === date && c.start === start && c.end === end) ? 'You already chose this time.'
       : date === booking.date && start === booking.start && end === booking.end ? 'Choose a different time from your original booking.'
       : automatic && durationHours(start, end) > durationHours(booking.start, booking.end) ? 'Choose a session no longer than your approved duration.'
@@ -139,6 +143,9 @@ function PreferredTime({ booking, saved }: { booking: Booking; saved: () => void
     return { id, date, start, end, slots, first, last, problem }
   })
   const valid = rows.every(c => c.first && c.last && c.start < c.end && !c.problem)
+  const preview = useChoicePreview(booking.resourceId, rows.filter(c => c.first && c.last).map(c => ({
+    start: c.first!.starts_at, end: c.last!.ends_at,
+  })))
   async function save(clear: boolean) {
     if (busy || (!clear && !valid)) return
     setBusy(true)
@@ -181,8 +188,11 @@ function PreferredTime({ booking, saved }: { booking: Booking; saved: () => void
           : 'Save up to three times for manual review. After repairs, choose one and submit the change yourself.'}
       </p>
     </div>
+    <p>Current session · {durationHours(booking.start, booking.end)} h · {formatPrice(booking.resourceRate ?? 0)}</p>
+    <p role="status" className="sr-only">{announcement}</p>
     {rows.map(({ id, date, start, end, first, last, slots, problem }, i) => {
       const rank = i + 1
+      const candidate = preview?.find(item => item.slot === rows.slice(0,i+1).filter(c => c.first && c.last).length)
       const edit = (patch: Partial<Choice>) => change(choices.map(c => c.id === id ? { ...c, ...patch } : c))
       return <fieldset key={id} disabled={busy} className="min-w-0 rounded-xl border border-line px-3 pb-3">
         <legend className="px-1 font-semibold">Choice {rank}</legend>
@@ -208,10 +218,15 @@ function PreferredTime({ booking, saved }: { booking: Booking; saved: () => void
             </NativeSelect>
           </label>
         </div>
+        {!problem && first && last && <p role="status" className="mt-2 text-xs">
+          {candidate ? candidate.state : preview === undefined ? 'Checking…' : 'Preview unavailable'} · {durationHours(start,end)} h · {formatPrice(booking.resourceRate ?? 0)}
+          {candidate && !candidate.cleared && ' · Renew training clearance before this session.'}
+        </p>}
         {problem && <p role="alert" className="mt-2 text-status-rejected">{problem}</p>}
       </fieldset>
     })}
     {rows.length < maxChoices && <Button type="button" variant="outline" disabled={busy || !valid} onClick={add}><Plus />Add another time</Button>}
+    {valid && rows.length < maxChoices && <p className="text-xs text-ink-muted">Suggested backup · same time the following day. Add another time to review it.</p>}
     {automatic && <p className="text-xs text-ink-muted">Earlier confirmations go first, ahead of the waiting list. Times aren’t held during repair.</p>}
     {error && <p role="alert" className="text-status-rejected">{error}</p>}
     <Button type="submit" disabled={busy || !valid}>

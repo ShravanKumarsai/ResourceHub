@@ -1,3 +1,4 @@
+import { campusName } from '@/lib/auth/campus'
 import { AccountPrivacy } from '@/components/app/account-privacy'
 import { AccountSecurity } from '@/components/auth/account-security'
 import { ProfileEditor } from '@/components/app/profile-editor'
@@ -82,10 +83,13 @@ export async function ProfileView({ role }: { role: Role }) {
 
   const profile = profileResult.data
   const memberships = (membershipsResult.data ?? []) as unknown as MembershipRow[]
+  const requests = memberships.length ? await supabase.from('account_requests')
+    .select('id,membership_id,status,kind,updated_at').in('membership_id', memberships.map(row => row.id))
+    .order('updated_at', { ascending: false }).limit(100) : {data: [],error:null}
   const activeMembership = memberships.find((membership) => membership.status === 'active')
   const embedded = activeMembership?.institutions
   const membershipInstitutionName = Array.isArray(embedded) ? embedded[0]?.name : embedded?.name
-  const institutionName = institution?.name ?? membershipInstitutionName ?? 'Not linked'
+  const institutionName = institution || membershipInstitutionName ? campusName(institution?.name ?? membershipInstitutionName) : 'Not linked'
   const roleNames = (activeMembership?.institution_membership_roles ?? []).map(
     (membershipRole) => MEMBERSHIP_ROLE_LABEL[membershipRole.role] ?? membershipRole.role,
   )
@@ -177,12 +181,14 @@ export async function ProfileView({ role }: { role: Role }) {
         otherWorkspace={otherWorkspace}
       />
       <AccountSecurity
-        canEnroll={process.env.RESOURCEHUB_TOTP_ENROLLMENT === 'true'}
+        canEnroll={role !== 'student' || process.env.RESOURCEHUB_TOTP_ENROLLMENT === 'true'}
         factors={(user.factors ?? [])
           .filter(factor => factor.factor_type === 'totp' && factor.status === 'verified')
           .map(factor => factor.id)}
       />
-      <AccountPrivacy />
+      <AccountPrivacy requests={requests.error ? null : requests.data} campuses={memberships.map(row => ({
+        id: row.id, name: campusName(Array.isArray(row.institutions) ? row.institutions[0]?.name : row.institutions?.name),
+      }))} />
     </>
   )
 }

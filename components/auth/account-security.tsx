@@ -10,7 +10,7 @@ import { createClient } from '@/lib/supabase/client'
 
 type Enrollment = { id: string; totp: { qr_code: string; secret: string } }
 
-export function AccountSecurity({ canEnroll, factors }: { canEnroll: boolean; factors: string[] }) {
+export function AccountSecurity({ canEnroll, factors, destination }: { canEnroll: boolean; factors: string[]; destination?: string }) {
   const [setup, setSetup] = useState<Enrollment | null>(null)
   const [error, setError] = useState('')
   const [pending, setPending] = useState(false)
@@ -49,7 +49,7 @@ export function AccountSecurity({ canEnroll, factors }: { canEnroll: boolean; fa
               <span className="text-sm">Authenticator {i + 1} connected</span>
               <ConfirmAction
                 title="Disconnect authenticator?"
-                description="This device will no longer verify your sign-ins. Removing the last authenticator turns off two-step workspace sign-in."
+                description="This device will no longer verify your sign-ins. If your campus requires two steps, you must set up another authenticator before opening your staff workspace."
                 disabled={pending} action="disconnect" onConfirm={() => void updateFactor(factor)}
               >Disconnect</ConfirmAction>
             </div>
@@ -63,7 +63,7 @@ export function AccountSecurity({ canEnroll, factors }: { canEnroll: boolean; fa
                 <summary className="cursor-pointer text-teal">Use the setup key instead</summary>
                 <Input autoComplete="off" readOnly value={setup.totp.secret} aria-label="Authenticator setup key" onFocus={e => e.target.select()} />
               </details>
-              <AuthenticatorCode factors={[setup.id]} />
+              <AuthenticatorCode factors={[setup.id]} destination={destination} />
               <Button variant="ghost" disabled={pending} onClick={() => void updateFactor(setup.id)}>Cancel setup</Button>
             </>
           ) : (

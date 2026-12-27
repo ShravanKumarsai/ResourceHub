@@ -22,7 +22,7 @@ export default async function Reports({ searchParams }: {
     <p role="alert">We couldn’t load all records. Reload the page to try again.</p>
   </div>
 
-  const { window, total, rows } = report
+  const { window, total, rows, assets, delivery } = report
   const metrics = [
     ['Bookings', total.bookings, 'All statuses'],
     ['Reserved hours', total.hours.toFixed(1), 'Approved, in use and completed'],
@@ -52,7 +52,7 @@ export default async function Reports({ searchParams }: {
       </nav>
       <p className="text-sm text-ink-muted">
         {reportTimestamp(window.from).slice(0, 10)} through {reportTimestamp(window.until).slice(0, 16)} IST.
-        Includes bookings scheduled to start in this period and incidents filed during it. Rates use all included bookings.
+        Includes overlapping bookings and incidents filed during this period. Durations stop at the period boundaries. Rates use all included bookings.
       </p>
       <dl className="grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
         {metrics.map(([label, value, detail]) => <div key={label} className="surface-panel p-4">
@@ -81,6 +81,45 @@ export default async function Reports({ searchParams }: {
                 </tr>)}</tbody>
             </table>
           </div>}
+      </section>
+      <section className="surface-panel space-y-3 p-5">
+        <h2 className="text-lg font-semibold">Use and unmet demand</h2>
+        <p className="text-sm leading-6 text-ink-muted">For currently listed equipment, use runs from checkout to handback.
+          Utilization counts use during current campus hours, excluding maintenance and repairs.
+          Inspection measures time from handback to confirmation for returns confirmed this period.</p>
+        <p className="text-sm leading-6 text-ink-muted">Queue outcomes cover requests made this period.
+          Claim rate counts accepted and expired offers. Wait measures time to acceptance or expiry.
+          We hide queue and repair recovery figures until each group includes five students.</p>
+        {!assets.length ? <p className="text-sm">No listed equipment in this period.</p> :
+          <div className="overflow-x-auto" role="region" aria-label="Operational measurements" tabIndex={0}>
+            <table className="w-full text-right text-sm tabular-nums">
+              <thead><tr>{['Resource','Use (h)','Serviceable (h)','Utilization','Repair (h)','Inspection (min)','Uncollected','Wait (min)','Expired requests','Claim rate','Auto moves'].map(title =>
+                <th key={title} className="min-w-24 px-3 py-4 font-medium first:pl-0 first:text-left" scope="col">{title}</th>)}</tr></thead>
+              <tbody>{assets.map(asset => <tr key={asset.id} className="border-t border-line">
+                <th scope="row" className="min-w-40 py-4 pr-4 text-left font-medium wrap-anywhere">{asset.name}
+                  <span className="block text-xs text-ink-muted">{asset.location}</span>
+                </th>
+                {[asset.actual.toFixed(1), asset.service.toFixed(1), percent(asset.occupied, asset.service),
+                  asset.repairs.toFixed(1), asset.inspection?.toFixed(1), asset.uncollected,
+                  asset.elapsed?.toFixed(1), asset.lost, percent(asset.claims ?? 0, asset.decisions ?? 0), asset.recovered]
+                  .map((value, i) => <td key={i} className="px-3 py-4">{value ?? '—'}</td>)}
+              </tr>)}</tbody>
+            </table>
+          </div>}
+      </section>
+      <section className="surface-panel space-y-3 p-5">
+        <h2 className="text-lg font-semibold">Notification delivery</h2>
+        <p className="text-sm leading-6 text-ink-muted">Includes older jobs still queued. Accepted means the provider took the request.
+          Delivery receipts and bounces are unavailable. Confirm arrival in a test inbox.</p>
+        {!delivery.length && <p className="text-sm">No delivery jobs recorded for this period.</p>}
+        {delivery.map(job => <div className="border-t border-line pt-3 text-sm leading-6" key={job.channel}>
+          <h3 className="font-semibold capitalize">{job.channel}</h3>
+          <p>{job.accepted} accepted · {job.failed} failed · {job.skipped} skipped · {job.queued} queued
+            {job.queued > 0 && ' · ' + job.attempted + ' attempted · oldest ' + Math.ceil(job.oldest ?? 0) + ' min'}</p>
+          {(job.failed > 0 || job.delayed > 0) && <p role="status" className="text-status-rejected">
+            {job.delayed > 0 && job.delayed + ' waiting-list alerts delayed over two minutes. '}
+            Review provider configuration and worker logs before retrying.</p>}
+        </div>)}
       </section>
     </div>
   )

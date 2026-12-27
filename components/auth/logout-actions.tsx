@@ -1,5 +1,6 @@
 'use client'
 
+import { saveIntent } from '@/lib/auth/intent'
 import { useState } from 'react'
 import { LogOut } from 'lucide-react'
 import { toast } from 'sonner'
@@ -21,6 +22,7 @@ function useLogout() {
         return
       }
 
+      saveIntent()
       window.location.replace('/login')
     } catch {
       toast.error('Could not sign out. Please try again.')

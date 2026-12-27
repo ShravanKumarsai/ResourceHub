@@ -1,5 +1,6 @@
 'use server'
 
+import { evidenceUrl } from '@/lib/uploads/server'
 import { revalidatePath } from 'next/cache'
 import { CONDITION_LABEL } from '@/lib/format'
 import type { ConditionRating } from '@/lib/types'
@@ -243,19 +244,6 @@ export async function loadManagedHandoverHistory(
   const flagByBooking = new Map(
     (flagsResult.data ?? []).map((flag) => [flag.booking_id, flag.flagged_at]),
   )
-  const evidenceUrls = new Map<string, string>()
-  const evidencePaths = [...new Set(
-    (reportsResult.data ?? []).flatMap((report) => report.evidence_paths),
-  )]
-  // A missing or inaccessible attachment must not hide the entire history.
-  // Only sign paths from reports the current manager could read under RLS.
-  if (evidencePaths.length) {
-    const { data } = await supabase.storage.from('handover-evidence').createSignedUrls(evidencePaths, 3600)
-    for (const file of data ?? []) {
-      if (file.path && file.signedUrl && !file.error) evidenceUrls.set(file.path, file.signedUrl)
-    }
-  }
-
   function mapCondition(report: ConditionReportRow | undefined): HandoverCondition | null {
     if (!report) return null
     return {
@@ -263,11 +251,10 @@ export async function loadManagedHandoverHistory(
       notes: report.notes,
       checklist: report.checklist,
       recordedAt: report.recorded_at,
-      unavailableEvidence: report.evidence_paths.filter(path => !evidenceUrls.has(path)).length,
-      evidence: report.evidence_paths.flatMap((path) => {
-        const url = evidenceUrls.get(path)
-        return url ? [{ path, url }] : []
-      }),
+      unavailableEvidence: 0,
+      evidence: report.evidence_paths.map((_, index) => ({
+        path: report.id + '-' + index, url: evidenceUrl('handover', report.id, index),
+      })),
     }
   }
 
@@ -372,6 +359,7 @@ export async function manageRepair(
   })
   if (error || data === null) {
     if (error?.code === '42501') return { error: 'Only the assigned manager can manage this repair.' }
+    if (error?.message === 'Independent safety review required.') return { error: 'Send a testing update and ask an independent campus administrator to verify safety in Incidents.' }
     if (error?.code === '55000') return { error: 'This record has changed. Close the form and refresh.' }
     return { error: 'Could not confirm the change. Refresh before trying again.' }
   }

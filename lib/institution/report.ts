@@ -21,11 +21,17 @@ function counters() {
   return { bookings: 0, completed: 0, cancelled: 0, hours: 0, incidents: 0, unresolved: 0 }
 }
 
-type Row = ReturnType<typeof counters> & { name: string; location: string }
+export type Observation = {
+  id: string; name: string; location: string
+  actual: number; repairs: number; inspection: number | null; uncollected: number
+  recovered: number | null; lost: number | null; claims: number | null; decisions: number | null
+  elapsed: number | null; service: number; occupied: number
+}
+type Row = ReturnType<typeof counters> & { name: string; location: string; metrics?: Omit<Observation, 'id'> }
 
 // Keep only anonymous counters as each page arrives. Even an aggregate of a hidden
 // resource is grouped with other restricted resources, never identified separately.
-export function reportBuilder() {
+export function reportBuilder(window?: ReturnType<typeof reportWindow>) {
   const rows = new Map<string, Row>()
   const total = counters()
   function rowFor(entry: Entry) {
@@ -43,7 +49,10 @@ export function reportBuilder() {
   }
   return {
     booking(entry: Booking) {
-      const duration = (Date.parse(entry.ends_at) - Date.parse(entry.starts_at)) / 3_600_000
+      const start = Math.max(Date.parse(entry.starts_at), window ? Date.parse(window.from) : -Infinity)
+      const end = Math.min(Date.parse(entry.ends_at), window ? Date.parse(window.until) : Infinity)
+      if (start >= end) return
+      const duration = (end - start) / 3_600_000
       for (const target of [total, rowFor(entry)]) {
         target.bookings++
         if (entry.status === 'completed') target.completed++
@@ -56,6 +65,9 @@ export function reportBuilder() {
         target.incidents++
         if (entry.status !== 'resolved') target.unresolved++
       }
+    },
+    observe({id, ...metrics}: Observation) {
+      rowFor({resource_id: id, resources: metrics, status: ''}).metrics = metrics
     },
     summary() {
       return { total, rows: [...rows.values()].sort((a, b) => b.hours - a.hours || a.name.localeCompare(b.name)) }
@@ -72,10 +84,17 @@ function cell(value: string | number) {
 }
 
 export function reportCsv(window: ReturnType<typeof reportWindow>, rows: Row[]) {
-  const header = ['From IST','Until IST','Resource','Location','Bookings','Completed','Cancelled','Reserved hours','Incidents','Unresolved']
+  const header = ['From IST','Until IST','Resource','Location','Bookings','Completed','Cancelled','Reserved hours','Incidents','Unresolved',
+    'Checked out hours','Repair hours','Mean inspection minutes','Uncollected','Serviceable hours','Occupied service hours',
+    'Expired requests (5+ students)','Accepted offers (5+ students)','Decided offers (5+ students)',
+    'Mean time to decision in minutes (5+ students)','Automatic moves (5+ affected students)']
   const data = rows.map(row => [
     reportTimestamp(window.from), reportTimestamp(window.until), row.name, row.location, row.bookings, row.completed,
     row.cancelled, row.hours.toFixed(2), row.incidents, row.unresolved,
+    row.metrics?.actual.toFixed(2) ?? '', row.metrics?.repairs.toFixed(2) ?? '', row.metrics?.inspection?.toFixed(1) ?? '',
+    row.metrics?.uncollected ?? '', row.metrics?.service.toFixed(2) ?? '', row.metrics?.occupied.toFixed(2) ?? '',
+    row.metrics?.lost ?? '', row.metrics?.claims ?? '', row.metrics?.decisions ?? '',
+    row.metrics?.elapsed?.toFixed(1) ?? '', row.metrics?.recovered ?? '',
   ])
   return '\ufeff' + [header, ...data].map(line => line.map(cell).join(',')).join('\r\n') + '\r\n'
 }

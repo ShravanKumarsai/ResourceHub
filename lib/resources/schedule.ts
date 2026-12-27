@@ -26,3 +26,19 @@ export function formatPeriod(period: { start: string; end: string }, zone: strin
   const endLabel = format.format(end)
   return format.format(start) + '–' + (endLabel === '00:00' ? '24:00' : endLabel)
 }
+
+// A merged opening has exactly one earliest start. Never join separate
+// openings across a pending request, held offer, closure or confirmed session.
+export function fittingWindows(
+  week: { day: string; periods: { state: string; start: string; end: string; step?: number }[] }[],
+  minutes: number,
+  maxHours: number,
+) {
+  if (!Number.isInteger(minutes) || minutes <= 0 || minutes > maxHours * 60) return []
+  return week.flatMap(row => row.periods.flatMap(period => {
+    if (period.state !== 'Open' || minutes % (period.step ?? 30)) return []
+    const end = Date.parse(period.start) + minutes * 60_000
+    if (end > Date.parse(period.end)) return []
+    return [{ day: row.day, start: period.start, end: new Date(end).toISOString() }]
+  }))
+}

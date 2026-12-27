@@ -1,4 +1,4 @@
-// Browser-side feedback only. Storage policies and bucket limits remain authoritative.
+// Shared by browser feedback and server-side verification of the stored object.
 const MB = 1024 * 1024
 const IMAGE_TYPES = ['image/jpeg', 'image/png', 'image/webp']
 
@@ -48,7 +48,7 @@ function dimensions(bytes: Uint8Array, type: string): [number, number] | null {
   return null
 }
 
-export async function validateUpload(file: File, purpose: 'resource' | 'evidence') {
+export async function validateUploadBytes(file: Blob, purpose: 'resource' | 'evidence', path?: string) {
   const limit = purpose === 'resource' ? 5 : 10
   if (file.size < 1 || file.size > limit * MB) {
     throw new Error(`Select a nonempty file no larger than ${limit} MB.`)
@@ -59,6 +59,8 @@ export async function validateUpload(file: File, purpose: 'resource' | 'evidence
       ? 'Choose a JPEG, PNG or WebP image.'
       : 'Choose a JPEG, PNG, WebP or PDF file.')
   }
+  const suffix = file.type === 'image/jpeg' ? 'jpg' : file.type.split('/')[1]
+  if (path !== undefined && !path.endsWith('.' + suffix)) throw new Error('File extension does not match the content type.')
   const bytes = new Uint8Array(await file.arrayBuffer())
   if (pdf) {
     const header = new TextDecoder().decode(bytes.subarray(0, 10))
@@ -66,11 +68,17 @@ export async function validateUpload(file: File, purpose: 'resource' | 'evidence
     if (!/^%PDF-(?:1\.[0-7]|2\.0)[\r\n]/.test(header) || !end.endsWith('%%EOF')) {
       throw new Error('This PDF appears incomplete or invalid. Try exporting it again.')
     }
-    return
+    return bytes
   }
   const size = dimensions(bytes, file.type)
   if (!size) throw new Error('The file contents do not match the selected image format.')
   checkSize(...size)
+  return bytes
+}
+
+export async function validateUpload(file: File, purpose: 'resource' | 'evidence') {
+  await validateUploadBytes(file, purpose)
+  if (file.type === 'application/pdf') return
   const bitmap = await createImageBitmap(file).catch(() => {
     throw new Error('The image could not be read. Try exporting it again.')
   })

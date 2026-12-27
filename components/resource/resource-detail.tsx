@@ -1,3 +1,5 @@
+import { hasCampusName } from '@/lib/auth/campus'
+import { authHref, bookingIntent, type BookingIntent } from '@/lib/auth/intent'
 import { Suspense } from 'react'
 import type { Resource } from '@/lib/types'
 import { ScheduleProvider, WeekSchedule } from './week-schedule'
@@ -19,7 +21,7 @@ import { catalogueHref } from '@/lib/resources/catalogue'
 import { getListedResource, getResourceViewer, resourceAccess } from '@/lib/resources/queries'
 import { PackageSearch } from 'lucide-react'
 
-function PublicBookingCard({ resource }: { resource: Resource }) {
+function PublicBookingCard({ resource, intent }: { resource: Resource; intent?: BookingIntent }) {
   return (
     <div className="surface-panel p-5">
       <h2 className="text-base font-semibold">Request time on this resource</h2>
@@ -37,12 +39,12 @@ function PublicBookingCard({ resource }: { resource: Resource }) {
           <dd className="font-medium">{resource.maxDurationHours} hours</dd>
         </div>
       </dl>
-      <Link href={`/login?resource=${resource.id}`} className={`${buttonVariants({ size: 'lg' })} mt-5 w-full`}>
+      <Link href={authHref('/login',intent)} className={`${buttonVariants({ size: 'lg' })} mt-5 w-full`}>
         Log in to view times and book
       </Link>
       <p className="text-ink-muted mt-3 text-center text-[13px]">
         New here?{' '}
-        <Link href={`/register?resource=${resource.id}`} className="text-teal font-medium hover:underline">
+        <Link href={authHref('/register',intent)} className="text-teal font-medium hover:underline">
           Create an account
         </Link>
       </p>
@@ -51,7 +53,7 @@ function PublicBookingCard({ resource }: { resource: Resource }) {
 }
 
 function BulletList({ items }: { items: string[] }) {
-  if (!items.length) return <p className="text-ink-muted text-sm">Not specified by the owner.</p>
+  if (!items.length) return null
   return (
     <ul className="space-y-2.5 text-sm leading-6">
       {items.map((t, i) => (
@@ -83,10 +85,13 @@ export function ResourceNotFound({ embedded = false }: { embedded?: boolean }) {
 }
 
 export async function ResourceDetail({
-  id, from, embedded = false,
+  id, from, embedded = false, mode, draft, lowData = false,
 }: {
   id: string
   from?: string | string[]
+  mode?: "hi" | "lite"
+  lowData?: boolean
+  draft?: {date?:string;start?:string;end?:string}
   embedded?: boolean
 }) {
   const [resource] = await Promise.all([
@@ -96,6 +101,35 @@ export async function ResourceDetail({
   if (!resource) notFound()
 
   const access = await resourceAccess(resource).catch(() => null)
+  const intent = bookingIntent({...draft,resource:id,campus:resource.institutionId})
+  const kind = resource.category+' '+resource.name
+  const room = /\b(room|hall|auditorium|theatre|classroom|venue|seminar|workspaces?)\b/i.test(kind)
+  const compute = /\b(gpu|cluster|compute|computing|server)\b/i.test(kind)
+  const station = /\b(lab|station|bench|workshop)\b/i.test(kind)
+  if (mode) {
+    const hi = mode==='hi'
+    const base = '/resources/'+id
+    return <article lang={hi?'hi':'en'} className="mx-auto max-w-2xl space-y-5 px-4 py-8 leading-7 wrap-anywhere">
+      <nav className="flex flex-wrap justify-between gap-3 font-medium text-teal underline">
+        <Link href={catalogueHref('/'+mode,from)}>{hi?'खोज पर लौटें':'Back to results'}</Link>
+        <Link href={base+'?mode='+(hi?'lite':'hi')+(typeof from==='string'?'&from='+encodeURIComponent(from):'')} lang={hi?'en':'hi'}>{hi?'English':'हिन्दी'}</Link>
+      </nav>
+      <h1 lang="en" className="text-3xl font-semibold">{resource.name}</h1>
+      <p lang="en">{resource.institution} · {resource.location} · {resource.ownerName}</p>
+      <p>{formatPrice(resource.hourlyRate)} · {hi?'अधिकतम':'Maximum'} {resource.maxDurationHours} {hi?'घंटे':'hours'}</p>
+      <p>{hi?'स्कूल या संस्थान की स्वीकृत छात्र सदस्यता ज़रूरी है। विवरण और सुरक्षा निर्देश मूल भाषा में हैं।':'Active student membership is required. The manager’s details and instructions appear in their original language.'}</p>
+      <p lang="en">{resource.description}</p>
+      <h2 className="text-xl font-semibold">{hi?'पात्रता और प्रशिक्षण':'Eligibility and training'}</h2>
+      <div lang="en"><BulletList items={[...resource.eligibility,...resource.training]} /></div>
+      <h2 className="text-xl font-semibold">{hi?'सुरक्षा और उपयोग के नियम':'Safety and use'}</h2>
+      <p>{hi?'इस्तेमाल से पहले प्रबंधक से सुरक्षा के सभी नियम समझ लें। खराबी होने पर इस्तेमाल बंद करें और प्रबंधक को बताएँ।':'Confirm safety rules before use. Stop and notify the manager if anything is damaged.'}</p>
+      <div lang="en"><BulletList items={[...resource.safety,...resource.instructions]} /></div>
+      {resource.underRepair || resource.availability==='unavailable' ? <p>{hi?'अभी नई बुकिंग बंद है।':'Requests are paused.'}</p> :
+        <Link className="inline-flex min-h-11 items-center font-semibold text-teal underline" href={access?.signedIn ? base+'?mode=booking' : authHref('/login',intent)}>
+          {hi?'समय और बुकिंग के लिए अंग्रेज़ी में आगे बढ़ें':'Continue to times and booking in English'}
+        </Link>}
+    </article>
+  }
   const catalogue = embedded ? '/student/explore' : '/explore'
   const listHref = catalogueHref(catalogue, from)
   const CategoryIcon = Object.hasOwn(CATEGORY_ICON, resource.category) ? CATEGORY_ICON[resource.category] : null
@@ -146,14 +180,28 @@ export async function ResourceDetail({
             </div>
           </div>
 
-          <div className="border-line bg-surface relative aspect-[16/9] overflow-hidden rounded-xl border">
+          <section className="space-y-3 text-sm leading-6" aria-labelledby="resource-scope">
+            <h2 id="resource-scope" className="text-xl font-semibold">{room ? 'Room and permitted events' : compute ? 'Compute access' : station ? 'Station and supervision' : 'Use and collection'}</h2>
+            <p className="text-base leading-7">{resource.description}</p>
+            {room && <p className="text-ink-muted">Check seating, access, AV and setup time with {resource.ownerName || 'the manager'} before inviting guests. Include setup and cleanup in the requested time.</p>}
+            {resource.useCases.length > 0 && <BulletList items={resource.useCases} />}
+            <h3 className="font-semibold">Who can book</h3>
+            <p>Active students and researchers at {resource.institution} · {resource.approval} · Up to {resource.maxDurationHours} h</p>
+            {!hasCampusName(resource.institution) && <p className="text-status-pending">Check the campus name with {resource.ownerName || 'the manager'} or your institution office before joining.</p>}
+            <BulletList items={resource.eligibility} />
+            {resource.training.length>0 && <>
+              <h3 className="font-semibold">Required training</h3>
+              <BulletList items={resource.training} />
+            </>}
+          </section>
+          {!lowData && <div className="border-line bg-surface relative aspect-[16/9] overflow-hidden rounded-xl border">
             <ResourceImage
               src={resource.image}
               alt={`${resource.name} at ${resource.institution}`}
               sizes="(min-width: 1024px) 60vw, 100vw"
               className="object-cover"
             />
-          </div>
+          </div>}
           {access?.canBook && (
             <div id="schedule" className="scroll-mt-24">
               <Suspense fallback={<div role="status" className="surface-panel min-h-80 p-5">Loading weekly schedule…</div>}>
@@ -173,7 +221,7 @@ export async function ResourceDetail({
               <p role="alert" className="text-ink-muted text-sm">We couldn’t check your membership. Reload to try again.</p>
             </SectionCard>
           ) : !access.signedIn ? (
-            <PublicBookingCard resource={resource} />
+            <PublicBookingCard resource={resource} intent={intent} />
           ) : access.canBook ? (
             <Suspense fallback={<div role="status" className="surface-panel p-5 text-sm text-ink-muted">Checking equipment requirements…</div>}>
               <BookingControls resource={resource} />
@@ -192,8 +240,7 @@ export async function ResourceDetail({
         </aside>
 
         <div className="min-w-0 space-y-6">
-          <SectionCard title="Overview">
-            <p className="text-[15px] leading-7 text-pretty">{resource.description}</p>
+          {resource.highlights.length>0 && <SectionCard title="Highlights">
             <ul className="mt-5 grid gap-3 empty:hidden sm:grid-cols-2">
               {resource.highlights.map((h, i) => (
                 <li key={i} className="bg-canvas flex gap-3 rounded-lg px-3.5 py-3 text-sm leading-5">
@@ -202,10 +249,10 @@ export async function ResourceDetail({
                 </li>
               ))}
             </ul>
-          </SectionCard>
+          </SectionCard>}
 
           {resource.specs.length ? (
-            <SectionCard title="Specifications">
+            <SectionCard title={room?"Seating and facilities":compute?"Compute specifications":"Specifications"}>
               <dl className="divide-line-muted divide-y text-sm">
                 {resource.specs.map((s, i) => (
                   <div key={i} className="grid grid-cols-[40%_1fr] gap-4 py-3 first:pt-0 last:pb-0 sm:grid-cols-[200px_1fr]">
@@ -217,31 +264,15 @@ export async function ResourceDetail({
             </SectionCard>
           ) : null}
 
-          <div className="grid gap-6 md:grid-cols-2">
-            <SectionCard title="Who can book">
-              <BulletList items={resource.eligibility} />
-            </SectionCard>
-            <SectionCard title="Required training">
-              <BulletList items={resource.training} />
-            </SectionCard>
-          </div>
-
           <SectionCard title="Safety requirements">
             <div className="bg-status-pending-bg text-status-pending mb-4 flex gap-2.5 rounded-lg p-3 text-[13px] leading-5">
               <ShieldAlert className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
-              Review the requirements with the manager before operating equipment. Missing instructions do not mean training is optional.
+              {resource.safety.length ? 'Review these rules with the manager before use.' : 'Safety rules are unconfirmed. Check with the manager before use.'}
             </div>
             <BulletList items={resource.safety} />
           </SectionCard>
 
-          <div className="grid gap-6 md:grid-cols-2">
-            <SectionCard title="Suitable for">
-              <BulletList items={resource.useCases} />
-            </SectionCard>
-            <SectionCard title="Usage instructions">
-              {!resource.instructions.length ? (
-                <p className="text-ink-muted text-sm">Not specified by the owner.</p>
-              ) : null}
+          {resource.instructions.length>0 && <SectionCard title={room?"Entry and setup":"Usage instructions"}>
               <ol className="space-y-3 text-sm leading-6">
                 {resource.instructions.map((t, i) => (
                   <li key={i} className="flex gap-3">
@@ -252,8 +283,7 @@ export async function ResourceDetail({
                   </li>
                 ))}
               </ol>
-            </SectionCard>
-          </div>
+            </SectionCard>}
         </div>
       </ScheduleProvider>
     </div>
@@ -266,7 +296,7 @@ async function InitialSchedule({ resource }: { resource: Resource }) {
   const { supabase } = await getResourceViewer()
   const { data, error } = await supabase.rpc('resource_week_schedule', { p_resource_id: resource.id })
   return (
-    <WeekSchedule resource={resource.id} unavailable={resource.availability === 'unavailable'}
+    <WeekSchedule resource={resource.id} maxHours={resource.maxDurationHours} unavailable={resource.availability === 'unavailable'}
       initialWeek={error ? [] : data ?? []} />
   )
 }

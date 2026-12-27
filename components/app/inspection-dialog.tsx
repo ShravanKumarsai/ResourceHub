@@ -6,7 +6,7 @@ import { manageRepair, reviewHandover, type ManagerHandover } from '@/app/bookin
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Textarea } from '@/components/ui/textarea'
-import { CONDITION_LABEL } from '@/lib/format'
+import { CONDITION_LABEL, formatDateTime } from '@/lib/format'
 import type { ConditionRating } from '@/lib/types'
 
 export function InspectionDialog({ record, close, saved }: {
@@ -15,12 +15,11 @@ export function InspectionDialog({ record, close, saved }: {
   saved: () => void
 }) {
   const [rating, setRating] = useState<ConditionRating>()
-  const [pause, setPause] = useState(true)
   const [notes, setNotes] = useState('')
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
   const returning = !!record.checkedInAt
-  const maintenance = returning && rating === 'damaged' && pause
+  const maintenance = returning && rating === 'damaged'
   const report = returning ? record.checkIn : record.checkOut
   if (!report) return null
   const required = rating && (rating === 'damaged' || rating !== report.rating)
@@ -63,6 +62,16 @@ export function InspectionDialog({ record, close, saved }: {
             {report.notes && <p className="mt-1 whitespace-pre-wrap text-ink-muted">{report.notes}</p>}
             {returning && record.checkoutReview && <p className="mt-2">Manager at checkout · {record.checkoutReview.rating.replace(/_/g, ' ')}</p>}
           </div>
+          <details className="rounded-lg border p-3 text-sm">
+            <summary className="cursor-pointer font-semibold">{returning ? 'Compare collection and return' : 'Review collection evidence'}</summary>
+            {[record.checkOut, record.checkIn].map((item, index) => item && <div key={index} className="mt-2 space-y-1 border-t pt-2">
+              <p className="font-medium">{index ? 'Return' : 'Collection'} · {formatDateTime(item.recordedAt)} · {item.rating.replace(/_/g, ' ')}</p>
+              <p>{item.checklist.join(', ')}</p>
+              {item.notes && <p>{item.notes}</p>}
+              {item.evidence.map((file,i) => <a key={file.path} className="block underline" href={file.url} target="_blank" rel="noreferrer">{index ? 'Return' : 'Collection'} attachment {i+1}</a>)}
+              {item.unavailableEvidence > 0 && <p>Some attachments are unavailable. Refresh to retry.</p>}
+            </div>)}
+          </details>
           <fieldset className="min-w-0" disabled={saving}>
             <legend className="mb-2 font-semibold">Condition you observed</legend>
             <div className="grid grid-cols-2 gap-2">
@@ -88,13 +97,10 @@ export function InspectionDialog({ record, close, saved }: {
           {returning && rating === 'damaged' && (
             <div className="rounded-lg bg-status-pending-bg p-3 text-sm">
               <label className="flex items-start gap-2 font-semibold">
-                <input type="checkbox" className="mt-1 accent-teal" checked={pause} disabled={saving}
-                  onChange={event => setPause(event.target.checked)} />
+                <input type="checkbox" className="mt-1 accent-teal" checked disabled />
                 Place under maintenance
               </label>
-              <p className="mt-1" aria-live="polite">{pause
-                ? 'Pause bookings, approvals and checkout until repair. Existing reservations stay on file. Affected students will be notified.'
-                : 'This review will not block bookings. Leave unchecked only if the resource is safe to use.'}</p>
+              <p className="mt-1" aria-live="polite">Booking and checkout stay paused until a manager records a repair and safety check. Existing reservations stay on file.</p>
             </div>
           )}
           <p className="text-sm">{returning ? 'Confirm only after you receive and inspect the resource.' : 'Verify only after you see the student collect the resource.'} This review is final.</p>

@@ -6,24 +6,26 @@ import { ArrowRight, Eye, EyeOff } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { ProgressButton } from '@/components/app/action-progress'
 import { Input } from '@/components/ui/input'
-import { withResource, type WorkspaceId } from '@/lib/auth/access'
+import { authHref, saveIntent, type BookingIntent } from '@/lib/auth/intent'
+import type { WorkspaceId } from '@/lib/auth/access'
 import { createClient } from '@/lib/supabase/client'
 
 export function LoginForm({
   initialWorkspace,
-  resource,
+  intent,
   verificationFailed,
   configured,
   google,
   microsoft,
 }: {
   initialWorkspace?: WorkspaceId
-  resource?: string
+  intent?: BookingIntent
   verificationFailed: boolean
   configured: boolean
   google: boolean
   microsoft: boolean
 }) {
+  const resource = intent?.resource
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [visible, setVisible] = useState(false)
@@ -57,6 +59,7 @@ export function LoginForm({
         },
       })
       if (error || !data.url) throw error
+      saveIntent(intent)
       document.cookie = `rh_oauth_resource=${resource ?? ''}; Path=/auth/callback; Max-Age=${resource ? 600 : 0}; SameSite=Lax${location.protocol === 'https:' ? '; Secure' : ''}`
       window.location.assign(data.url)
     } catch {
@@ -102,6 +105,7 @@ export function LoginForm({
         return
       }
 
+      saveIntent(intent)
       const params = new URLSearchParams()
       if (initialWorkspace) params.set('workspace', initialWorkspace)
       if (resource) params.set('resource', resource)
@@ -208,7 +212,7 @@ export function LoginForm({
             Back to login
           </button>
         ) : (
-          <>New to ResourceHub? <Link href={withResource('/register', resource)} className="text-teal font-medium hover:underline">Create an account</Link></>
+          <>New to ResourceHub? <Link href={authHref('/register', intent)} className="text-teal font-medium hover:underline">Create an account</Link></>
         )}
       </p>
     </div>

@@ -1,6 +1,9 @@
 import type { Metadata } from 'next'
 import { RouteLink as Link } from '@/components/ui/route-link'
-import { isUuid, workspaceDestination } from '@/lib/auth/access'
+import { isUuid } from '@/lib/auth/access'
+import { cookies } from 'next/headers'
+import { restoreIntent, studentHref } from '@/lib/auth/intent'
+import { campusName } from '@/lib/auth/campus'
 import { LogoutButton } from '@/components/auth/logout-actions'
 import { MembershipRequestForm } from '@/components/auth/membership-request-form'
 import { buttonVariants } from '@/components/ui/button'
@@ -19,6 +22,8 @@ interface MembershipRecord {
 }
 
 interface InstitutionRecord {
+  support_email: string | null
+  review_days: number | null
   id: string
   name: string
   is_active: boolean
@@ -53,19 +58,20 @@ export default async function AccountStatusPage({
         )
         .eq('user_id', user.id)
         .order('created_at', { ascending: false }),
-      supabase.from('institutions').select('id, name, is_active').order('name'),
+      supabase.from('institutions').select('id, name, is_active, support_email, review_days').order('name'),
   ])
 
   if (institutionsError) throw institutionsError
   if (profileError) throw profileError
   if (membershipsError) throw membershipsError
 
-  const resource = isUuid(params.resource) ? params.resource : user.user_metadata.signup_resource
+  const intent = restoreIntent(params.resource, (await cookies()).get('rh_booking_intent')?.value, user.user_metadata.signup_intent)
+  const resource = intent?.resource
   const membershipRecords = (memberships ?? []) as unknown as MembershipRecord[]
   const registered = new Set(membershipRecords.map((entry) => entry.institution_id))
   const active = ((institutions ?? []) as InstitutionRecord[]).filter((entry) => entry.is_active)
-  const institutionNames = new Map(active.map((entry) => [entry.id, entry.name]))
-  const options = active.filter((entry) => !registered.has(entry.id))
+  const institutionNames = new Map(active.map((entry) => [entry.id, campusName(entry.name)]))
+  const options = active.filter((entry) => !registered.has(entry.id)).map(item => ({ ...item, name: campusName(item.name) }))
 
   const setupMessage =
     params.institution_access === 'denied'
@@ -107,6 +113,7 @@ export default async function AccountStatusPage({
           </h2>
           <ul className="divide-line divide-y rounded-lg border">
             {membershipRecords.map((membership) => {
+              const campus = active.find(item => item.id === membership.institution_id)
               const roleNames = membership.institution_membership_roles.map((role) =>
                 role.role === 'resource_owner'
                   ? 'Equipment manager'
@@ -140,6 +147,10 @@ export default async function AccountStatusPage({
                       ? ` · Reviewed ${new Date(membership.reviewed_at).toLocaleString('en-GB', { timeZone: 'Asia/Kolkata' })} IST`
                       : ''}
                   </p>
+                  {campus && membership.status !== 'active' && <p className="mt-2 text-sm">
+                    {membership.status === 'pending' && campus.review_days && 'Expected review within ' + campus.review_days + ' days. '}
+                    {campus.support_email && <a className="font-medium text-teal underline" href={'mailto:' + campus.support_email}>Contact campus support</a>}
+                  </p>}
                   {membership.status === 'active' && institutionNames.has(membership.institution_id) ? (
                     <div className="mt-3 flex flex-wrap gap-2">
                       {membership.institution_membership_roles.some(
@@ -152,7 +163,7 @@ export default async function AccountStatusPage({
                       {membership.institution_membership_roles.some(
                         (role) => role.role === 'student',
                       ) ? (
-                        <Link href={workspaceDestination('student', resource)} className={buttonVariants({ size: 'sm' })}>
+                        <Link href={studentHref(!intent?.campus || intent.campus === membership.institution_id ? intent : undefined)} className={buttonVariants({ size: 'sm' })}>
                           Student workspace
                         </Link>
                       ) : null}
@@ -171,7 +182,8 @@ export default async function AccountStatusPage({
           </ul>
           {membershipRecords.some((membership) => membership.status === 'pending') ? (
             <p role="status" className="text-status-pending text-sm">
-              Your request is pending. You cannot enter the requested workspace until an institution administrator approves it.
+              Your request is pending. {user.email_confirmed_at ? 'Email verified.' : 'Check your inbox to verify your email.'}
+              {' '}Your campus decides when to review requests. Ask your department office for the review date or to correct your requested role. Include the request date above.
             </p>
           ) : null}
           {membershipRecords.some((membership) => membership.status === 'rejected') ? (

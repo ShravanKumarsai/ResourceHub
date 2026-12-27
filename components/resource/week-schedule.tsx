@@ -6,10 +6,10 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { createClient } from '@/lib/supabase/client'
 import type { Database } from '@/lib/supabase/database.types'
-import { dayAfter, formatPeriod, scheduleDay } from '@/lib/resources/schedule'
+import { dayAfter, formatPeriod, scheduleDay, fittingWindows } from '@/lib/resources/schedule'
 
 type Week = Database['public']['Functions']['resource_week_schedule']['Returns']
-type Choice = { day: string; start: string; id: number }
+type Choice = { day: string; start: string; end?: string; id: number }
 
 function usePlanner() {
   const [choice, choose] = useState<Choice>()
@@ -40,7 +40,7 @@ const tones = {
   'Your offer': 'bg-status-info-bg text-status-info',
 }
 
-export function WeekSchedule({ resource, unavailable, initialWeek }: { resource: string; unavailable: boolean; initialWeek: Week }) {
+export function WeekSchedule({ resource, unavailable, initialWeek, maxHours }: { maxHours: number; resource: string; unavailable: boolean; initialWeek: Week }) {
   const { choose, enabled, revision, refresh } = useSchedule()
   const [start, setStart] = useState('')
   const [week, setWeek] = useState(initialWeek)
@@ -48,6 +48,7 @@ export function WeekSchedule({ resource, unavailable, initialWeek }: { resource:
   const [loading, setLoading] = useState(!initialWeek.length)
   const [error, setError] = useState(false)
   const [today, setToday] = useState(initialWeek[0]?.today ?? '')
+  const [minutes,setMinutes] = useState(60)
   const first = start || today
   const limit = today && dayAfter(today, 3650)
   const previous = first && dayAfter(first, -7)
@@ -80,13 +81,15 @@ export function WeekSchedule({ resource, unavailable, initialWeek }: { resource:
     return () => controller.abort()
   }, [resource, start, revision])
 
-  function select(day: string, time: string) {
-    choose(last => ({ day, start: time, id: (last?.id ?? 0) + 1 }))
+  function select(day: string, time: string, end?: string) {
+    choose(last => ({ day, start: time, end, id: (last?.id ?? 0) + 1 }))
     const form = document.getElementById('booking')
     form?.focus({ preventScroll: true })
     form?.scrollIntoView({ block: 'start' })
   }
 
+  const openings = fittingWindows(week, minutes, maxHours)
+  const soonest = openings[0]
   const confirmed = week.some(row => row.periods.some(p => p.state === 'Confirmed'))
   return (
     <section aria-labelledby="schedule-heading" className="surface-panel p-4 sm:p-5">
@@ -125,6 +128,26 @@ export function WeekSchedule({ resource, unavailable, initialWeek }: { resource:
         : error ? <div role="alert" className="text-sm">Couldn’t load this week. Choose a future date or
           <Button variant="link" onClick={refresh}>try again</Button></div>
         : <>
+          {enabled && !unavailable && <div className="mb-4 space-y-2 rounded-xl bg-canvas p-3 text-sm">
+            <div className="flex flex-wrap items-end gap-2">
+              <label className="flex flex-1 flex-col gap-1 font-medium">Duration
+                <select className="h-11 rounded-lg border bg-white px-2" value={minutes} onChange={e=>setMinutes(Number(e.target.value))}>
+                  {[15,30,45,60,90,120,150,180,240,300,360,420,480,540,600,720].filter(m=>m<=maxHours*60).map(m=>
+                    <option key={m} value={m}>{m} minutes</option>)}
+                </select>
+              </label>
+              <Button disabled={!soonest} onClick={()=>select(soonest.day,soonest.start,soonest.end)}>Next available</Button>
+            </div>
+            <p role="status" className="text-ink-muted">{soonest ? 'First match · '+scheduleDay(soonest.day)+' '+formatPeriod(soonest,zone) :
+              'No matching window this week. Try a shorter duration or another week.'}</p>
+            <details>
+              <summary className="cursor-pointer py-2">Matching windows ({openings.length})</summary>
+              <p className="text-ink-muted">First start in each continuous opening. Shorter gaps and durations outside the campus time step are excluded.</p>
+              {openings.map(o=><button key={o.start} className="block min-h-11 font-medium text-teal underline" onClick={()=>select(o.day,o.start,o.end)}>
+                {scheduleDay(o.day)} · {formatPeriod(o,zone)}
+              </button>)}
+            </details>
+          </div>}
           <ol className="divide-line-muted border-line-muted divide-y border-y">
             {week.map(row => {
               const label = scheduleDay(row.day)
@@ -140,7 +163,7 @@ export function WeekSchedule({ resource, unavailable, initialWeek }: { resource:
                       const style = 'inline-flex min-h-11 flex-col justify-center rounded-lg px-3 py-1 text-left text-xs leading-4 ' + tones[period.state]
                       const key = period.state + period.start
                       const content = <><span className="font-semibold">{period.state}</span><span className="tabular-nums">{time}</span></>
-                      return enabled && period.state === 'Open' ? (
+                      return enabled && !unavailable && period.state === 'Open' ? (
                         <button key={key} type="button" className={style + ' transition-colors hover:ring-1 hover:ring-teal focus-visible:outline-2 focus-visible:outline-teal'}
                           aria-label={`Open ${time}, ${label}. Select start time`} onClick={() => select(row.day, period.start)}>{content}</button>
                       ) : <span key={key} className={style}>{content}</span>

@@ -2,6 +2,7 @@
 
 import { RouteLink as Link } from '@/components/ui/route-link'
 import { useSearchParams } from 'next/navigation'
+import { useChoicePreview } from './choice-preview'
 import { useSchedule } from './week-schedule'
 import { SlotCalendar, type Selection } from './booking-panel-calendar'
 import { ProgressButton } from '@/components/app/action-progress'
@@ -60,14 +61,16 @@ export function BookingPanel({ resource, bookingsHref }: { resource: Resource; b
         return
       }
       setSource({ id, start: data.starts_at, name: (data.resources as { name?: string } | null)?.name ?? 'Original session',
-        protected: data.status === 'approved' && !!data.disrupted_at })
+        protected: data.status === 'approved' })
       setPurpose(data.purpose)
     }
     void load(replaces).catch(() => { if (active) setSource(null) })
     return () => { active = false }
   }, [replaces, resource.id])
 
-  const unavailable = resource.availability === 'unavailable' || (!!replaces && source?.id !== replaces)
+  const campus = params.get('campus')
+  const campusMismatch = !!campus && !!resource.institutionId && campus !== resource.institutionId
+  const unavailable = campusMismatch || resource.availability === 'unavailable' || (!!replaces && source?.id !== replaces)
   const timeRange = slot?.range ?? null
   const duration = timeRange ? (Date.parse(timeRange.endsAt) - Date.parse(timeRange.startsAt)) / 3600000 : 0
 
@@ -103,7 +106,15 @@ export function BookingPanel({ resource, bookingsHref }: { resource: Resource; b
     }
   }, [resource.id, timeRange, unavailable, checkAttempt, submitted])
 
+  const sessions = timeRange ? Array.from({length: weeks}, (_, index) => ({
+    start: new Date(Date.parse(timeRange.startsAt) + index * 604800000).toISOString(),
+    end: new Date(Date.parse(timeRange.endsAt) + index * 604800000).toISOString(),
+  })) : []
+  const preview = useChoicePreview(resource.id, sessions)
+  const blocked = preview?.some(item => item.repair || item.state !== 'Likely open' ||
+    (!item.cleared && resource.approval === 'Automatic confirmation'))
   const errors: string[] = []
+  if (blocked) errors.push('Review the affected session and choose another time or complete clearance.')
   if (!date) errors.push('Choose a date for your session.')
   if (duration <= 0) errors.push('The end time must be after the start time.')
   else if (duration > resource.maxDurationHours)
@@ -203,7 +214,7 @@ export function BookingPanel({ resource, bookingsHref }: { resource: Resource; b
         </p>
         {replaces && source?.protected && submitted.status === 'pending' && <p className="mt-3 text-sm">Your original booking stays in place until this replacement is approved.</p>}
         {replaces && submitted.status === 'approved' && <p className="mt-3 text-sm">Your original booking has been released.</p>}
-        {weeks>1 && <p className="mt-3 text-sm">{weeks} weekly sessions submitted. The first reference is below. Track each session in My bookings.</p>}
+        {weeks>1 && <p className="mt-3 text-sm">{weeks} weekly sessions submitted. The series ID is the first reference below. View or cancel individual weeks in My bookings.</p>}
         <dl className="border-line-muted mt-4 space-y-2.5 border-t pt-4 text-sm">
           <div className="flex justify-between">
             <dt className="text-ink-muted">Reference</dt>
@@ -257,7 +268,7 @@ export function BookingPanel({ resource, bookingsHref }: { resource: Resource; b
       {unavailable ? (
         <div className="bg-status-rejected-bg text-status-rejected mt-4 flex gap-2 rounded-lg p-3 text-[13px] leading-5">
           <AlertTriangle className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
-          This resource is currently unavailable for new requests.
+          {campusMismatch ? 'This booking link belongs to another campus. Choose the resource from your campus catalogue.' : 'This resource is currently unavailable for new requests.'}
         </div>
       ) : null}
       {replaces && (
@@ -265,7 +276,7 @@ export function BookingPanel({ resource, bookingsHref }: { resource: Resource; b
           {source && <strong className="mb-1 block">{source.name} · {formatDateTime(source.start)}</strong>}
           {source?.protected
             ? 'Your original booking stays in place until the replacement is confirmed.'
-            : 'Submitting releases your original slot. A new request may need approval.'}{' '}
+            : 'Submitting withdraws your pending request. A new request may need approval.'}{' '}
           <Link className="underline" href={bookingsHref}>Keep original</Link>
         </p>
       )}
@@ -287,6 +298,18 @@ export function BookingPanel({ resource, bookingsHref }: { resource: Resource; b
           </select>
           {party>1 && <span className="text-xs leading-5 text-ink-muted">The manager must confirm capacity. This request grants no additional accounts access or training clearance.</span>}
         </label>}
+        {!!sessions.length && <div aria-live="polite" className="grid gap-2 rounded-lg bg-canvas p-3 text-sm">
+          <strong>Session eligibility · IST</strong>
+          {sessions.map((session,index) => {
+            const item = preview?.find(candidate => candidate.slot === index + 1)
+            return <div key={session.start} className="border-t border-line pt-2">
+              <p>{formatDateTime(session.start)} · {formatINR(duration * resource.hourlyRate)}</p>
+              <p>{resource.approval} · {item ? item.repair ? 'Under maintenance' : item.state : preview === undefined ? 'Checking…' : 'Preview unavailable'}</p>
+              {item && <p>Active member · {item.cleared ? 'Training requirements met through session end' : <a className="underline" href="#training">Review training or renew clearance</a>}
+                {item.expiry && ` · Valid until ${formatDateTime(item.expiry)}`}</p>}
+            </div>
+          })}
+        </div>}
         <div>
           <label htmlFor="bk-purpose" className="mb-1.5 block text-[13px] font-medium">
             Purpose of use
@@ -386,7 +409,7 @@ export function BookingPanel({ resource, bookingsHref }: { resource: Resource; b
           className="mt-4 w-full"
           pending={isSubmitting || checking}
           pendingLabel={checking ? 'Checking availability…' : 'Submitting…'}
-          disabled={!timeRange || unavailable || busy || !!availabilityError || availability?.hardConflict || availability?.resourceAvailable === false}
+          disabled={!timeRange || unavailable || busy || blocked || !!availabilityError || availability?.hardConflict || availability?.resourceAvailable === false}
         >
           {replaces
             ? (source?.protected && resource.approval === 'Owner approval' ? 'Request replacement' : 'Replace booking')

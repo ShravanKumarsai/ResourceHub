@@ -1,5 +1,6 @@
 'use server'
 
+import { readValidatedObject } from '@/lib/uploads/server'
 import { revalidatePath } from 'next/cache'
 import { requireWorkspaceRole } from '@/lib/auth/workspace'
 import { isUuid } from '@/lib/auth/access'
@@ -204,8 +205,7 @@ export async function setResourceImagePath(
     if (folder !== resourceId || !file || extra.length || !/^[0-9a-f-]{36}\.(jpg|png|webp)$/.test(file)) {
       throw new Error('Image path does not match this resource.')
     }
-    const { data: exists, error } = await supabase.storage.from('resource-images').exists(imagePath)
-    if (error || !exists) throw new Error('The uploaded image is unavailable.')
+    await readValidatedObject(supabase, 'resource-images', imagePath)
   }
 
   const { error } = await supabase

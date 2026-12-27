@@ -2,8 +2,12 @@
 
 import { RouteLink as Link } from '@/components/ui/route-link'
 import { BookingChange, moveLink, repairChoices } from './booking-change'
-import { CalendarActions } from './student-bookings-calendar'
-import { useEffect, useMemo, useState } from 'react'
+import { createClient } from '@/lib/supabase/client'
+import { Textarea } from '@/components/ui/textarea'
+import { CalendarActions, CalendarFeed } from './student-bookings-calendar'
+import { useBookingWorkspace } from '@/components/app/booking-workspace'
+import type { QueuePage } from '@/app/bookings/workspace'
+import { useState } from 'react'
 import { CalendarX } from 'lucide-react'
 import { toast } from 'sonner'
 import { handoverAction } from '@/app/bookings/schedule'
@@ -14,17 +18,7 @@ import { ConfirmAction } from '@/components/app/confirm-action'
 import { buttonVariants, Button } from '@/components/ui/button'
 import { NativeSelect } from '@/components/ui/native-select'
 import { BOOKING_STATUS_LABEL, formatDate, indiaDate, indiaTime } from '@/lib/format'
-import { createClient } from '@/lib/supabase/client'
-import type { Booking, BookingStatus, WaitingListEntry } from '@/lib/types'
-
-type QueuedSlot = WaitingListEntry & {
-  underRepair?: boolean
-  expires?: string | null
-  localDate?: string
-  localStart?: string
-  localEnd?: string
-}
-type BookingTimes = Record<string, { start: string; end: string }>
+import type { Booking, BookingStatus } from '@/lib/types'
 
 const moveReasons: Record<string, string> = {
   expired: 'The preferred time passed during repair.',
@@ -48,242 +42,52 @@ const FILTERS: { value: 'all' | BookingStatus; label: string }[] = [
 
 const DATE_FILTERS = [
   { value: 'all', label: 'All dates' },
-  { value: 'future', label: 'Future only' },
-  { value: 'past', label: 'Past only' },
+  { value: 'active', label: 'Upcoming & active' },
+  { value: 'history', label: 'History' },
   { value: 'this-month', label: 'This month' },
 ] as const
 
-function normalizeBookingStatus(value: string): BookingStatus {
-  return value === 'in_use' ? 'in-use' : (value as BookingStatus)
-}
-
-async function loadStudentBookingData() {
-  const supabase = createClient()
-  const { data: userData } = await supabase.auth.getUser()
-  if (!userData.user) {
-    throw new Error('Sign in again to view your bookings.')
-  }
-
-  const [{ data: bookingsData, error: bookingsError }, waitingResult, profileResult] = await Promise.all([
-    supabase.from('bookings')
-      .select('id, resource_id, requester_user_id, starts_at, ends_at, status, purpose, created_at, decision_note, auto_move_rate, repair_move_result, repair_backups, repair_attempts, disrupted_at, preferred_start, preferred_end, replaces_booking_id')
-      .eq('requester_user_id', userData.user.id)
-      .order('starts_at', { ascending: false }),
-    supabase.rpc('list_my_resource_waiting_list'),
-    supabase.from('profiles').select('display_name').eq('id', userData.user.id).maybeSingle(),
-  ])
-  if (bookingsError) throw bookingsError
-  const displayName = profileResult.data?.display_name || 'Student'
-  const resourceIds = bookingsData.map(booking => booking.resource_id)
-
-  let waitingListError: string | null = null
-  let waitingRows: {
-    entry_id: string
-    resource_id: string
-    starts_at: string
-    ends_at: string
-    created_at: string
-    queue_position: number | null
-    offer_expires_at?: string | null
-    local_date?: string
-    local_start?: string
-    local_end?: string
-    status: string
-  }[] = []
-
-  if (waitingResult.error) {
-    if (waitingResult.error.code === 'PGRST202') {
-      const { data: legacyRows, error: legacyError } = await supabase
-        .from('waiting_list_entries')
-        .select('id, resource_id, starts_at, ends_at, created_at, status')
-        .eq('requester_user_id', userData.user.id)
-        .order('starts_at', { ascending: false })
-
-      if (legacyError) {
-        waitingListError = 'Waiting-list entries could not be loaded.'
-      } else {
-        waitingRows = (legacyRows ?? []).map((entry) => ({
-          entry_id: entry.id,
-          resource_id: entry.resource_id,
-          starts_at: entry.starts_at,
-          ends_at: entry.ends_at,
-          created_at: entry.created_at,
-          queue_position: null,
-          status: entry.status,
-        }))
-        waitingListError = 'Queue positions and cancellation are unavailable until the availability migration is applied.'
-      }
-    } else {
-      waitingListError = 'Waiting-list entries could not be loaded.'
-    }
-  } else {
-    waitingRows = (waitingResult.data ?? []).map((entry) => ({
-      ...entry,
-      status: 'status' in entry && entry.status === 'offered' ? 'offered' : 'waiting',
-    }))
-  }
-
-  const allResourceIds = [...new Set([
-    ...resourceIds,
-    ...waitingRows.map((entry) => entry.resource_id),
-  ])]
-  const { data: resourceRows, error: resourceError } = allResourceIds.length
-    ? await supabase.from('resources').select('id, name, under_repair, hourly_rate').in('id', allResourceIds)
-    : { data: [], error: null }
-  if (resourceError) throw resourceError
-
-  const rates = new Map((resourceRows ?? []).map(row => [row.id, row.hourly_rate]))
-  const repairs = new Set((resourceRows ?? []).filter(row => row.under_repair).map(row => row.id))
-  const resourceNames = Object.fromEntries((resourceRows ?? []).map((resource) => [resource.id, resource.name]))
-  const bookings: Booking[] = (bookingsData ?? []).map((booking) => {
-    const start = new Date(booking.starts_at)
-    const end = new Date(booking.ends_at)
-    const mapped: Booking = {
-      id: booking.id,
-      resourceId: booking.resource_id,
-      resourceRate: rates.get(booking.resource_id),
-      autoMove: booking.auto_move_rate !== null,
-      backups: booking.repair_backups,
-      attempts: booking.repair_attempts,
-      moveResult: booking.repair_move_result,
-      disruptedAt: booking.disrupted_at,
-      preferredStart: booking.preferred_start,
-      preferredEnd: booking.preferred_end,
-      replaces: booking.replaces_booking_id,
-      underRepair: repairs.has(booking.resource_id),
-      requesterId: booking.requester_user_id,
-      requesterName: displayName,
-      requesterAffiliation: 'Institution',
-      date: indiaDate(booking.starts_at),
-      start: indiaTime(start),
-      end: indiaTime(end),
-      purpose: booking.purpose,
-      status: normalizeBookingStatus(booking.status),
-      createdAt: booking.created_at,
-      decisionNote: booking.decision_note ?? undefined,
-    }
-
-    return mapped
-  })
-
-  const waitingList: QueuedSlot[] = waitingRows.map((entry) => ({
-    id: entry.entry_id,
-    resourceId: entry.resource_id,
-    underRepair: repairs.has(entry.resource_id),
-    userId: userData.user.id,
-    userName: displayName,
-    date: indiaDate(entry.starts_at),
-    start: indiaTime(entry.starts_at),
-    end: indiaTime(entry.ends_at),
-    status: entry.status as WaitingListEntry['status'],
-    createdAt: entry.created_at,
-    position: entry.queue_position,
-    expires: entry.offer_expires_at,
-    localDate: entry.local_date,
-    localStart: entry.local_start,
-    localEnd: entry.local_end,
+export function StudentBookings({ initial }: { initial: QueuePage | null }) {
+  const [change, setChange] = useState<{ booking: Booking; mode: 'time' | 'resource' } | null>(null)
+  const [cancelingId, setCancelingId] = useState<string | null>(null)
+  const { rows: shown, now, page, filter, query, paging, counts, resourceNames, refresh, busy } = useBookingWorkspace(false, initial)
+  const { period: dateFilter, status: statusFilter } = query
+  const total = Object.values(counts).reduce((a, b) => a + b, 0)
+  const queued = (page?.waiting ?? []).filter(w =>
+    (!w.offer_expires_at || Date.parse(w.offer_expires_at) > now) && Date.parse(w.starts_at) > now,
+  ).map(w => ({
+    watch: w.watch, id: w.entry_id, resourceId: w.resource_id, name: w.name, underRepair: w.under_repair,
+    expires: w.offer_expires_at, status: w.status, position: w.queue_position,
+    date: indiaDate(w.starts_at), start: indiaTime(w.starts_at), end: indiaTime(w.ends_at),
+    localDate: w.local_date, localStart: w.local_start, localEnd: w.local_end,
   }))
 
-  const times: BookingTimes = Object.fromEntries((bookingsData ?? []).map(row =>
-    [row.id, { start: row.starts_at, end: row.ends_at }],
-  ))
-  return { bookings, times, waitingList, resourceNames, waitingListError }
-}
+  async function cancelWeekly(seriesId: string) {
+    setCancelingId(seriesId)
+    try {
+      const {data,error} = await createClient().rpc('cancel_weekly_remaining',{p_series:seriesId})
+      if (error) throw error
+      toast.success(`Cancelled ${data} future sessions`)
+    } catch { toast.error('Unable to cancel the series. Check for pending changes and try again.') }
+    finally { refresh(); setCancelingId(null) }
+  }
 
-export function StudentBookings() {
-  const [change, setChange] = useState<{ booking: Booking; mode: 'time' | 'resource' } | null>(null)
-  const [bookings, setBookings] = useState<Booking[]>([])
-  const [waitingList, setWaitingList] = useState<QueuedSlot[]>([])
-  const [times, setTimes] = useState<BookingTimes>({})
-  const [resourceNames, setResourceNames] = useState<Record<string, string>>({})
-  const [statusFilter, setStatusFilter] = useState<'all' | BookingStatus>('all')
-  const [dateFilter, setDateFilter] = useState<(typeof DATE_FILTERS)[number]['value']>('all')
-  const [loading, setLoading] = useState(true)
-  const [error, setError] = useState<string | null>(null)
-  const [waitingListError, setWaitingListError] = useState<string | null>(null)
-  const [cancelingId, setCancelingId] = useState<string | null>(null)
-  const [refreshKey, setRefreshKey] = useState(0)
-  const [now, setNow] = useState(Date.now)
-  const today = indiaDate(now)
-  const replacements = new Map(bookings.filter(b => b.replaces && b.status === 'pending').map(b => [b.replaces, b]))
-  const queued = waitingList.filter((entry) =>
-    (!entry.expires || Date.parse(entry.expires) > now) && ['waiting', 'offered'].includes(entry.status) && Date.parse(`${entry.date}T${entry.start}:00+05:30`) > now,
-  )
-
-  useEffect(() => {
-    const tick = window.setInterval(() => setNow(Date.now()), 15000)
-    return () => window.clearInterval(tick)
-  }, [])
-
-  useEffect(() => {
-    let active = true
-
-    async function load() {
-      try {
-        setLoading(true)
-        const result = await loadStudentBookingData()
-        if (!active) return
-        setBookings(result.bookings)
-        setTimes(result.times)
-        setWaitingList(result.waitingList)
-        setResourceNames(result.resourceNames)
-        setWaitingListError(result.waitingListError)
-        setError(null)
-      } catch (loadError) {
-        if (!active) return
-        setError(loadError instanceof Error ? loadError.message : 'Bookings could not be loaded.')
-      } finally {
-        if (active) setLoading(false)
-      }
-    }
-
-    void load()
-    // A tab switch usually emits both focus and visibilitychange.
-    let refreshTimer: number | undefined
-    const refreshWhenVisible = () => {
-      window.clearTimeout(refreshTimer)
-      if (document.visibilityState === 'visible') {
-        refreshTimer = window.setTimeout(() => setRefreshKey(current => current + 1), 100)
-      }
-    }
-    window.addEventListener('focus', refreshWhenVisible)
-    document.addEventListener('visibilitychange', refreshWhenVisible)
-    return () => {
-      active = false
-      window.clearTimeout(refreshTimer)
-      window.removeEventListener('focus', refreshWhenVisible)
-      document.removeEventListener('visibilitychange', refreshWhenVisible)
-    }
-  }, [refreshKey])
-
-  const mine = useMemo(() => bookings.slice().sort((a, b) => `${b.date}${b.start}`.localeCompare(`${a.date}${a.start}`)), [bookings])
-
-  const shown = useMemo(() => {
-    return mine.filter((booking) => {
-      const statusMatch = statusFilter === 'all' || booking.status === statusFilter
-      const dateMatch = (() => {
-        switch (dateFilter) {
-          case 'future':
-            return booking.date >= today
-          case 'past':
-            return booking.date < today
-          case 'this-month':
-            return booking.date.slice(0, 7) === indiaDate().slice(0, 7)
-          default:
-            return true
-        }
-      })()
-      return statusMatch && dateMatch
-    })
-  }, [dateFilter, mine, statusFilter, today])
+  async function watch(bookingId: string, rank: number) {
+    setCancelingId(bookingId)
+    try {
+      const {error} = await createClient().rpc('watch_repair_slot',{p_booking_id:bookingId,p_choice:rank})
+      if (error) throw error
+      toast.success('Watching for cancellations. Leave the waiting list to stop.')
+    } catch { toast.error('Watch unavailable. Check the time again or review your waiting list.') }
+    finally { refresh(); setCancelingId(null) }
+  }
 
   async function handleCancel(bookingId: string, withdraw: boolean) {
     setCancelingId(bookingId)
     try {
       const result = await cancelBookingRequest(bookingId, withdraw)
       if (result.error !== undefined) throw new Error(result.error)
-      setBookings((current) => current.map((booking) => booking.id === bookingId ? { ...booking, status: 'cancelled' } : booking))
-      setRefreshKey(key => key + 1)
+      refresh()
       toast.success(withdraw ? 'Replacement withdrawn' : 'Booking cancelled')
     } catch (cancelError) {
       toast.error(cancelError instanceof Error ? cancelError.message : 'Could not cancel this booking.')
@@ -297,8 +101,7 @@ export function StudentBookings() {
     try {
       const result = await cancelWaitingListRequest(entryId)
       if (result.error !== undefined) throw new Error(result.error)
-      setWaitingList((current) => current.filter((entry) => entry.id !== entryId))
-      setRefreshKey((current) => current + 1)
+      refresh()
       toast.success('Removed from the waiting list')
     } catch (cancelError) {
       toast.error(cancelError instanceof Error ? cancelError.message : 'Could not leave the waiting list.')
@@ -311,16 +114,18 @@ export function StudentBookings() {
     <div className="space-y-6">
       <PageHeader
         title="My bookings"
-        description="Track requests, approvals, and completed sessions."
+        description="Offers, returns and sessions due now appear first. All times are in IST."
         actions={
+          <div className="flex flex-wrap gap-2"><CalendarFeed />
           <Link href="/student/explore" className={buttonVariants()}>
             New booking
-          </Link>
+          </Link></div>
         }
       />
 
+      {queued.some(w => w.status === 'offered') && waitingList()}
       {change && <BookingChange booking={change.booking} initial={change.mode} name={resourceNames[change.booking.resourceId] ?? 'Resource'}
-        close={() => setChange(null)} saved={() => { setChange(null); setRefreshKey(key => key + 1) }} />}
+        close={() => setChange(null)} saved={() => { setChange(null); refresh() }} />}
       <div className="surface-panel p-4">
         <div className="flex flex-col gap-3 xl:flex-row xl:items-center xl:justify-between">
           <div className="flex flex-wrap gap-2" role="group" aria-label="Filter by status">
@@ -329,7 +134,7 @@ export function StudentBookings() {
                 key={f.value}
                 type="button"
                 aria-pressed={statusFilter === f.value}
-                onClick={() => setStatusFilter(f.value)}
+                onClick={() => filter({ status: f.value })}
                 className={
                   statusFilter === f.value
                     ? 'bg-navy h-9 rounded-full px-4 text-[13px] font-medium text-white shadow-sm'
@@ -338,13 +143,13 @@ export function StudentBookings() {
               >
                 {f.label}
                 <span className="ml-1.5 opacity-70">
-                  {f.value === 'all' ? mine.length : mine.filter((b) => b.status === f.value).length}
+                  {f.value === 'all' ? total : counts[f.value] ?? 0}
                 </span>
               </button>
             ))}
           </div>
           <div className="min-w-[180px] xl:max-w-[220px]">
-            <NativeSelect aria-label="Filter by date" value={dateFilter} onChange={(event) => setDateFilter(event.target.value as (typeof DATE_FILTERS)[number]['value'])}>
+            <NativeSelect aria-label="Filter by date" value={dateFilter} onChange={(event) => filter({ period: event.target.value })}>
               {DATE_FILTERS.map((option) => (
                 <option key={option.value} value={option.value}>
                   {option.label}
@@ -355,24 +160,18 @@ export function StudentBookings() {
         </div>
       </div>
 
-      <SectionCard>
-        {loading ? (
-          <p className="text-ink-muted text-sm">Loading your bookings…</p>
-        ) : error ? (
-          <div role="alert" className="rounded-lg border border-red-200 bg-red-50 p-4 text-sm text-red-700">
-            {error}
-            <Button type="button" variant="link" onClick={() => setRefreshKey((current) => current + 1)}>Try again</Button>
-          </div>
-        ) : shown.length ? (
+      {paging}
+      {page && <SectionCard>
+        {shown.length ? (
           <BookingList
             bookings={shown}
             role="student"
             resourceNameMap={resourceNames}
             renderActions={(b) => {
-              const time = times[b.id]
+              const time = { start: b.startsAt, end: b.endsAt, updatedAt: b.updatedAt }
               const active = b.status === 'pending' || b.status === 'approved'
               const paused = active && b.underRepair && (b.disruptedAt || (time && Date.parse(time.end) > now))
-              const replacement = replacements.get(b.id)
+              const replacement = b.replacement
               const moving = b.status === 'pending' && !!b.replaces
               const disrupted = active && !!b.disruptedAt && !moving && !replacement
               const preferences = repairChoices(b)
@@ -382,7 +181,7 @@ export function StudentBookings() {
               return (
                 <>
                   {paused && <p className="max-w-xs text-sm font-medium text-status-pending">Under maintenance · Checkout paused</p>}
-                  {replacement && <p className="max-w-xs text-sm text-status-pending">Waiting for approval of {resourceNames[replacement.resourceId] ?? 'your replacement'}. Your original booking stays in place. Checking out the original withdraws the change.</p>}
+                  {replacement && <p className="max-w-xs text-sm text-status-pending">Waiting for approval of {replacement}. Your original booking stays in place. Checking out the original withdraws the change.</p>}
                   {moving && <p className="max-w-xs text-sm">Replacement request · Your original booking stays until approval.</p>}
                   {active && b.moveResult === 'moved' && !paused && (
                     <p className="w-full rounded-lg bg-teal-soft p-3 text-sm text-navy">
@@ -404,6 +203,11 @@ export function StudentBookings() {
                           {choice.timestamp <= now ? <p className="text-ink-muted">Time passed</p>
                             : !paused && <>
                               {b.attempts?.[i] && preferences.length > 1 && <p>{moveReasons[b.attempts[i]]}</p>}
+                              {b.attempts?.[i] === 'conflict' && b.status === 'approved' && !queued.some(w => w.watch === b.id && w.date === choice.date && w.start === choice.start) &&
+                                <div className="my-2">
+                                  <p>Watch until this slot starts. If it opens, we’ll send a time-limited offer. No automatic switch.</p>
+                                  <Button variant="outline" size="sm" disabled={busy || !!cancelingId} onClick={() => watch(b.id,i+1)}>Watch for cancellations</Button>
+                                </div>}
                               <Link className={buttonVariants({ variant: 'outline', size: 'sm', className: 'mt-1' })}
                                 href={moveLink(b, b.resourceId, choice)}>{preferences.length === 1 ? 'Review preferred time' : `Review choice ${i + 1}`}</Link>
                             </>}
@@ -416,6 +220,9 @@ export function StudentBookings() {
                       href={moveLink(b, b.resourceId)}>Reschedule</Link>}
                     <Button size="sm" onClick={() => setChange({ booking: b, mode: 'resource' })}>Find alternatives</Button>
                   </>}
+                  {b.seriesId && <p className="text-xs text-ink-muted">Weekly series · {b.seriesId.slice(0,8)}</p>}
+                  {b.status === 'rejected' && (b.appealed ? <p className="text-sm">Appeal submitted. Check incidents for updates.</p> : <BookingAppeal id={b.id} refresh={refresh} />)}
+                  {b.status === 'rejected' && <Link href={`/student/explore/${b.resourceId}#booking`} className="text-sm text-teal underline">Choose another time</Link>}
                   {b.decisionNote ? (
                     <p className="text-ink-muted max-w-xs text-xs sm:text-right">Owner note: {b.decisionNote}</p>
                   ) : null}
@@ -424,19 +231,25 @@ export function StudentBookings() {
                       {action === 'return' ? 'Return resource' : 'Check out'}
                     </Link>
                   )}
-                  {!paused && time && b.status === 'approved' && Date.parse(time.end) > now && (
-                    <CalendarActions id={b.id} title={resourceNames[b.resourceId] ?? 'ResourceHub session'} {...time} />
+                  {!paused && time && (b.status === 'approved' || b.status === 'cancelled') && Date.parse(time.end) > now && (
+                    <CalendarActions cancelled={b.status === 'cancelled'} id={b.id} title={resourceNames[b.resourceId] ?? 'ResourceHub session'} {...time} />
                   )}
                   {!paused && !disrupted && !moving && cancellable && (
                     <Link className={buttonVariants({variant:'outline',size:'sm'})}
                       href={`/student/explore/${b.resourceId}?replace=${b.id}#booking`}>Reschedule</Link>
+                  )}
+                  {b.seriesId && cancellable && (
+                    <ConfirmAction title="Cancel remaining weeks?" description="All future active sessions in this weekly series will be cancelled. To skip just this week, use Cancel booking instead."
+                      action="cancel remaining weeks" disabled={busy || !!cancelingId} onConfirm={() => void cancelWeekly(b.seriesId!)}>
+                      Cancel remaining weeks
+                    </ConfirmAction>
                   )}
                   {cancellable ? (
                     <ConfirmAction
                       title={moving ? 'Withdraw replacement?' : 'Cancel this booking?'}
                       description={moving ? 'Your original booking will stay in place.' : `${resourceNames[b.resourceId] ?? 'Resource'} · ${formatDate(b.date)}, ${b.start}–${b.end} IST. Cancelling releases your request and cannot be undone.`}
                       action={moving ? 'withdraw' : 'cancel booking'}
-                      disabled={cancelingId !== null}
+                      disabled={busy || cancelingId !== null}
                       onConfirm={() => void handleCancel(b.id, moving)}
                     >
                       {cancelingId === b.id ? 'Cancelling…' : moving ? 'Withdraw request' : 'Cancel booking'}
@@ -458,21 +271,21 @@ export function StudentBookings() {
             }
           />
         )}
-      </SectionCard>
+      </SectionCard>}
+      {!!queued.length && !queued.some(w => w.status === 'offered') && waitingList()}
+      {page && !queued.length && <p className="text-sm text-ink-muted">You are not on any waiting lists.</p>}
+    </div>
+  )
 
-      <SectionCard title={`Waiting list (${queued.length})`} description="Openings are held for one student at a time. Submit your request before the deadline. Equipment managers may still need to approve it.">
-        {waitingListError ? (
-          <p role="status" className="mb-3 rounded-lg bg-status-pending-bg p-3 text-sm text-status-pending">
-            {waitingListError}
-          </p>
-        ) : null}
-        {loading ? <p role="status" className="text-ink-muted text-sm">Loading waiting list…</p> : error ? null : queued.length ? (
+  function waitingList() {
+    return <SectionCard title={`Waiting list (${queued.length})`} description="Offers go in queue order after repair moves. Request a held time before the deadline. Manager approval may still be required.">
           <div className="divide-line-muted divide-y">
             {queued.map((entry) => (
               <div key={entry.id} className="flex flex-wrap items-center justify-between gap-3 py-3">
                 <div>
-                  <p className="text-sm font-medium">{resourceNames[entry.resourceId] ?? 'Resource'}</p>
+                  <p className="text-sm font-medium">{entry.name}</p>
                   <p className="text-ink-muted mt-1 text-xs">{formatDate(entry.date)} · {entry.start}–{entry.end} IST</p>
+                  {entry.watch && <p className="text-xs">Repair cancellation watch · expires at session start</p>}
                   {entry.underRepair && <p className="mt-1 text-sm text-status-pending">Under maintenance · Offers paused</p>}
                   {!entry.underRepair && entry.status === 'offered' && entry.expires && (
                     <p className="mt-1 text-sm font-medium text-teal">
@@ -483,35 +296,52 @@ export function StudentBookings() {
                 <div className="flex flex-wrap items-center gap-2">
                   {!entry.underRepair && entry.status === 'offered' ? (
                     <Link
-                      href={`/student/explore/${entry.resourceId}?${new URLSearchParams({ date: entry.localDate ?? entry.date, start: entry.localStart ?? entry.start, end: entry.localEnd ?? entry.end })}#booking`}
+                      href={`/student/explore/${entry.resourceId}?${new URLSearchParams({ ...(entry.watch ? {replace: entry.watch} : {}), date: entry.localDate ?? entry.date, start: entry.localStart ?? entry.start, end: entry.localEnd ?? entry.end })}#booking`}
                       className={buttonVariants({ size: 'sm' })}
                     >
-                      Request slot
+                      {entry.watch ? 'Review change' : 'Request slot'}
                     </Link>
                   ) : (
                     <span className="bg-status-pending-bg text-status-pending rounded-full px-3 py-1 text-xs font-medium">
                       {entry.position === null ? 'Position unavailable' : `Position ${entry.position}`}
                     </span>
                   )}
-                  {!waitingListError ? (
                     <ConfirmAction
                       title="Leave the waiting list?"
-                      description={`You will give up your place for ${resourceNames[entry.resourceId] ?? 'this resource'} on ${formatDate(entry.date)} at ${entry.start} IST.`}
+                      description={`You will give up your place for ${entry.name} on ${formatDate(entry.date)} at ${entry.start} IST.`}
                       action="leave"
-                      disabled={cancelingId !== null}
+                      disabled={busy || cancelingId !== null}
                       onConfirm={() => void handleWaitingListCancel(entry.id)}
                     >
                       {cancelingId === entry.id ? 'Leaving…' : 'Leave'}
                     </ConfirmAction>
-                  ) : null}
                 </div>
               </div>
             ))}
           </div>
-        ) : !waitingListError ? (
-          <p className="text-ink-muted text-sm">You are not on any waiting lists.</p>
-        ) : null}
       </SectionCard>
-    </div>
-  )
+  }
+}
+
+
+function BookingAppeal({id, refresh}: {id:string; refresh:()=>void}) {
+  const [reason,setReason] = useState('')
+  const [pending,setPending] = useState(false)
+  async function submit() {
+    setPending(true)
+    try {
+      const {error} = await createClient().rpc('appeal_booking',{ p_booking_id:id, p_reason:reason.trim() })
+      if (error) throw error
+      toast.success('Sent to your institution for review')
+      refresh()
+    } catch { toast.error('Unable to submit. Check incidents for an existing appeal.') }
+    finally { setPending(false) }
+  }
+  return <details className="w-full text-sm">
+    <summary className="cursor-pointer text-teal underline">Request institutional review</summary>
+    <label className="my-2 grid gap-2">Explain the issue in 10–1,500 characters. The appeal is recorded in incidents. Avoid sensitive details.
+      <Textarea maxLength={1500} value={reason} onChange={e=>setReason(e.target.value)} />
+    </label>
+    <Button disabled={pending || reason.trim().length<10} size="sm" onClick={submit}>Submit appeal</Button>
+  </details>
 }

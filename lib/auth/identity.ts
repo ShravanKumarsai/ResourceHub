@@ -1,4 +1,5 @@
 import 'server-only'
+import { campusName } from './campus'
 import type { User } from '@supabase/supabase-js'
 import type { requireAuthenticatedUser } from '@/lib/auth/server'
 import { getInitials, resolveDisplayName, type AccountIdentity } from '@/lib/identity'
@@ -41,6 +42,6 @@ export async function getAccountIdentity(
     name,
     initials: getInitials(name),
     email: user.email ?? '',
-    institutionName: knownInstitutionName ?? embeddedName ?? null,
+    institutionName: knownInstitutionName || embeddedName ? campusName(knownInstitutionName ?? embeddedName) : null,
   }
 }

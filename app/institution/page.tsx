@@ -1,3 +1,5 @@
+import { campusName } from '@/lib/auth/campus'
+import { RequestReview } from '@/components/institution/request-review'
 import type { Metadata } from 'next'
 import {
   MembershipDirectory,
@@ -60,12 +62,29 @@ export default async function InstitutionPage() {
       })
     : null
 
-  return (
+  const requests = await supabase.from('account_requests')
+    .select('id,kind,status,created_at,membership_id,institution_memberships!inner(institution_id)')
+    .eq('institution_memberships.institution_id',institution.id).neq('status','closed')
+    .order('created_at').limit(100)
+  return <>
+    <section id="requests" className="surface-panel space-y-3 p-5">
+      <h2 className="font-semibold">Data requests</h2>
+      <p className="text-sm text-ink-muted">Confirm identity and check open returns, retention and legal holds before any change.
+        Closing a request only updates its status. Contact the applicant with the outcome.</p>
+      {requests.error ? <p role="alert">Request queue unavailable.</p> : !requests.data.length ?
+        <p className="text-sm">No open requests.</p> : requests.data.map(row => {
+          const entry = entries?.find(m => m.membership_id === row.membership_id)
+          return <RequestReview key={row.id} id={row.id} status={row.status} label={
+            (entry?.applicant_email || entry?.applicant_name || 'Member ' + row.membership_id)
+            + ' · ' + row.kind + ' · ' + new Date(row.created_at).toLocaleDateString('en-IN',{timeZone:'Asia/Kolkata'})
+          } />
+        })}
+    </section>
     <MembershipDirectory
-      institutionName={institution.name}
+      institutionName={campusName(institution.name)}
       entries={entries}
       loadError={Boolean(error)}
       lateFlagLoadError={lateFlagLoadError}
     />
-  )
+  </>
 }

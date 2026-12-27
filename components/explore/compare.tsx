@@ -5,14 +5,15 @@ import { Copy, Share2, FolderOpen } from 'lucide-react'
 import { MAX_SHORTLIST, shortlistHref } from '@/lib/resources/resource-id'
 import { RouteLink as Link } from '@/components/ui/route-link'
 import type { Resource } from '@/lib/types'
-import { AVAILABILITY_LABEL, formatPrice } from '@/lib/format'
+import { REQUEST_STATUS, type Filters, type SearchPage } from '@/lib/resources/catalogue'
+import { formatINR, formatPrice } from '@/lib/format'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogTitle, DialogTrigger } from '@/components/ui/dialog'
 
 const properties: [string, (r: Resource) => string][] = [
   ['Institution', r => r.institution],
   ['Location', r => r.location],
-  ['Operating status', r => r.underRepair ? 'Under maintenance' : AVAILABILITY_LABEL[r.availability]],
+  ['Operating status', r => r.underRepair ? 'Under maintenance' : REQUEST_STATUS[r.availability]],
   ['Cost', r => formatPrice(r.hourlyRate)],
   ['Approval', r => r.approval],
   ['Maximum session', r => r.maxDurationHours + ' h'],
@@ -21,7 +22,9 @@ const properties: [string, (r: Resource) => string][] = [
   ['Safety', r => r.safety.join(' · ')],
 ]
 
-export function Compare({ items, setItems, basePath }: {
+export function Compare({ items, setItems, basePath, filters, openings }: {
+  filters?: Filters
+  openings?: SearchPage["openings"]
   items: Resource[]
   setItems: (items: Resource[]) => void
   basePath: string
@@ -46,7 +49,7 @@ export function Compare({ items, setItems, basePath }: {
           <DialogContent className="max-h-[90dvh] min-w-0 grid-cols-[minmax(0,1fr)] overflow-y-auto sm:max-w-4xl">
             <DialogTitle>Compare resources</DialogTitle>
             <DialogDescription>Check each listing for current booking rules and available times.</DialogDescription>
-            <ComparisonTable items={items} basePath={basePath} />
+            <ComparisonTable items={items} basePath={basePath} openings={openings} filters={filters} />
             <div className="flex flex-wrap items-center justify-between gap-3">
               <Link className="text-teal underline" href={shortlistHref(ids)}>Open research shortlist</Link>
               <ShareShortlist ids={ids} />
@@ -58,10 +61,17 @@ export function Compare({ items, setItems, basePath }: {
   )
 }
 
-export function ComparisonTable({ items, basePath = '/resources' }: {items: Resource[]; basePath?: string}) {
+export function ComparisonTable({ items, basePath = '/resources',filters,openings }: {items: Resource[]; basePath?: string; filters?: Filters; openings?: SearchPage['openings']}) {
   const specs = Array.from(new Set(items.flatMap(r => r.specs.map(s => s.label))))
   const rows = properties.concat(specs.map((name): [string, (r: Resource) => string] =>
     [name, r => r.specs.find(s => s.label === name)?.value ?? '']))
+  if (filters?.date) rows.unshift(
+    ['Time · '+filters.date,r=>{
+      const o = openings?.[r.id]
+      return !o ? 'Check schedule' : o.kind==='none' ? 'No opening' : (o.kind==='nearby'?'Nearby · ':'')+o.start+'–'+o.end+' IST'
+    }],
+    ['Total · '+filters.minutes+' min',r=>filters.minutes>r.maxDurationHours*60?'Exceeds limit':formatINR(r.hourlyRate*filters.minutes/60)],
+  )
   return (
     <div tabIndex={0} role="region" aria-label="Equipment comparison" className="overflow-auto rounded-lg border">
       <table className="w-full border-collapse text-left text-sm wrap-anywhere">

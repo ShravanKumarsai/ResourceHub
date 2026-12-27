@@ -6,6 +6,7 @@ import { loadManagedHandoverHistory, type HandoverHistoryFilters, type ManagerHa
 import { Button } from '@/components/ui/button'
 import { NativeSelect } from '@/components/ui/native-select'
 import { formatDateTime } from '@/lib/format'
+import { ServiceNotes } from './service-notes'
 import { RepairDialog } from './repair-dialog'
 import { InspectionDialog } from './inspection-dialog'
 import { Input } from '@/components/ui/input'
@@ -155,6 +156,7 @@ function HandoverCard({ record, now, inspect, repair }: { record: ManagerHandove
       {record.checkedInAt && !record.checkoutReview && <p className="mt-3 text-xs text-ink-muted">Checkout was not verified before the return.</p>}
       {record.repairStartedAt ? (
         <section className={`mt-4 rounded-lg p-4 text-sm ${record.repairFinishedAt ? 'bg-teal-soft' : 'bg-status-pending-bg'}`}>
+          <ServiceNotes booking={record.bookingId} complete={!!record.repairFinishedAt} />
           {record.repairFinishedAt ? <>
             <h3 className="font-semibold">Repair completed · {formatAt(record.repairFinishedAt)}</h3>
             <p className="mt-1 whitespace-pre-wrap">{record.repairSummary}</p>

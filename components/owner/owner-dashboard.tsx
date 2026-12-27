@@ -38,8 +38,9 @@ export async function OwnerDashboard() {
       ? await Promise.all([
           supabase
             .from('bookings')
-            .select('id, status, starts_at, purpose, resources(name)')
-            .in('status', ['approved', 'pending', 'in_use'])
+            .select('id, status, starts_at, ends_at, purpose, resources(name)')
+             .in('status', ['approved', 'pending', 'in_use'])
+            .or(`status.eq.in_use,ends_at.gt.${new Date().toISOString()}`)
             .in('resource_id', resourceIds)
             .order('starts_at', { ascending: true }),
           supabase
@@ -75,6 +76,7 @@ export async function OwnerDashboard() {
   const sessionsToday = bookings.filter(booking =>
     ['approved', 'in_use'].includes(booking.status) && indiaDate(booking.starts_at) === today
   )
+  const overdue = bookings.filter(b => b.status === 'in_use' && Date.parse(b.ends_at) <= Date.now())
   const openIncidents = incidents.filter((incident) => incident.status !== 'resolved')
 
   const statCards = [
@@ -116,6 +118,22 @@ export async function OwnerDashboard() {
         actions={<Link href="/owner/resources/new" className={buttonVariants()}><ClipboardList aria-hidden /> Add resource</Link>}
       />
 
+      <section className="surface-panel p-4">
+        <h2 className="font-semibold">Today · {today} IST</h2>
+        <div className="mt-3 grid gap-2 text-sm sm:grid-cols-2 lg:grid-cols-4">
+          {[
+            ['Overdue sessions', overdue.length, '/owner/handover'],
+            ['Collection windows', sessionsToday.filter(b => b.status === 'approved').length, '/owner/handover'],
+            ['Awaiting approval', pendingRequests.length, '/owner/requests'],
+            ['Maintenance holds', paused, '/owner/handover'],
+          ].map(([label, count, url]) => <Link key={label} href={String(url)} className="flex items-center justify-between gap-2 rounded-lg bg-canvas p-3 hover:underline">
+            {label}<strong>{bookingsUnavailable ? '—' : count}</strong>
+          </Link>)}
+        </div>
+        {overdue.slice(0,3).map(row => <Link key={row.id} href={`/owner/handover?bookingId=${row.id}`} className="mt-3 block text-sm text-status-rejected underline">
+          {(row.resources as { name?: string } | null)?.name} · session ended {formatDateTime(row.ends_at)}
+        </Link>)}
+      </section>
       {paused > 0 && (
         <Link href="/owner/handover?review=repairs" className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-status-pending-bg px-5 py-4 text-sm font-medium text-navy">
           <span>{paused} {paused === 1 ? 'resource' : 'resources'} under maintenance</span>

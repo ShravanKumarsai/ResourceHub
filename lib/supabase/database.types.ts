@@ -30,6 +30,9 @@ type Table<Row, Insert, Update> = {
 }
 
 type Institution = {
+  staff_mfa_required: boolean
+  support_email: string | null
+  review_days: number | null
   id: string
   name: string
   slug: string
@@ -124,9 +127,17 @@ type ResourceInsert = Omit<
 export type Database = {
   public: {
     Tables: {
+      account_requests: Table<
+        { id: string; membership_id: string; kind: string; status: string; created_at: string; updated_at: string },
+        { membership_id: string; kind: 'correction' | 'removal' },
+        { status: 'reviewing' | 'on_hold' | 'closed' }
+      >
       institutions: Table<
         Institution,
-        Omit<Institution, 'id' | 'created_at' | 'updated_at'> & {
+        Omit<Institution, 'id' | 'created_at' | 'updated_at' | 'staff_mfa_required' | 'support_email' | 'review_days'> & {
+          staff_mfa_required?: boolean
+          support_email?: string | null
+          review_days?: number | null
           id?: string
           created_at?: string
           updated_at?: string
@@ -207,6 +218,7 @@ export type Database = {
         { id?: string; booking_id: string; phase: string; rating: string; notes?: string; checklist: string[]; recorded_by: string; recorded_at?: string; evidence_paths?: string[] },
         Partial<{ booking_id: string; phase: string; rating: string; notes: string; checklist: string[]; recorded_by: string; recorded_at: string; evidence_paths: string[] }>
       >
+      service_notes: Table<{ id: string; booking_id: string; resource_id: string; actor: string; stage: string; summary: string; staff_note: string; created_at: string; next_update: string | null; asset_name: string; needs_review: boolean }, never, never>
       handover_records: Table<
         InspectionFields & { id: string; booking_id: string; institution_id: string; resource_id: string; student_user_id: string; check_out_report_id: string; check_in_report_id: string | null; checked_out_at: string; checked_in_at: string | null; check_in_deadline: string; timezone: string; returned_on_time: boolean | null; student_comments: string; created_at: string; updated_at: string },
         Partial<InspectionFields> & { id?: string; booking_id: string; institution_id: string; resource_id: string; student_user_id: string; check_out_report_id: string; check_in_report_id?: string | null; checked_out_at?: string; checked_in_at?: string | null; check_in_deadline: string; timezone?: string; returned_on_time?: boolean | null; student_comments?: string; created_at?: string; updated_at?: string },
@@ -260,9 +272,16 @@ export type Database = {
     }
     Views: Record<string, never>
     Functions: {
+      booking_workspace: { Args: {p_manager:boolean; p_status:string; p_period:string; p_search:string; p_after:Json}; Returns: Json }
+      booking_choice_preview: { Args: {p_resource_id:string; p_starts:string[]; p_ends:string[]}; Returns: {slot:number;state:string;cleared:boolean;expiry:string|null;repair:boolean}[] }
+      cancel_weekly_remaining: { Args: {p_series:string}; Returns:number }
+      watch_repair_slot: { Args: {p_booking_id:string; p_choice:number}; Returns:string }
+      set_booking_calendar: { Args: {p_enable:boolean}; Returns:string|null }
+      booking_calendar_feed: { Args: {p_token:string}; Returns:Json }
       delete_owned_resource: { Args: { p_resource_id: string }; Returns: string[] }
       training_tasks: { Args: { p_manager: boolean }; Returns: { resource_id: string; title: string; action_needed: string }[] }
       search_resource_catalogue: { Args: { filters: Json }; Returns: Json }
+      catalogue_window: { Args: { p_resource: string; p_day: string; p_from: string | null; p_until: string | null; p_minutes: number }; Returns: Json }
       equipment_operations: { Args: { p_id: string; p_action?: string; p_payload?: Json }; Returns: Json }
       process_waiting_list_expiry: { Args: Record<PropertyKey, never>; Returns: number }
       booking_hours: { Args: { p_institution_id: string }; Returns: {opening_hour: number; closing_hour: number; step_minutes: number; hold_minutes: number}[] }
@@ -271,7 +290,7 @@ export type Database = {
         Args: { p_resource_id: string; p_start?: string }
         Returns: {
           day: string; today: string; zone: string
-          periods: { state: 'Confirmed' | 'Pending' | 'Open' | 'Maintenance' | 'Held' | 'Your offer'; start: string; end: string }[]
+          periods: { step?: number; state: 'Confirmed' | 'Pending' | 'Open' | 'Maintenance' | 'Held' | 'Your offer'; start: string; end: string }[]
         }[]
       }
       resource_day_slots: {
@@ -294,6 +313,11 @@ export type Database = {
         Args: { p_booking_id: string; p_start: string | null; p_end: string | null }
         Returns: undefined
       }
+      repair_update: { Args: { p_booking: string; p_state: string; p_update: string; p_due: string | null; p_private: string }; Returns: undefined }
+      collection_desk: { Args: { p_action: string; p_booking?: string; p_reference?: string }; Returns: Json }
+      assign_collection_shift: { Args: { p_resource: string; p_membership: string | null; p_until: string | null }; Returns: undefined }
+      appeal_booking: { Args: { p_booking_id: string; p_reason: string }; Returns: undefined }
+      reschedule_resource_booking_once: { Args: { p_key: string; p_booking_id: string; p_resource_id: string; p_starts_at: string; p_ends_at: string; p_purpose: string }; Returns: string }
       reschedule_resource_booking: { Args: { p_booking_id: string; p_resource_id: string; p_starts_at: string; p_ends_at: string; p_purpose: string }; Returns: string }
       request_weekly_sessions: { Args: {p_resource_id: string; p_starts_at: string; p_ends_at: string; p_purpose: string; p_keys: string[]}; Returns: string }
       request_resource_booking: { Args: { p_resource_id: string; p_starts_at: string; p_ends_at: string; p_purpose: string; p_idempotency_key?: string }; Returns: string }

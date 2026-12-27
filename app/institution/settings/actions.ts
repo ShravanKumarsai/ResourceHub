@@ -1,5 +1,6 @@
 'use server'
 
+import { governance } from '@/lib/institution/governance'
 import { revalidatePath } from 'next/cache'
 import { requireInstitutionAdmin } from '@/lib/auth/institution-admin'
 
@@ -47,4 +48,19 @@ export async function updateAccountabilitySettings(input: {
   revalidatePath('/owner/handover')
   revalidatePath('/owner/incidents')
   return { ok: true }
+}
+
+export async function saveCampusAccess(_: string, form: FormData) {
+  const { supabase, institution } = await requireInstitutionAdmin()
+  const email = String(form.get('email') ?? '').trim()
+  const days = form.get('days') ? Number(form.get('days')) : null
+  if (days !== null && (!Number.isInteger(days) || days < 1 || days > 90)) return 'Enter between 1 and 90 days.'
+  const { error } = await governance(supabase).rpc('set_campus_access', {
+    p_institution: institution.id, p_require_mfa: form.has('mfa'), p_email: email, p_days: days,
+  })
+  if (error?.code === '42501') return 'Verify your authenticator before changing staff security.'
+  if (error) return 'Check the public email and review period, then try again.'
+  revalidatePath('/institution/settings')
+  revalidatePath('/institution/dashboard')
+  return 'Campus settings saved.'
 }
