@@ -136,3 +136,35 @@
   .category svg:last-child { right: 7px; }
   .when { padding: 0 10px; gap: 5px; }
 }
+
+/* On narrow or short displays the trigger can leave too little space on either side. */
+@media (max-width: 639px), (max-height: 680px) {
+  .pickerBackdrop {
+    position: fixed;
+    inset: 0;
+    z-index: 49;
+    background: #17171566;
+    transition: opacity 160ms;
+  }
+  .pickerBackdrop[data-starting-style], .pickerBackdrop[data-ending-style] { opacity: 0; }
+  .pickerPosition {
+    /* Override the inline anchor coordinates, keeping the portal and focus management. */
+    inset: auto 0 0 !important;
+    transform: none !important;
+    margin-inline: auto;
+  }
+  .picker {
+    width: min(100vw, 420px);
+    max-height: calc(100dvh - 16px);
+    border-radius: 20px 20px 0 0;
+    padding-bottom: max(16px, env(safe-area-inset-bottom));
+    scroll-padding-block: 12px 66px;
+  }
+  .picker[data-starting-style], .picker[data-ending-style] { transform: translateY(18px); }
+  .pickerActions {
+    position: sticky;
+    bottom: 0;
+    background: white;
+    box-shadow: 0 -6px 6px white, 0 16px white;
+  }
+}

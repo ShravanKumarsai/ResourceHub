@@ -29,14 +29,15 @@ export function SessionPicker() {
       <input type="hidden" name="date" value={session.date} />
       <input type="hidden" name="minutes" value={session.minutes} />
     </>}
-    <Popover.Root open={open} onOpenChange={changeOpen}>
+    <Popover.Root modal open={open} onOpenChange={changeOpen}>
       <Popover.Trigger type="button" className={styles.when} data-selected={!!session.date}>
         <CalendarDays size={16} aria-hidden />
         {session.date ? formatDate(session.date, { year: false }) + ' · ' + session.minutes + ' min' : 'Any date'}
         <ChevronDown size={16} aria-hidden />
       </Popover.Trigger>
       <Popover.Portal>
-        <Popover.Positioner align="start" sideOffset={8} collisionPadding={12} className="z-50">
+        <Popover.Backdrop className={styles.pickerBackdrop} />
+        <Popover.Positioner positionMethod="fixed" align="start" sideOffset={8} collisionPadding={12} className={`${styles.pickerPosition} z-50`}>
           <Popover.Popup className={styles.picker}>
             <div className="flex items-center justify-between">
               <Popover.Title className="text-lg font-semibold">Plan a session</Popover.Title>
@@ -74,7 +75,7 @@ export function SessionPicker() {
                     <option key={value} value={value}>{value} minutes</option>)}
                 </select>
               </label>
-              <div className="mt-1 flex items-center justify-between gap-2">
+              <div className={`${styles.pickerActions} mt-1 flex items-center justify-between gap-2`}>
                 <Button type="button" variant="ghost" onClick={() => { setSession(empty); setOpen(false) }}>Clear</Button>
                 <Button type="submit" disabled={!draft.date || draft.date < today}>Apply date</Button>
               </div>

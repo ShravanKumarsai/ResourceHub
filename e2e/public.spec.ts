@@ -128,6 +128,8 @@ test('Landing search keeps an IST session through keyboard edits and catalogue n
   expect(date).toBe(await page.evaluate(() =>
     new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Kolkata' }).format(Date.now() + 86400000)))
   await popup.getByLabel('Session length').selectOption('90')
+  await expect(popup.getByRole('button', { name: 'Apply date' })).toBeInViewport({ ratio: 1 })
+  await expect(popup.getByRole('button', { name: 'Close date picker' })).toBeInViewport({ ratio: 1 })
   await popup.getByRole('button', { name: 'Apply date' }).click()
   const selected = search.getByRole('button', { name: /90 min/ })
   await expect(selected).toBeFocused()
