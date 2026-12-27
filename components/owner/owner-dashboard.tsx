@@ -1,6 +1,7 @@
+import { BookingStatusBadge } from '@/components/status-badge'
 import { PENDING_REVIEW } from '@/lib/handover'
 import { RouteLink as Link } from '@/components/ui/route-link'
-import { AlertTriangle, ArrowRight, CalendarClock, ClipboardList, Layers, ShieldAlert } from 'lucide-react'
+import { AlertTriangle, ArrowRight, CalendarClock, ClipboardList, Layers, ShieldAlert, Wrench } from 'lucide-react'
 import { indiaDate } from '@/lib/format'
 import { EmptyState, PageHeader, SectionCard } from '@/components/page-header'
 import { buttonVariants } from '@/components/ui/button'
@@ -136,7 +137,7 @@ export async function OwnerDashboard() {
       </section>
       {paused > 0 && (
         <Link href="/owner/handover?review=repairs" className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-status-maintenance-bg px-5 py-4 text-sm font-medium text-status-maintenance">
-          <span>{paused} {paused === 1 ? 'resource' : 'resources'} under maintenance</span>
+          <span className="flex items-center gap-2"><Wrench size={16} aria-hidden />{paused} {paused === 1 ? 'resource' : 'resources'} under maintenance</span>
           <span className="inline-flex items-center gap-2">Review repairs <ArrowRight size={16} aria-hidden /></span>
         </Link>
       )}
@@ -202,7 +203,7 @@ export async function OwnerDashboard() {
                   </div>
                   <div className="shrink-0 text-right text-sm">
                     <p className="font-medium text-navy">{formatDateTime(booking.starts_at)}</p>
-                    <p className="text-ink-muted capitalize">{booking.status}</p>
+                    <BookingStatusBadge status="pending" className="mt-1" />
                   </div>
                 </li>
               ))}

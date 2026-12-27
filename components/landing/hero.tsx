@@ -8,6 +8,7 @@ import { Walkthrough } from './walkthrough'
 import { getLandingInventory } from '@/lib/resources/queries'
 import { ResourceImage } from '@/components/resource/resource-image'
 import { AvailabilityBadge } from '@/components/status-badge'
+import { hasCampusName } from '@/lib/auth/campus'
 import { formatPrice } from '@/lib/format'
 import styles from './landing.module.css'
 
@@ -37,7 +38,7 @@ async function Spotlight() {
         <span>{formatPrice(item.hourlyRate)}</span>
         {capacity && <span>{capacity.label} · {capacity.value}</span>}
       </div>
-      {item.institution !== 'Institution name pending' && <p className="flex items-center gap-2 text-sm text-white/85"><Landmark size={15} aria-hidden />{item.institution}</p>}
+      {hasCampusName(item.institution) && <p className="flex items-center gap-2 text-sm text-white/85"><Landmark size={15} aria-hidden />{item.institution}</p>}
     </div>
   </article>
 }

@@ -3,7 +3,7 @@
 import { useEffect, useId, useMemo, useRef, useState, useTransition } from 'react'
 import { useRouter } from 'next/navigation'
 import {
-  CalendarDays, ChevronLeft, ChevronRight, CloudOff, PackageSearch, RefreshCw, Search, SlidersHorizontal, X,
+  CalendarDays, ChevronDown, ChevronLeft, ChevronRight, CloudOff, PackageSearch, RefreshCw, Search, SlidersHorizontal, X,
 } from 'lucide-react'
 import { EmptyState } from '@/components/page-header'
 import { ResourceCard } from '@/components/resource-card'
@@ -25,6 +25,22 @@ function toggle<T>(list: T[], value: T) {
   return list.includes(value) ? list.filter((v) => v !== value) : [...list, value]
 }
 
+function FilterGroup({ name, count, children }: { name: string; count: number; children: React.ReactNode }) {
+  return (
+    <details className="group" open={count > 0}>
+      <summary className="flex min-h-12 cursor-pointer list-none items-center gap-2 text-sm font-semibold hover:text-link [&::-webkit-details-marker]:hidden">
+        {name}
+        {count > 0 && <span className="rounded-md bg-teal-soft px-2 py-0.5 text-xs text-link">{count}<span className="sr-only"> selected</span></span>}
+        <ChevronDown className="ml-auto size-4 text-ink-muted motion-safe:transition-transform group-open:rotate-180" aria-hidden />
+      </summary>
+      <fieldset className="pb-3">
+        <legend className="sr-only">{name}</legend>
+        {children}
+      </fieldset>
+    </details>
+  )
+}
+
 function CheckGroup<T extends string>({
   legend, options, selected, onToggle, counts, labels,
 }: {
@@ -37,8 +53,7 @@ function CheckGroup<T extends string>({
 }) {
   if (!options.length) return null
   return (
-    <fieldset>
-      <legend className="text-ink mb-2 text-sm font-semibold">{legend}</legend>
+    <FilterGroup name={legend} count={selected.length}>
       {options.map((value) => (
         <label
           key={value}
@@ -57,7 +72,7 @@ function CheckGroup<T extends string>({
           ) : null}
         </label>
       ))}
-    </fieldset>
+    </FilterGroup>
   )
 }
 
@@ -75,8 +90,8 @@ function FilterPanel({
 }) {
   const group = useId()
   return (
-    <div className="divide-line-muted divide-y [&>*]:pb-3 [&>*]:mt-4">
-      <fieldset className="grid min-w-0 gap-2 text-sm">
+    <div className="divide-line-muted divide-y">
+      <fieldset className="mt-4 grid min-w-0 gap-2 pb-4 text-sm">
         <legend className="mb-2 font-semibold"><span className="flex items-center gap-2"><CalendarDays size={16} className="text-teal" aria-hidden /> Find a time · IST</span></legend>
         <label className="grid min-w-0 gap-1">Date
           <Input type="date" className="h-11 min-w-0 px-2" value={filters.date} onChange={e=>update({date:e.target.value})} />
@@ -119,21 +134,20 @@ function FilterPanel({
         onToggle={(v) => update({ availability: toggle(filters.availability, v) })}
         counts={counts?.availability}
       />
-      <fieldset>
-        <legend className="text-ink mb-2 text-sm font-semibold">Cost</legend>
+      <FilterGroup name="Cost" count={filters.cost === 'any' ? 0 : 1}>
         {(['any', 'free', 'paid'] as const).map((value) => (
-          <label key={value} className="text-ink hover:text-primary flex cursor-pointer items-center gap-2.5 py-1.5 text-[13px] leading-5">
+          <label key={value} className="-mx-2 flex min-h-11 cursor-pointer items-center gap-2.5 rounded-lg px-2 text-sm hover:bg-canvas has-checked:bg-teal-soft has-checked:text-link sm:min-h-9">
             <input
               type="radio"
               name={group}
               checked={filters.cost === value}
               onChange={() => update({ cost: value })}
-              className="accent-primary size-4 cursor-pointer"
+              className="accent-teal size-4 cursor-pointer"
             />
             {COST[value]}
           </label>
         ))}
-      </fieldset>
+      </FilterGroup>
     </div>
   )
 }
@@ -207,6 +221,7 @@ export function ResourceCatalogue({
         <ResourceCard
           key={r.id}
           wide={resources.length === 1}
+          priority={resources.length === 1}
           resource={r}
           minutes={initialFilters.minutes}
           date={initialFilters.date}
@@ -268,7 +283,7 @@ export function ResourceCatalogue({
   return (
     <div className="grid gap-6 lg:grid-cols-[280px_minmax(0,1fr)]">
       <aside className="hidden lg:block" aria-label="Filters">
-        <div className="surface-panel sticky top-24 max-h-[calc(100dvh-7rem)] overflow-y-auto px-5 pb-5">
+        <div className="surface-panel sticky top-24 max-h-[calc(100dvh-7rem)] overflow-y-auto px-5 pb-1">
           <div className="border-line-muted bg-card sticky top-0 z-10 flex items-center justify-between border-b py-4">
             <h2 className="flex items-center gap-2 font-semibold"><SlidersHorizontal className="size-4" aria-hidden />Filters</h2>
             {chips.length ? (

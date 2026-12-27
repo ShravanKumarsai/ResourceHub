@@ -286,7 +286,7 @@ export function StudentBookings({ initial }: { initial: QueuePage | null }) {
                   <p className="text-sm font-medium">{entry.name}</p>
                   <p className="text-ink-muted mt-1 text-xs">{formatDate(entry.date)} · {entry.start}–{entry.end} IST</p>
                   {entry.watch && <p className="text-xs">Repair cancellation watch · expires at session start</p>}
-                  {entry.underRepair && <p className="mt-1 text-sm text-status-pending">Under maintenance · Offers paused</p>}
+                  {entry.underRepair && <p className="mt-1 text-sm text-status-maintenance">Under maintenance · Offers paused</p>}
                   {!entry.underRepair && entry.status === 'offered' && entry.expires && (
                     <p className="mt-1 text-sm font-medium text-teal">
                       Held for you until {new Date(entry.expires).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' })} IST

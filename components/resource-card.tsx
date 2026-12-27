@@ -6,6 +6,7 @@ import { FavoriteButton } from '@/components/resource/favorite-button'
 import type { Opening } from '@/lib/resources/catalogue'
 import { formatPrice, formatINR, formatDate } from '@/lib/format'
 import type { Resource } from '@/lib/types'
+import { hasCampusName } from '@/lib/auth/campus'
 import { cn } from '@/lib/utils'
 
 export function ResourceCard({
@@ -13,6 +14,7 @@ export function ResourceCard({
   href,
   className,
   wide = false,
+  priority = false,
   showFavorite = false,
   initialSaved = false,
   showInstitution = true,
@@ -25,6 +27,7 @@ export function ResourceCard({
   href?: string
   className?: string
   wide?: boolean
+  priority?: boolean
   showFavorite?: boolean
   initialSaved?: boolean
   showInstitution?: boolean
@@ -35,6 +38,7 @@ export function ResourceCard({
       <div className={cn("bg-surface relative aspect-[16/10] overflow-hidden", wide && "md:aspect-auto md:min-h-60 md:w-[40%]")}>
         <ResourceImage
           src={resource.image}
+          priority={priority}
           alt={resource.name}
           sizes="(min-width: 1280px) 33vw, (min-width: 768px) 50vw, 100vw"
           className={
@@ -62,14 +66,7 @@ export function ResourceCard({
         </div>
         <p className="text-ink-muted flex items-start gap-1.5 text-[13px] leading-5">
           <MapPin className="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />
-          <span>
-            {showInstitution ? resource.institution : null}
-            {showInstitution ? (
-              <span className="text-ink-muted"> · {resource.location}</span>
-            ) : (
-              resource.location
-            )}
-          </span>
+          <span>{showInstitution && hasCampusName(resource.institution) && resource.institution + ' · '}{resource.location}</span>
         </p>
         {date && <div className="rounded-lg bg-canvas p-3 text-sm leading-6 tabular-nums">
           <p className="font-semibold">{formatDate(date)} · {minutes} min</p>

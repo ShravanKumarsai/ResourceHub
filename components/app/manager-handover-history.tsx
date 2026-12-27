@@ -158,11 +158,11 @@ function HandoverCard({ record, now, inspect, repair }: { record: ManagerHandove
         <section className={`mt-4 rounded-lg p-4 text-sm ${record.repairFinishedAt ? 'bg-status-approved-bg text-status-approved' : 'bg-status-maintenance-bg text-status-maintenance'}`}>
           <ServiceNotes booking={record.bookingId} complete={!!record.repairFinishedAt} />
           {record.repairFinishedAt ? <>
-            <h3 className="font-semibold">Repair completed · {formatAt(record.repairFinishedAt)}</h3>
+            <h3 className="font-semibold text-status-approved">Repair completed · {formatAt(record.repairFinishedAt)}</h3>
             <p className="mt-1 whitespace-pre-wrap">{record.repairSummary}</p>
             <p className="mt-2 text-xs">Started {formatAt(record.repairStartedAt)}</p>
           </> : <>
-            <h3 className="font-semibold">Under maintenance · {formatAt(record.repairStartedAt)}</h3>
+            <h3 className="font-semibold text-status-maintenance">Under maintenance · {formatAt(record.repairStartedAt)}</h3>
             <p className="mt-1">Bookings and checkout are paused until repairs are complete.</p>
             {!record.ownBooking && <Button className="mt-3" onClick={repair}>Complete repair</Button>}
           </>}

@@ -1,5 +1,5 @@
 import Link from 'next/link'
-import { ArrowRight, BookOpen, Search, Wifi } from 'lucide-react'
+import { ArrowRight, BookOpen, Search, Wifi, Wrench } from 'lucide-react'
 import { LogoMark } from '@/components/brand-logo'
 import { buttonVariants } from '@/components/ui/button'
 import { REQUEST_STATUS } from '@/lib/resources/catalogue'
@@ -118,7 +118,9 @@ export async function CompactCatalogue({ lang, searchParams }: CompactProps & { 
                       </div>
                       <p className="mt-1 text-sm wrap-anywhere text-ink-muted" lang="en">{r.institution} · {r.location}</p>
                       <p className="mt-2 text-sm font-medium leading-6">
-                        {r.underRepair ? (hi ? 'रखरखाव जारी है' : 'Under maintenance') : state[r.availability]} · {r.hourlyRate === 0 ? (hi ? 'निःशुल्क' : 'No charge')
+                        {r.underRepair ? <span className="inline-flex items-center gap-1.5 rounded-md bg-status-maintenance-bg px-2 align-middle text-status-maintenance">
+                          <Wrench size={14} aria-hidden />{hi ? 'रखरखाव जारी है' : 'Under maintenance'}
+                        </span> : state[r.availability]} · {r.hourlyRate === 0 ? (hi ? 'निःशुल्क' : 'No charge')
                           : currency.format(r.hourlyRate) + (hi ? ' प्रति घंटा' : ' per hour')} · {' '}
                         {r.approval === 'Owner approval' ? (hi ? 'स्वीकृति आवश्यक' : 'Approval required')
                           : (hi ? 'तुरंत बुकिंग' : 'Instant booking')}

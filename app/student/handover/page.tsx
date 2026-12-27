@@ -66,7 +66,7 @@ export default async function Page() {
                       {row.return_confirmed_at && row.return_rating ? <>
                         <p className="font-semibold">Return confirmed · {CONDITION_LABEL[row.return_rating]} · {formatDateTime(row.return_confirmed_at)}</p>
                         {row.return_notes && <p className="whitespace-pre-wrap">{row.return_notes}</p>}
-                        {row.repair_started_at && <p className="font-medium">{row.repair_finished_at
+                        {row.repair_started_at && <p className={row.repair_finished_at ? 'font-medium text-status-approved' : 'font-medium text-status-maintenance'}>{row.repair_finished_at
                           ? 'Repair completed · ' + formatDateTime(row.repair_finished_at)
                           : 'Under maintenance · ' + formatDateTime(row.repair_started_at)}</p>}
                         {row.repair_summary && <p className="whitespace-pre-wrap">{row.repair_summary}</p>}
