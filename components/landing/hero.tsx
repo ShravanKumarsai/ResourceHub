@@ -1,7 +1,7 @@
 import { RouteLink as Link } from '@/components/ui/route-link'
 import { Suspense } from 'react'
 import { ArrowUpRight, PlayCircle, MapPin, Clock3, Landmark } from 'lucide-react'
-import { CategorySelector, Suggestions } from './inventory'
+import { CategorySelector, Suggestions, spotlightResource } from './inventory'
 import { HeroSearch } from './hero-search'
 import { Walkthrough } from './walkthrough'
 import { getLandingInventory } from '@/lib/resources/queries'
@@ -13,12 +13,17 @@ import styles from './landing.module.css'
 
 async function Spotlight() {
   const resources = (await getLandingInventory())?.resources
-  const item = resources?.find(r=>r.availability!=='unavailable') ?? resources?.[0]
+  const item = resources && spotlightResource(resources)
   if (!item) return <Walkthrough />
   const capacity = item.specs.find(s=>/capacity|seats|seating/i.test(s.label))
   return <article className={styles.spotlight}>
     <div className="relative aspect-[2/1] overflow-hidden bg-surface">
-      <ResourceImage src={item.image} alt={item.name} sizes="(max-width: 760px) 95vw, 46vw" priority />
+      <ResourceImage
+        src={item.image}
+        alt={item.name}
+        sizes="(max-width: 639px) calc(100vw - 32px), (max-width: 760px) calc(100vw - 48px), (max-width: 1120px) calc(46vw - 34px), (max-width: 1279px) calc(48vw - 55px), 560px"
+        priority
+      />
       <div className="absolute top-3 left-3"><AvailabilityBadge availability={item.availability} underRepair={item.underRepair} className="shadow-sm" /></div>
     </div>
     <div className={styles.caption}>
@@ -40,6 +45,13 @@ async function Spotlight() {
       {hasCampusName(item.institution) && <p className="flex items-center gap-2 text-sm text-white/85"><Landmark size={15} aria-hidden />{item.institution}</p>}
     </div>
   </article>
+}
+
+function SpotlightLoading() {
+  return <div aria-hidden className="overflow-hidden rounded-2xl bg-surface">
+    <div className="aspect-[2/1] bg-line motion-safe:animate-pulse motion-safe:[animation-iteration-count:2]" />
+    <div className="h-36 min-[1121px]:h-40" />
+  </div>
 }
 
 export async function SampleSection() {
@@ -65,13 +77,13 @@ export function Hero() {
           <HeroSearch
             categoryInput={<Suspense fallback={<span className={styles.category} aria-hidden />}><CategorySelector /></Suspense>}
             suggestions={<div className={styles.shortcuts}>
-              <Suspense fallback={<span className="h-10" />}><Suggestions /></Suspense>
+              <Suspense fallback={<span className="h-11 w-28" aria-hidden />}><Suggestions /></Suspense>
               <a href="#practice" className={styles.practice}><PlayCircle size={17} aria-hidden /> Try a sample booking</a>
             </div>}
           />
         </div>
         <div className={styles.frame}>
-          <Suspense fallback={<div aria-hidden className="min-h-96 rounded-xl bg-surface motion-safe:animate-pulse" />}><Spotlight /></Suspense>
+          <Suspense fallback={<SpotlightLoading />}><Spotlight /></Suspense>
         </div>
       </div>
     </section>

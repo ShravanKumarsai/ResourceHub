@@ -1,6 +1,6 @@
 'use client'
 
-import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react'
+import { createContext, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { ArrowLeft, ArrowRight, CalendarDays, RefreshCw, CalendarCheck, PlusCircle, Wrench, Clock3, LockKeyhole, TicketCheck } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -93,7 +93,7 @@ export function WeekSchedule({ resource, unavailable, initialWeek, maxHours }: {
     form?.scrollIntoView({ block: 'start' })
   }
 
-  const openings = fittingWindows(week, minutes, maxHours)
+  const openings = useMemo(() => fittingWindows(week, minutes, maxHours), [week, minutes, maxHours])
   const soonest = openings[0]
   const confirmed = week.some(row => row.periods.some(p => p.state === 'Confirmed'))
   return (
@@ -115,13 +115,14 @@ export function WeekSchedule({ resource, unavailable, initialWeek, maxHours }: {
       <div className="mt-4 mb-2 flex min-w-0 items-center gap-1.5">
         <Button variant="outline" size="icon" aria-label="Previous week" disabled={!first || first <= today}
           onClick={() => setStart(previous <= today ? '' : previous)}><ArrowLeft /></Button>
-        <Input type="date" aria-label="Schedule starting on" className="h-10 min-w-0 flex-1 px-1.5 text-sm" min={today} max={limit}
+        <Input type="date" aria-label="Schedule starting on" className="h-11 min-w-0 flex-1 px-1.5 text-sm" min={today} max={limit}
           value={first} onChange={e => setStart(e.target.value)} />
         <Button variant="outline" size="icon" aria-label="Next week" disabled={!first || next > limit}
           onClick={() => setStart(next)}><ArrowRight /></Button>
       </div>
       <div className="mb-2 flex min-h-8 items-center justify-between gap-1">
         <p role="status" className="text-ink-muted text-[13px]">
+          {loading && 'Loading weekly schedule…'}
           {!loading && !error && <>
             {scheduleDay(week[0].day)} – {scheduleDay(week[week.length - 1].day)}
             {!confirmed && ' · No confirmed bookings'}
@@ -129,13 +130,15 @@ export function WeekSchedule({ resource, unavailable, initialWeek, maxHours }: {
         </p>
         <Button variant="link" size="sm" onClick={() => { setStart(''); refresh() }}>Today</Button>
       </div>
-      {loading ? <p role="status" className="text-ink-muted py-5 text-sm">Loading weekly schedule…</p>
-        : error ? <div role="alert" className="text-sm">Couldn’t load this week. Choose a future date or
+      {/* Preserve the scroll position while fetching. Old slots must not be
+          selectable or announced as available for the newly chosen week. */}
+      {error ? <div role="alert" className="text-sm">Couldn’t load this week. Choose a future date or
           <Button variant="link" onClick={refresh}>try again</Button></div>
-        : <>
+        : <div inert={loading} aria-busy={loading}
+            className="motion-safe:transition-opacity duration-150 aria-busy:opacity-25">
           {enabled && !unavailable && <div className="mb-4 space-y-2 rounded-xl bg-canvas p-3 text-sm">
-            <div className="flex flex-wrap items-end gap-2">
-              <label className="flex flex-1 flex-col gap-1 font-medium">Duration
+            <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-end">
+              <label className="flex flex-col gap-1 font-medium sm:flex-1">Duration
                 <select className="h-11 rounded-lg border bg-white px-2" value={minutes} onChange={e=>setMinutes(Number(e.target.value))}>
                   {[15,30,45,60,90,120,150,180,240,300,360,420,480,540,600,720].filter(m=>m<=maxHours*60).map(m=>
                     <option key={m} value={m}>{m} minutes</option>)}
@@ -148,7 +151,7 @@ export function WeekSchedule({ resource, unavailable, initialWeek, maxHours }: {
             <details>
               <summary className="min-h-11 cursor-pointer py-3 font-medium text-link">Matching windows ({openings.length})</summary>
               <p className="text-ink-muted">First start in each continuous opening. Shorter gaps and durations outside the campus time step are excluded.</p>
-              {openings.map(o=><button key={o.start} className="block min-h-11 font-medium text-teal underline" onClick={()=>select(o.day,o.start,o.end)}>
+              {openings.map(o=><button key={o.start} className="block min-h-11 w-full text-left font-medium text-teal underline" onClick={()=>select(o.day,o.start,o.end)}>
                 {scheduleDay(o.day)} · {formatPeriod(o,zone)}
               </button>)}
             </details>
@@ -173,7 +176,7 @@ export function WeekSchedule({ resource, unavailable, initialWeek, maxHours }: {
                         <span className="grid gap-0.5"><span className="font-semibold">{period.state}</span><span className="tabular-nums">{time}</span></span>
                       </>
                       return enabled && !unavailable && period.state === 'Open' ? (
-                        <button key={key} type="button" className={style + ' transition-[background-color,box-shadow] motion-safe:active:scale-[0.98] hover:ring-1 hover:ring-status-approved focus-visible:outline-2 focus-visible:outline-teal'}
+                        <button key={key} type="button" className={style + ' transition-[scale,background-color] duration-100 motion-safe:active:scale-[0.98] hover:ring-1 hover:ring-status-approved focus-visible:outline-2 focus-visible:outline-teal'}
                           aria-label={`Open ${time}, ${label}. Select start time`} onClick={() => select(row.day, period.start)}>{content}</button>
                       ) : <span key={key} className={style}>{content}</span>
                     })}
@@ -184,7 +187,7 @@ export function WeekSchedule({ resource, unavailable, initialWeek, maxHours }: {
           </ol>
           {week.some(row => row.periods.some(p => p.state === 'Pending')) &&
             <p className="text-ink-muted mt-3 text-xs leading-5">Pending requests are awaiting approval. You can still request those times using the day picker.</p>}
-        </>}
+        </div>}
     </section>
   )
 }

@@ -1,13 +1,13 @@
 'use client'
 
 import { RouteLink as Link } from '@/components/ui/route-link'
+import { useState } from 'react'
 import { usePathname } from 'next/navigation'
 import { Menu, ArrowUpRight, Languages, Feather } from 'lucide-react'
 import { BrandLogo } from '@/components/brand-logo'
 import { buttonVariants } from '@/components/ui/button'
 import {
   Sheet,
-  SheetClose,
   SheetContent,
   SheetDescription,
   SheetHeader,
@@ -23,21 +23,30 @@ const NAV = [
   { href: '/lite', label: 'Low data' },
 ]
 
+// On the landing page, let the browser jump to a section without a route fetch.
+function destination(pathname: string, href: string) {
+  return pathname === '/' && href.startsWith('/#')
+    ? { Anchor: 'a' as const, href: href.slice(1) }
+    : { Anchor: Link, href }
+}
+
 export function SiteHeader() {
   const pathname = usePathname()
+  const [menuOpen, setMenuOpen] = useState(false)
 
   return (
     <header className="sticky top-0 z-40 bg-navy text-white [&_:focus-visible]:outline-action">
       <div className="container-page flex h-16 lg:h-[72px] items-center justify-between gap-2">
-        <BrandLogo light />
+        <BrandLogo light className="min-h-11" />
 
         <nav aria-label="Primary" className="ml-8 hidden xl:ml-16 items-center gap-2 lg:flex">
           {NAV.map((item) => {
             const active = item.href === pathname
+            const { Anchor, href } = destination(pathname, item.href)
             return (
-              <Link
+              <Anchor
                 key={item.href}
-                href={item.href}
+                href={href}
                 aria-current={active ? 'page' : undefined}
                 className={cn(
                   'inline-flex items-center gap-1.5 rounded-lg px-3 py-3 text-sm font-medium transition-colors',
@@ -45,7 +54,7 @@ export function SiteHeader() {
                 )}
               >
                 {item.href === '/lite' && <Feather size={15} aria-hidden />}{item.label}
-              </Link>
+              </Anchor>
             )
           })}
         </nav>
@@ -66,39 +75,39 @@ export function SiteHeader() {
           </Link>
         </div>
 
-        <Sheet>
+        <Sheet open={menuOpen} onOpenChange={setMenuOpen}>
           <SheetTrigger
             className={cn(buttonVariants({ variant: 'outline', size: 'icon' }), 'border-white/30 bg-transparent text-white hover:bg-white/10 lg:hidden')}
             aria-label="Open navigation menu"
           >
             <Menu />
           </SheetTrigger>
-          <SheetContent side="right" className="w-[300px] gap-0 overflow-y-auto p-0">
-            <SheetHeader className="border-line border-b p-4">
-              <SheetTitle className="text-navy">Menu</SheetTitle>
+          <SheetContent side="right" className="data-[side=right]:w-[min(21rem,92vw)] gap-0 overflow-y-auto border-sidebar-border bg-navy p-0 pb-[env(safe-area-inset-bottom)] text-white [&_:focus-visible]:outline-action [&>button]:text-white [&>button:hover]:bg-white/10">
+            <SheetHeader className="min-h-16 justify-center border-b border-sidebar-border px-6">
+              <SheetTitle className="text-white">Menu</SheetTitle>
               <SheetDescription className="sr-only">Site navigation</SheetDescription>
             </SheetHeader>
-            <nav aria-label="Mobile" className="flex flex-col p-3">
-              {NAV.map((item) => (
-                <SheetClose
-                  key={item.href}
-                  nativeButton={false}
-                  render={
-                    <Link
-                      href={item.href}
-                      className="text-ink hover:bg-canvas rounded-md px-3 py-3 text-[15px] font-medium"
-                    />
-                  }
-                >
-                  {item.label}
-                </SheetClose>
-              ))}
+            <nav aria-label="Mobile" className="flex flex-col gap-1 p-3">
+              {NAV.map((item) => {
+                const { Anchor, href } = destination(pathname, item.href)
+                return (
+                  <Anchor
+                    key={item.href}
+                    href={href}
+                    onClick={() => setMenuOpen(false)}
+                    aria-current={item.href === pathname ? 'page' : undefined}
+                    className="flex min-h-12 items-center rounded-lg px-3 py-3 text-[15px] font-medium text-white/90 hover:bg-white/10 active:bg-white/15 aria-[current=page]:bg-action aria-[current=page]:text-ink motion-safe:transition-colors"
+                  >
+                    {item.label}
+                  </Anchor>
+                )
+              })}
             </nav>
-            <div className="border-line mt-2 flex flex-col gap-2 border-t p-4">
-              <Link href="/login" className={buttonVariants({ variant: 'outline', size: 'lg' })}>
+            <div className="mt-2 flex flex-col gap-3 border-t border-sidebar-border p-4">
+              <Link onClick={() => setMenuOpen(false)} href="/login" className={cn(buttonVariants({ variant: 'outline', size: 'lg' }), 'border-white/30 bg-transparent text-white hover:bg-white/10')}>
                 Log in
               </Link>
-              <Link href="/register" className={buttonVariants({ size: 'lg' })}>
+              <Link onClick={() => setMenuOpen(false)} href="/register" className={buttonVariants({ size: 'lg' })}>
                 Sign up <ArrowUpRight />
               </Link>
             </div>

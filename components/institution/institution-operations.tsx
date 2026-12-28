@@ -143,9 +143,9 @@ function ResourceAdministration({
                       <span className="rounded-full bg-white px-2.5 py-1 text-navy">{resource.listed ? 'Listed' : 'Unlisted'}</span>
                     </div>
                   </div>
-                  <details className="mt-3 border-t border-line">
-                    <summary className="cursor-pointer pt-3 pb-1 text-sm font-semibold text-link marker:text-link hover:underline">View resource details</summary>
-                    <dl className="mt-3 grid gap-3 text-sm sm:grid-cols-2 motion-safe:animate-in motion-safe:fade-in motion-safe:slide-in-from-top-1 duration-150">
+                  <details className="mt-3 -mb-2 border-t border-line">
+                    <summary className="min-h-11 cursor-pointer py-3 text-sm font-semibold text-link marker:text-link hover:underline">View resource details</summary>
+                    <dl className="pb-2 grid gap-3 text-sm sm:grid-cols-2 motion-safe:animate-in motion-safe:fade-in motion-safe:slide-in-from-top-1 duration-150">
                       <div>
                         <dt className="text-ink-muted">Description</dt>
                         <dd className="mt-1 whitespace-pre-wrap text-ink">{resource.description}</dd>
@@ -269,9 +269,9 @@ function BookingAdministration({
                     </div>
                     <BookingState status={booking.status} />
                   </div>
-                  <details className="mt-3 border-t border-line">
-                    <summary className="cursor-pointer pt-3 pb-1 text-sm font-semibold text-link marker:text-link hover:underline">View booking details</summary>
-                    <dl className="mt-3 grid gap-3 text-sm sm:grid-cols-2 motion-safe:animate-in motion-safe:fade-in motion-safe:slide-in-from-top-1 duration-150">
+                  <details className="mt-3 -mb-2 border-t border-line">
+                    <summary className="min-h-11 cursor-pointer py-3 text-sm font-semibold text-link marker:text-link hover:underline">View booking details</summary>
+                    <dl className="pb-2 grid gap-3 text-sm sm:grid-cols-2 motion-safe:animate-in motion-safe:fade-in motion-safe:slide-in-from-top-1 duration-150">
                       <div>
                         <dt className="text-ink-muted">Purpose</dt>
                         <dd className="mt-1 whitespace-pre-wrap text-ink">{booking.purpose}</dd>

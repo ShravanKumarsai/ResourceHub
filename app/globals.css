@@ -54,8 +54,8 @@
   --color-link: #9c3606;
   --color-emphasis: #ff944f;
   --color-lime: var(--color-emphasis);
-  --color-navy: #171715;
-  --color-navy-deep: #10100f;
+  --color-navy: #0e0e0d;
+  --color-navy-deep: #090908;
   --color-teal: var(--color-link);
   --color-teal-soft: #ffede0;
   --color-canvas: #f8f8f5;
@@ -96,7 +96,7 @@
   --card-foreground: #171715;
   --popover: #ffffff;
   --popover-foreground: #171715;
-  --primary: #222220;
+  --primary: var(--color-navy);
   --primary-foreground: #ffffff;
   --secondary: #efefeb;
   --secondary-foreground: #171715;
@@ -114,13 +114,13 @@
   --chart-4: #804609;
   --chart-5: #654197;
   --radius: 0.5rem;
-  --sidebar: #171715;
+  --sidebar: var(--color-navy);
   --sidebar-foreground: #ffffff;
   --sidebar-primary: var(--color-action);
   --sidebar-primary-foreground: #171715;
-  --sidebar-accent: #30302d;
+  --sidebar-accent: #232321;
   --sidebar-accent-foreground: #ffffff;
-  --sidebar-border: #383836;
+  --sidebar-border: #2b2b29;
   --sidebar-ring: var(--color-emphasis);
 }
 
@@ -202,7 +202,7 @@
 @media (prefers-reduced-motion: no-preference) {
   .route-progress {
     transform-origin: left;
-    animation: route-progress 2.8s cubic-bezier(.15,.8,.3,1) 150ms both;
+    animation: route-progress 2.8s cubic-bezier(.15,.8,.3,1) 100ms both;
   }
   @keyframes route-progress {
     from { transform: scaleX(0); }
@@ -253,7 +253,7 @@
     outline: 2px solid var(--color-emphasis);
     outline-offset: 1px;
   }
-  .workspace-bar :is(button, a):hover { background: var(--sidebar-accent); }
+  .workspace-bar :is(button, a):active { background: var(--sidebar-accent); }
   .workspace-bar [aria-label="Account and workspaces"] > span:first-child {
     color: var(--color-ink);
     background: var(--color-action);
@@ -261,7 +261,7 @@
 }
 @media (prefers-reduced-motion: no-preference) {
   @keyframes workspace-heading {
-    from { opacity: 0; transform: translateY(5px); }
+    from { opacity: .65; transform: translateY(3px); }
     to { opacity: 1; transform: translateY(0); }
   }
   @keyframes active-destination {
@@ -269,7 +269,7 @@
     to { transform: scale(1); }
   }
   [data-slot="sidebar-inset"] main h1 {
-    animation: workspace-heading 180ms ease-out;
+    animation: workspace-heading 150ms ease-out;
   }
   .workspace-destination[aria-current] svg {
     animation: active-destination 200ms ease-out;
@@ -277,6 +277,8 @@
   .workspace-destination svg, .workspace-bar :is(button,a) {
     transition: transform 155ms ease-out, background-color 155ms ease-out;
   }
-  .workspace-destination:not([aria-current]):hover svg { transform: translateX(2px); }
+  @media (hover: hover) {
+    .workspace-destination:not([aria-current]):hover svg { transform: translateX(2px); }
+  }
   .workspace-bar :is(button,a):active { transform: scale(.96); }
 }

@@ -65,7 +65,7 @@ function CheckGroup<T extends string>({
             type="checkbox"
             checked={selected.includes(value)}
             onChange={() => onToggle(value)}
-            className="accent-teal size-4 shrink-0 cursor-pointer motion-safe:transition-transform active:scale-85"
+            className="accent-teal size-4 shrink-0 cursor-pointer motion-safe:transition-transform motion-safe:active:scale-85"
           />
           <span className="flex-1 wrap-anywhere">{labels?.[value] ??
             (legend === 'Institution' ? campusName(value) : value)}</span>
@@ -154,6 +154,45 @@ function FilterPanel({
   )
 }
 
+// A phone sheet can mix several choices before a single navigation. Close or
+// Escape discards edits. The toolbar's search and sort remain independent.
+function MobileFilters({
+  filters, update, categories, institutions, count,
+}: Pick<React.ComponentProps<typeof FilterPanel>, 'filters' | 'update' | 'categories' | 'institutions'> & { count: number }) {
+  const [draft, setDraft] = useState<Filters | null>(null)
+  const current = draft ?? filters
+  function apply() {
+    if (!draft) return
+    // Keep search and sort independent. Only typing should replace browser history.
+    const { date, start, until, minutes, categories, institutions, availability, cost } = draft
+    const selection = { date, start, until, minutes, categories, institutions, availability, cost }
+    if (catalogueQuery({ ...filters, ...selection }) !== catalogueQuery(filters)) update(selection)
+  }
+  return (
+    <Sheet onOpenChange={open => { if (open) setDraft(filters) }}>
+      <SheetTrigger render={<Button variant="outline" className="h-12 rounded-lg lg:hidden" />}>
+        <SlidersHorizontal aria-hidden />
+        Filters
+        {count > 0 && <span className="bg-primary text-primary-foreground rounded-full px-1.5 text-xs">{count}</span>}
+      </SheetTrigger>
+      <SheetContent side="bottom" className="mx-auto max-h-[92dvh] max-w-lg gap-0 rounded-t-2xl p-0">
+        <SheetHeader className="border-line border-b p-4">
+          <SheetTitle>Filters</SheetTitle>
+          <SheetDescription className="sr-only">Select filters, then apply to update the catalogue.</SheetDescription>
+        </SheetHeader>
+        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 pb-3">
+          <FilterPanel filters={current} categories={categories} institutions={institutions}
+            update={values => setDraft({ ...current, ...values })} />
+        </div>
+        <SheetFooter className="border-line flex-row border-t p-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))]">
+          <Button variant="ghost" onClick={() => setDraft(RESET)}>Clear filters</Button>
+          <SheetClose render={<Button className="flex-1" onClick={apply} />}>Apply filters</SheetClose>
+        </SheetFooter>
+      </SheetContent>
+    </Sheet>
+  )
+}
+
 export function ResourceCatalogue({
   basePath, initialFilters, result, savedResourceIds,
 }: {
@@ -223,7 +262,7 @@ export function ResourceCatalogue({
         <ResourceCard
           key={r.id}
           wide={resources.length === 1}
-          priority={resources.length === 1}
+          priority={r === resources[0]}
           resource={r}
           minutes={initialFilters.minutes}
           date={initialFilters.date}
@@ -245,11 +284,11 @@ export function ResourceCatalogue({
 
   const isFiltered = Boolean(initialFilters.date || initialFilters.q || initialFilters.categories.length ||
     initialFilters.institutions.length || initialFilters.availability.length || initialFilters.cost !== 'any')
-  const counts = {
+  const counts = useMemo(() => ({
     categories: new Map(result?.categories),
     institutions: new Map(result?.institutions),
     availability: new Map(result?.availability),
-  }
+  }), [result])
   const options = {
     categories: [...new Set([...counts.categories.keys(), ...filters.categories])],
     institutions: [...new Set([...counts.institutions.keys(), ...filters.institutions])],
@@ -305,6 +344,7 @@ export function ResourceCatalogue({
             <Input
               ref={input}
               aria-label="Search resources"
+              enterKeyHint="search"
               maxLength={QUERY_LIMIT}
               value={filters.q}
               onChange={(e) => update({ q: e.target.value })}
@@ -346,24 +386,7 @@ export function ResourceCatalogue({
                 <option value="price">Lowest cost</option>
               </NativeSelect>
             </div>
-            <Sheet>
-              <SheetTrigger render={<Button variant="outline" className="h-12 rounded-lg lg:hidden" />}>
-                <SlidersHorizontal aria-hidden />
-                Filters
-                {chips.length ? <span className="bg-primary text-primary-foreground rounded-full px-1.5 text-xs">{chips.length}</span> : null}
-              </SheetTrigger>
-              <SheetContent side="left" className="max-w-[340px] gap-0 p-0 data-[side=left]:w-[90vw]">
-                <SheetHeader className="border-line border-b p-4">
-                  <SheetTitle>Filters</SheetTitle>
-                  <SheetDescription className="sr-only">Filter the resource catalogue</SheetDescription>
-                </SheetHeader>
-                <div className="min-h-0 flex-1 overflow-y-auto p-5">{panel}</div>
-                <SheetFooter className="border-line border-t p-4">
-                  <SheetClose render={<Button />}>{resources ? `Show ${countLabel}` : 'Done'}</SheetClose>
-                  <Button variant="outline" disabled={!chips.length} onClick={clearFilters}>Clear filters</Button>
-                </SheetFooter>
-              </SheetContent>
-            </Sheet>
+            <MobileFilters filters={filters} update={update} count={chips.length} {...options} />
           </div>
         </div>
 
@@ -379,7 +402,7 @@ export function ResourceCatalogue({
               type="button"
               onClick={c.remove}
               aria-label={`Remove filter: ${c.label}`}
-              className="bg-accent text-accent-foreground hover:bg-primary/15 inline-flex max-w-full items-center gap-1.5 rounded-full py-1.5 pr-2 pl-3 text-xs font-medium transition-colors motion-safe:animate-in motion-safe:zoom-in-90"
+              className="bg-accent text-accent-foreground hover:bg-primary/15 inline-flex min-h-11 max-w-full items-center gap-1.5 rounded-full py-1.5 sm:min-h-8 pr-2 pl-3 text-xs font-medium transition-colors motion-safe:animate-in motion-safe:zoom-in-90"
             >
               <span className="truncate">{c.label}</span>
               <X className="size-3 shrink-0" aria-hidden />

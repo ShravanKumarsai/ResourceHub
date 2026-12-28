@@ -26,7 +26,7 @@ export function BrandLogo({
   return (
     <Link
       href={href}
-      className={cn('inline-flex items-center gap-2 rounded-md font-bold tracking-[-.06em]', light ? 'text-white' : 'text-navy', className)}
+      className={cn('inline-flex min-h-11 items-center gap-2 rounded-md font-bold tracking-[-.06em]', light ? 'text-white' : 'text-navy', className)}
       aria-label="ResourceHub home"
     >
       <LogoMark className="size-[1.95em]" />

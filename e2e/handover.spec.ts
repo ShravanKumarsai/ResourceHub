@@ -238,6 +238,29 @@ for (const role of ['student','owner','institution'] as const) {
     await expect(rail).toBeVisible()
     await page.getByRole('button', {name:'Close navigation'}).click()
     await expect(rail).toBeHidden()
+    await page.getByRole('button', {name:'Search workspace'}).click()
+    const palette = page.getByRole('dialog', {name:'Search workspace'})
+    const input = palette.locator('input')
+    await input.fill('microscope')
+    await expect(input).toBeInViewport({ratio:1})
+    await expect(palette.getByText('Search equipment microscope', { exact: true })).toBeVisible()
+    await page.keyboard.press('Escape')
+    await expect(palette).toBeHidden()
+    const shortcuts = page.getByRole('navigation', { name: /shortcuts$/i })
+    await expect(shortcuts).toHaveCSS('background-color', 'rgb(14, 14, 13)')
+    await expect(shortcuts.getByRole('link')).toHaveCount(5)
+    for (const link of await shortcuts.getByRole('link').all()) {
+      expect(await link.evaluate(el => el.scrollWidth <= el.clientWidth && el.clientHeight >= 44)).toBe(true)
+    }
+    const destination = { student:'Explore', owner:'Requests', institution:'Members' }[role]
+    const jump = shortcuts.getByRole('link', {name:destination, exact:true})
+    await jump.click()
+    await expect(jump).toHaveAttribute('aria-current', 'location')
+    await shortcuts.getByRole('link', {name:'Home'}).click()
+    await page.waitForURL('**/' + role + '/dashboard')
+    await page.setViewportSize({ width: 820, height: 800 })
+    await expect(shortcuts).toBeHidden()
+    await expect(rail).toBeVisible()
     for (const slug of routes[role]) {
       const path = '/' + role + (slug ? '/' + slug : '')
       await test.step(path, async () => {

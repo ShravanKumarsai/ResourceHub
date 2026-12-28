@@ -71,12 +71,12 @@ function CommandInput({
   ...props
 }: React.ComponentProps<typeof CommandPrimitive.Input>) {
   return (
-    <div data-slot="command-input-wrapper" className="p-1 pb-0">
-      <InputGroup className="h-11! rounded-lg! border-input bg-white shadow-none! *:data-[slot=input-group-addon]:pl-2!">
+    <div data-slot="command-input-wrapper" className="p-1">
+      <InputGroup className="h-11! rounded-lg! border-input bg-white focus-within:border-link focus-within:ring-2 focus-within:ring-link/20 shadow-none! *:data-[slot=input-group-addon]:pl-2!">
         <CommandPrimitive.Input
           data-slot="command-input"
           className={cn(
-            "w-full text-sm outline-hidden disabled:cursor-not-allowed disabled:opacity-50",
+            "min-w-0 flex-1 bg-transparent pr-2 text-sm outline-none focus-visible:shadow-none disabled:cursor-not-allowed disabled:opacity-50",
             className
           )}
           {...props}
