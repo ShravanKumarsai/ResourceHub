@@ -30,7 +30,9 @@ export interface InstitutionBookingEntry {
   owner_name: string | null
 }
 
-const pageSize = 25
+// Three sections share the same dashboard. Keep the initial render bounded
+// to thirty detailed rows while the summary continues to use exact counts.
+const pageSize = 10
 
 function pageNumber(value: string | string[] | undefined) {
   return typeof value === 'string' && /^[1-9][0-9]{0,5}$/.test(value) ? Number(value) : 1
