@@ -16,7 +16,7 @@ import {
   type PendingApplicant,
 } from '@/components/institution/membership-review-section'
 import { InstitutionNameForm } from '@/components/institution/institution-name-form'
-import { InstitutionOperations } from '@/components/institution/institution-operations'
+import { InstitutionOperations, Pager, type Pages } from '@/components/institution/institution-operations'
 import type {
   InstitutionBookingEntry,
   InstitutionResourceEntry,
@@ -34,9 +34,9 @@ interface Institution {
 }
 
 interface InstitutionDashboardProps {
-  pages: { resourcePage: number; bookingPage: number; pageSize: number }
+  pages: Pages
   institution: Institution
-  email: string
+  pendingCount: number | null
   membershipCounts: { active: number; pending: number } | null
   resourceCount: number | null
   resources: InstitutionResourceEntry[]
@@ -60,6 +60,7 @@ export function InstitutionDashboard({
   bookings,
   bookingsLoadError,
   openIncidentCount,
+  pendingCount,
   pendingApplicants,
   applicantLoadError,
 }: InstitutionDashboardProps) {
@@ -158,8 +159,13 @@ export function InstitutionDashboard({
                 <UsersRound className="size-5" aria-hidden="true" />
               </span>
             </div>
-            <div className="mt-5">
-              <MembershipReviewSection applicants={pendingApplicants} loadError={applicantLoadError} />
+            <div className="mt-5 space-y-4">
+              {pages.membershipPage > 1 && pendingApplicants?.length === 0 ? (
+                <p className="text-ink-muted text-sm">No requests remain on this page.</p>
+              ) : (
+                <MembershipReviewSection applicants={pendingApplicants} loadError={applicantLoadError} />
+              )}
+              <Pager pages={pages} kind="memberships" count={pendingCount} />
             </div>
           </section>
         </div>

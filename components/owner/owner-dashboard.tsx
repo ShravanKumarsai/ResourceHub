@@ -3,63 +3,81 @@ import { BookingStatusBadge } from '@/components/status-badge'
 import { PENDING_REVIEW } from '@/lib/handover'
 import { RouteLink as Link } from '@/components/ui/route-link'
 import { AlertTriangle, ArrowRight, CalendarClock, ClipboardList, Layers, ShieldAlert, Wrench } from 'lucide-react'
-import { formatDate, indiaDate } from '@/lib/format'
+import { formatDate, indiaDate, INDIA_ZONE } from '@/lib/format'
+import { dayAfter } from '@/lib/resources/schedule'
+import { getProfileName } from '@/lib/auth/identity'
 import { EmptyState, PageHeader, SectionCard } from '@/components/page-header'
 import { buttonVariants } from '@/components/ui/button'
 import { DashboardQueryError } from '@/components/dashboard/dashboard-state'
 import { requireWorkspaceRole } from '@/lib/auth/workspace'
 import { logSupabaseError } from '@/lib/supabase/dev-error'
 
+const sessionTime = new Intl.DateTimeFormat('en-GB', {
+  timeZone: INDIA_ZONE,
+  dateStyle: 'medium',
+  timeStyle: 'short',
+})
+
 function formatDateTime(value: string | null | undefined) {
   if (!value) return '—'
   const date = new Date(value)
   if (Number.isNaN(date.getTime())) return '—'
-  return new Intl.DateTimeFormat('en-GB', {
-    timeZone: 'Asia/Kolkata',
-    dateStyle: 'medium',
-    timeStyle: 'short',
-  }).format(date) + ' IST'
+  return sessionTime.format(date) + ' IST'
 }
 
 export async function OwnerDashboard() {
   const { supabase, user } = await requireWorkspaceRole('resource_manager')
 
-  const [profileResult, resourcesResult] = await Promise.all([
-    supabase.from('profiles').select('display_name').eq('id', user.id).maybeSingle(),
+  const now = new Date()
+  const today = indiaDate(now)
+  const start = new Date(`${today}T00:00:00+05:30`).toISOString()
+  const end = new Date(`${dayAfter(today, 1)}T00:00:00+05:30`).toISOString()
+
+  // Scope each query through the resource owner under RLS. No request waits
+  // for the inventory or needs to send a growing list of UUIDs in its URL.
+  const [profileResult, resourcesResult, requestsResult, sessionsResult, incidentsResult, inspections] = await Promise.all([
+    getProfileName(supabase, user.id),
     supabase
       .from('resources')
-      .select('id, name, listed, availability, under_repair, archived_at, created_at')
+      .select('id, name, listed, availability, under_repair, archived_at')
       .eq('owner_user_id', user.id)
       .order('created_at', { ascending: false }),
+    supabase
+      .from('bookings')
+      .select('id, starts_at, purpose, resources!inner(name)', { count: 'exact' })
+      .eq('resources.owner_user_id', user.id)
+      .eq('status', 'pending')
+      .gt('ends_at', now.toISOString())
+      .order('starts_at')
+      .limit(4),
+    // Keep checked-out loans even if they began on a previous day. Future
+    // approved bookings outside the current IST day are never shown here.
+    supabase
+      .from('bookings')
+      .select('id, status, starts_at, ends_at, resources!inner(name)')
+      .eq('resources.owner_user_id', user.id)
+      .or(`status.eq.in_use,and(status.eq.approved,starts_at.gte.${start},starts_at.lt.${end},ends_at.gt.${now.toISOString()})`)
+      .order('starts_at'),
+    supabase
+      .from('incidents')
+      .select('id, status, severity, title, resources!inner(name)', { count: 'exact' })
+      .eq('resources.owner_user_id', user.id)
+      .neq('status', 'resolved')
+      .order('created_at', { ascending: false })
+      .limit(3),
+    supabase
+      .from('handover_records')
+      .select('id, resources!inner(id)', { head: true, count: 'exact' })
+      .eq('resources.owner_user_id', user.id)
+      .neq('student_user_id', user.id)
+      .or(PENDING_REVIEW),
   ])
-
-  const resourceIds = (resourcesResult.data ?? []).map((resource) => resource.id)
-  const [bookingsResult, incidentsResult, inspections] = resourcesResult.error
-    ? [null, null, null]
-    : resourceIds.length
-      ? await Promise.all([
-          supabase
-            .from('bookings')
-            .select('id, status, starts_at, ends_at, purpose, resources(name)')
-            .in('status', ['approved', 'pending', 'in_use'])
-            .or(`status.eq.in_use,ends_at.gt.${new Date().toISOString()}`)
-            .in('resource_id', resourceIds)
-            .order('starts_at', { ascending: true }),
-          supabase
-            .from('incidents')
-            .select('id, status, severity, title, resources(name)')
-            .neq('status', 'resolved')
-            .in('resource_id', resourceIds)
-            .order('created_at', { ascending: false }),
-          supabase.from('handover_records').select('id', { head: true, count: 'exact' })
-            .in('resource_id', resourceIds).neq('student_user_id', user.id).or(PENDING_REVIEW),
-        ])
-      : [{ data: [], error: null }, { data: [], error: null }, null]
 
   if (profileResult.error) logSupabaseError('Loading owner dashboard profile failed', profileResult.error)
   if (resourcesResult.error) logSupabaseError('Loading owner dashboard resources failed', resourcesResult.error)
-  if (bookingsResult?.error) logSupabaseError('Loading owner dashboard bookings failed', bookingsResult.error)
-  if (incidentsResult?.error) logSupabaseError('Loading owner dashboard incidents failed', incidentsResult.error)
+  if (requestsResult.error) logSupabaseError('Loading owner dashboard requests failed', requestsResult.error)
+  if (sessionsResult.error) logSupabaseError('Loading owner dashboard sessions failed', sessionsResult.error)
+  if (incidentsResult.error) logSupabaseError('Loading owner dashboard incidents failed', incidentsResult.error)
 
   const profileName =
     profileResult.data?.display_name?.trim() ||
@@ -69,17 +87,13 @@ export async function OwnerDashboard() {
     'Resource owner'
   const resources = resourcesResult.data ?? []
   const paused = resources.filter(resource => resource.under_repair).length
-  const bookings = bookingsResult?.data ?? []
-  const incidents = incidentsResult?.data ?? []
-  const bookingsUnavailable = !bookingsResult || Boolean(bookingsResult.error)
-  const incidentsUnavailable = !incidentsResult || Boolean(incidentsResult.error)
-  const pendingRequests = bookings.filter((booking) => booking.status === 'pending')
-  const today = indiaDate()
-  const sessionsToday = bookings.filter(booking =>
-    ['approved', 'in_use'].includes(booking.status) && indiaDate(booking.starts_at) === today
+  const pendingRequests = requestsResult.data ?? []
+  const sessions = sessionsResult.data ?? []
+  const openIncidents = incidentsResult.data ?? []
+  const sessionsToday = sessions.filter(session =>
+    session.status === 'approved' || indiaDate(session.starts_at) === today
   )
-  const overdue = bookings.filter(b => b.status === 'in_use' && Date.parse(b.ends_at) <= Date.now())
-  const openIncidents = incidents.filter((incident) => incident.status !== 'resolved')
+  const overdue = sessions.filter(b => b.status === 'in_use' && Date.parse(b.ends_at) <= now.getTime())
 
   return (
     <div className="space-y-4 sm:space-y-6">
@@ -91,13 +105,13 @@ export async function OwnerDashboard() {
 
       <OperationsSummary label="Resource manager overview" items={[
         {
-          label: 'Pending requests', value: bookingsUnavailable ? null : pendingRequests.length,
-          detail: bookingsUnavailable ? 'Requests unavailable' : 'Review requests',
+          label: 'Pending requests', value: requestsResult.count,
+          detail: requestsResult.error ? 'Requests unavailable' : 'Review requests',
           icon: CalendarClock, href: '/owner/requests',
         },
         {
-          label: 'Sessions today', value: bookingsUnavailable ? null : sessionsToday.length,
-          detail: bookingsUnavailable ? 'Bookings unavailable' : 'Approved or in use',
+          label: 'Sessions today', value: sessionsResult.error ? null : sessionsToday.length,
+          detail: sessionsResult.error ? 'Bookings unavailable' : 'Approved or in use',
           icon: ClipboardList, href: '/owner/handover',
         },
         {
@@ -106,8 +120,8 @@ export async function OwnerDashboard() {
           icon: Layers, href: '/owner/resources',
         },
         {
-          label: 'Open incidents', value: incidentsUnavailable ? null : openIncidents.length,
-          detail: incidentsUnavailable ? 'Incidents unavailable' : 'View incident log',
+          label: 'Open incidents', value: incidentsResult.count,
+          detail: incidentsResult.error ? 'Incidents unavailable' : 'View incident log',
           icon: ShieldAlert, href: '/owner/incidents',
         },
       ]} />
@@ -118,8 +132,8 @@ export async function OwnerDashboard() {
           <span className="inline-flex items-center gap-2">Review repairs <ArrowRight size={16} aria-hidden /></span>
         </Link>
       )}
-      {inspections?.error && <DashboardQueryError title="Handover reviews could not be loaded" />}
-      {inspections?.count ? (
+      {inspections.error && <DashboardQueryError title="Handover reviews could not be loaded" />}
+      {inspections.count ? (
         <Link href="/owner/handover?review=pending" className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-teal/20 bg-teal-soft px-5 py-4 text-sm font-medium text-navy">
           <span>{inspections.count} {inspections.count === 1 ? 'handover needs' : 'handovers need'} your review</span>
           <span className="inline-flex items-center gap-2">Review handovers <ArrowRight size={16} aria-hidden /></span>
@@ -130,8 +144,8 @@ export async function OwnerDashboard() {
         <h2 className="font-semibold">Today · {formatDate(today, { weekday: true })} IST</h2>
         <div className="mt-3 grid gap-2 text-sm sm:grid-cols-3">
           {[
-            { label: 'Overdue sessions', count: bookingsUnavailable ? null : overdue.length, url: '/owner/handover' },
-            { label: 'Collection windows', count: bookingsUnavailable ? null : sessionsToday.filter(b => b.status === 'approved').length, url: '/owner/handover' },
+            { label: 'Overdue sessions', count: sessionsResult.error ? null : overdue.length, url: '/owner/handover' },
+            { label: 'Collection windows', count: sessionsResult.error ? null : sessionsToday.filter(b => b.status === 'approved').length, url: '/owner/handover' },
             { label: 'Maintenance holds', count: resourcesResult.error ? null : paused, url: '/owner/handover?review=repairs' },
           ].map(({ label, count, url }) => (
             <Link key={label} href={url} className="group flex min-h-12 items-center justify-between gap-2 rounded-lg bg-canvas p-3 transition-colors hover:bg-teal-soft">
@@ -147,18 +161,8 @@ export async function OwnerDashboard() {
       </section>
       {profileResult.error ? <DashboardQueryError title="Your profile could not be loaded" /> : null}
       {resourcesResult.error ? <DashboardQueryError title="Your resource inventory could not be loaded" /> : null}
-      {bookingsUnavailable ? (
-        <DashboardQueryError
-          title="Booking activity could not be loaded"
-          description={resourcesResult.error ? 'Your resources must load before their bookings can be queried.' : undefined}
-        />
-      ) : null}
-      {incidentsUnavailable ? (
-        <DashboardQueryError
-          title="Incident activity could not be loaded"
-          description={resourcesResult.error ? 'Your resources must load before their incidents can be queried.' : undefined}
-        />
-      ) : null}
+      {(requestsResult.error || sessionsResult.error) && <DashboardQueryError title="Booking activity could not be loaded" />}
+      {incidentsResult.error && <DashboardQueryError title="Incident activity could not be loaded" />}
 
       <div className="grid min-w-0 grid-cols-1 gap-6 xl:grid-cols-[minmax(0,1.2fr)_minmax(0,0.8fr)]">
         <SectionCard
@@ -169,11 +173,11 @@ export async function OwnerDashboard() {
             </Link>
           }
         >
-          {bookingsUnavailable ? (
+          {requestsResult.error ? (
             <p className="text-ink-muted text-sm">Booking requests are unavailable until the query succeeds.</p>
           ) : pendingRequests.length ? (
             <ul className="space-y-3">
-              {pendingRequests.slice(0, 4).map((booking) => (
+              {pendingRequests.map((booking) => (
                 <li key={booking.id} className="border-line-muted flex flex-col items-start justify-between gap-2 wrap-anywhere sm:flex-row sm:gap-4 border-b pb-3 last:border-b-0 last:pb-0">
                   <div className="min-w-0">
                     <p className="font-medium text-navy">{((booking.resources as { name?: string } | null)?.name) ?? 'Resource'}</p>
@@ -204,11 +208,11 @@ export async function OwnerDashboard() {
             </Link>
           }
         >
-          {incidentsUnavailable ? (
+          {incidentsResult.error ? (
             <p className="text-ink-muted text-sm">Incident activity is unavailable until the query succeeds.</p>
           ) : openIncidents.length ? (
             <ul className="space-y-3">
-              {openIncidents.slice(0, 3).map((incident) => (
+              {openIncidents.map((incident) => (
                 <li key={incident.id} className="wrap-anywhere border-line-muted border-b pb-3 last:border-b-0 last:pb-0">
                   <p className="text-sm font-semibold text-navy">{incident.title}</p>
                   <p className="text-ink-muted mt-1 text-xs">{((incident.resources as { name?: string } | null)?.name) ?? 'Resource'}</p>

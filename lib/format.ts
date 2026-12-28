@@ -29,15 +29,25 @@ export function formatINR(rate: number) {
   return rupees.format(rate)
 }
 
-export function formatDate(iso: string, opts?: { weekday?: boolean; year?: boolean }) {
-  const d = new Date(iso)
-  return d.toLocaleDateString('en-GB', {
+// Only four display variants are used. Reuse their ICU formatters for
+// lists of bookings instead of resolving locale and timezone per cell.
+function dayFormatter(weekday: boolean, year: boolean) {
+  return new Intl.DateTimeFormat('en-GB', {
     timeZone: INDIA_ZONE,
-    weekday: opts?.weekday ? 'short' : undefined,
+    weekday: weekday ? 'short' : undefined,
     day: 'numeric',
     month: 'short',
-    year: opts?.year === false ? undefined : 'numeric',
+    year: year ? 'numeric' : undefined,
   })
+}
+const dates = { short: dayFormatter(false, false), full: dayFormatter(false, true) }
+const weekdays = { short: dayFormatter(true, false), full: dayFormatter(true, true) }
+
+export function formatDate(iso: string, opts?: { weekday?: boolean; year?: boolean }) {
+  const d = new Date(iso)
+  if (Number.isNaN(d.getTime())) return 'Invalid Date'
+  const formats = opts?.weekday ? weekdays : dates
+  return (opts?.year === false ? formats.short : formats.full).format(d)
 }
 
 export function getTodayIso() {
@@ -46,17 +56,8 @@ export function getTodayIso() {
 
 export function formatDateTime(iso: string) {
   const d = new Date(iso)
-  const date = d.toLocaleDateString('en-GB', {
-    timeZone: INDIA_ZONE,
-    day: 'numeric',
-    month: 'short',
-  })
-  const time = d.toLocaleTimeString('en-GB', {
-    timeZone: INDIA_ZONE,
-    hour: '2-digit',
-    minute: '2-digit',
-  })
-  return `${date}, ${time} IST`
+  if (Number.isNaN(d.getTime())) return 'Invalid Date'
+  return `${dates.short.format(d)}, ${clock.format(d)} IST`
 }
 
 export function durationHours(start: string, end: string) {

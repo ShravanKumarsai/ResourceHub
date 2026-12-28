@@ -1,76 +1,90 @@
+import { Suspense } from 'react'
 import { handoverAction } from '@/app/bookings/schedule'
 import { AvailabilityBadge, BookingStatusBadge } from '@/components/status-badge'
 import type { Availability } from '@/lib/types'
 import { RouteLink as Link } from '@/components/ui/route-link'
 import { ArrowRight, CalendarCheck, Clock, MapPin, PackageCheck, Search, ShieldAlert, Wrench } from 'lucide-react'
-import { indiaTime } from '@/lib/format'
+import { formatDate, indiaTime } from '@/lib/format'
 import { EmptyState, PageHeader, SectionCard } from '@/components/page-header'
 import { buttonVariants } from '@/components/ui/button'
 import { OperationsSummary } from '@/components/dashboard/operations-summary'
 import { DashboardQueryError } from '@/components/dashboard/dashboard-state'
+import { getProfileName } from '@/lib/auth/identity'
 import { requireWorkspaceRole } from '@/lib/auth/workspace'
 import { logSupabaseError } from '@/lib/supabase/dev-error'
 
-function formatDateOnly(value: string | null | undefined) {
-  if (!value) return '—'
-  const date = new Date(value)
-  if (Number.isNaN(date.getTime())) return '—'
-  return new Intl.DateTimeFormat('en-GB', {
-    timeZone: 'Asia/Kolkata',
-    dateStyle: 'medium',
-  }).format(date)
+const PREVIEW_SIZE = 5
+
+export function StudentDashboard() {
+  return (
+    <div className="space-y-4 sm:space-y-6">
+      <BookingOverview />
+      <Suspense fallback={<SectionCard title="Recently listed"><p role="status" className="text-sm text-ink-muted">Loading listings…</p></SectionCard>}>
+        <RecentlyListed />
+      </Suspense>
+    </div>
+  )
 }
 
-export async function StudentDashboard() {
+async function BookingOverview() {
   const { supabase, user } = await requireWorkspaceRole('student')
-
   const now = new Date()
-  const [profileResult, bookingsResult, incidentsResult, resourcesResult] = await Promise.all([
-    supabase.from('profiles').select('display_name').eq('id', user.id).maybeSingle(),
-    supabase
+
+  // At most five rows of any status can appear in the first five overall.
+  // Fetch the exact totals as well so a large queue never truncates the counts.
+  function preview(status: 'in_use' | 'approved' | 'pending') {
+    const query = supabase
       .from('bookings')
-      .select('id, status, starts_at, ends_at, resources(name, location, under_repair)')
+      .select('id, status, starts_at, ends_at, resources(name, location, under_repair)', { count: 'exact' })
       .eq('requester_user_id', user.id)
-      .in('status', ['approved', 'pending', 'in_use'])
-      .or(`status.eq.in_use,ends_at.gt.${now.toISOString()}`)
-      .order('starts_at', { ascending: true }),
+      .eq('status', status)
+      .order('starts_at')
+      .order('id')
+      .limit(PREVIEW_SIZE)
+    return status === 'in_use' ? query : query.gt('ends_at', now.toISOString())
+  }
+
+  const [profileResult, active, approved, pending, incidentsResult] = await Promise.all([
+    getProfileName(supabase, user.id),
+    preview('in_use'),
+    preview('approved'),
+    preview('pending'),
     supabase
       .from('incidents')
       .select('id', { count: 'exact', head: true })
       .eq('reporter_user_id', user.id)
       .neq('status', 'resolved'),
-    supabase
-      .from('resources')
-      .select('id, name, category, location, availability, under_repair, listed')
-      .eq('listed', true)
-      .order('created_at', { ascending: false })
-      .limit(3),
   ])
 
+  const bookingError = active.error ?? approved.error ?? pending.error
   if (profileResult.error) logSupabaseError('Loading student dashboard profile failed', profileResult.error)
-  if (bookingsResult.error) logSupabaseError('Loading student dashboard bookings failed', bookingsResult.error)
+  if (bookingError) logSupabaseError('Loading student dashboard bookings failed', bookingError)
   if (incidentsResult.error) logSupabaseError('Loading student dashboard incidents failed', incidentsResult.error)
-  if (resourcesResult.error) logSupabaseError('Loading student dashboard resources failed', resourcesResult.error)
 
   const profileName = profileResult.data?.display_name?.trim() || user.email?.split('@')[0] || 'Student'
-  const upcoming = bookingsResult.data ?? []
-  const nextSession = upcoming.find(b => b.status === 'in_use') ?? upcoming.find(b => b.status === 'approved')
+  // A booking can change status between reads. Prefer the checked-out state.
+  const previews = new Map([...(pending.data ?? []), ...(approved.data ?? []), ...(active.data ?? [])]
+    .map(row => [row.id, row]))
+  const upcoming = [...previews.values()]
+    .sort((a, b) => Date.parse(a.starts_at) - Date.parse(b.starts_at) || a.id.localeCompare(b.id))
+    .slice(0, PREVIEW_SIZE)
+  const nextSession = bookingError ? null : active.data?.[0] ?? approved.data?.[0]
   const paused = nextSession?.status === 'approved' && (nextSession.resources as { under_repair?: boolean } | null)?.under_repair
   const action = nextSession && !paused && handoverAction(nextSession.status, nextSession.starts_at, nextSession.ends_at, now.getTime())
-  const pendingCount = upcoming.filter((booking) => booking.status === 'pending').length
-  const activeCount = upcoming.filter((booking) => booking.status === 'in_use').length
+  const pendingCount = pending.count ?? 0
+  const activeCount = active.count ?? 0
   const openIncidents = incidentsResult.count ?? 0
 
   const sessionResource = nextSession?.resources as { name?: string; location?: string } | null
   const statCards = [
-    { label: 'Upcoming sessions', value: bookingsResult.error ? '—' : upcoming.length - activeCount, detail: bookingsResult.error ? 'Booking data is unavailable.' : 'Approved and pending', icon: CalendarCheck, href: '/student/bookings' },
-    { label: 'Awaiting approval', value: bookingsResult.error ? '—' : pendingCount, detail: bookingsResult.error ? 'Booking data is unavailable.' : 'Waiting for review', icon: Clock, href: '/student/bookings' },
-    { label: 'Currently in use', value: bookingsResult.error ? '—' : activeCount, detail: bookingsResult.error ? 'Booking data is unavailable.' : 'Checked out to you', icon: PackageCheck, href: '/student/handover' },
+    { label: 'Upcoming sessions', value: bookingError ? '—' : (approved.count ?? 0) + pendingCount, detail: bookingError ? 'Booking data is unavailable.' : 'Approved and pending', icon: CalendarCheck, href: '/student/bookings' },
+    { label: 'Awaiting approval', value: bookingError ? '—' : pendingCount, detail: bookingError ? 'Booking data is unavailable.' : 'Waiting for review', icon: Clock, href: '/student/bookings' },
+    { label: 'Currently in use', value: bookingError ? '—' : activeCount, detail: bookingError ? 'Booking data is unavailable.' : 'Checked out to you', icon: PackageCheck, href: '/student/handover' },
     { label: 'Open incidents', value: incidentsResult.error ? '—' : openIncidents, detail: incidentsResult.error ? 'Incident data is unavailable.' : 'Reported by you', icon: ShieldAlert, href: '/student/incidents' },
   ]
 
   return (
-    <div className="space-y-4 sm:space-y-6">
+    <>
       <PageHeader
         title={`Welcome back, ${profileName}`}
         description="Check your next session, review requests or find equipment."
@@ -80,7 +94,7 @@ export async function StudentDashboard() {
       {profileResult.error ? (
         <DashboardQueryError title="Your profile could not be loaded" />
       ) : null}
-      {bookingsResult.error ? (
+      {bookingError ? (
         <DashboardQueryError title="Your bookings could not be loaded" />
       ) : null}
       {incidentsResult.error ? (
@@ -98,7 +112,7 @@ export async function StudentDashboard() {
             <div className="mt-2 flex flex-wrap gap-x-5 gap-y-1 text-sm text-ink-muted">
               <p className="flex items-center gap-2 tabular-nums">
                 <Clock className="size-4 shrink-0" aria-hidden />
-                {formatDateOnly(nextSession.starts_at)}, {indiaTime(nextSession.starts_at)}–{indiaTime(nextSession.ends_at)} IST
+                {formatDate(nextSession.starts_at)}, {indiaTime(nextSession.starts_at)}–{indiaTime(nextSession.ends_at)} IST
               </p>
               {sessionResource?.location && <p className="flex items-center gap-2"><MapPin className="size-4 shrink-0" aria-hidden />{sessionResource.location}</p>}
             </div>
@@ -116,11 +130,11 @@ export async function StudentDashboard() {
 
       <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_340px]">
         <SectionCard title="Active and upcoming bookings" actions={<Link href="/student/bookings" className="inline-flex min-h-11 items-center text-teal text-sm font-medium hover:underline">View all</Link>}>
-          {bookingsResult.error ? (
+          {bookingError ? (
             <p className="text-ink-muted text-sm">Upcoming bookings are unavailable until the query succeeds.</p>
           ) : upcoming.length ? (
             <ul className="space-y-3">
-              {upcoming.slice(0, 5).map((booking) => {
+              {upcoming.map((booking) => {
                 const resource = booking.resources as { name?: string; location?: string } | null
                 return (
                   <li key={booking.id} className="flex flex-wrap items-center justify-between gap-3 border-b border-line-muted pb-3 last:border-b-0 last:pb-0">
@@ -130,7 +144,7 @@ export async function StudentDashboard() {
                     </div>
                     <div className="text-sm tabular-nums sm:text-right">
                       <BookingStatusBadge className="mb-1" status={booking.status === 'in_use' ? 'in-use' : booking.status === 'approved' ? 'approved' : 'pending'} />
-                      <p>{formatDateOnly(booking.starts_at)}</p>
+                      <p>{formatDate(booking.starts_at)}</p>
                       <p className="text-ink-muted">{indiaTime(booking.starts_at)}–{indiaTime(booking.ends_at)} IST</p>
                     </div>
                   </li>
@@ -155,25 +169,38 @@ export async function StudentDashboard() {
           ))}
         </SectionCard>
       </div>
+    </>
+  )
+}
 
-      <SectionCard title="Recently listed">
-        {resourcesResult.error ? (
-          <DashboardQueryError title="Available resources could not be loaded" />
-        ) : resourcesResult.data && resourcesResult.data.length ? (
-          <div className="grid gap-3 md:grid-cols-3">
-            {resourcesResult.data.map((resource) => (
-              <Link href={`/student/explore/${resource.id}`} key={resource.id} className="group min-w-0 rounded-xl border border-line bg-canvas p-4 wrap-anywhere transition-colors hover:border-action hover:bg-white">
-                <p className="text-ink-muted text-xs uppercase tracking-[0.08em]">{resource.category}</p>
-                <h3 className="mt-2 text-base font-semibold transition-colors group-hover:text-link">{resource.name}</h3>
-                <p className="text-ink-muted mt-1 text-sm">{resource.location}</p>
-                <AvailabilityBadge underRepair={resource.under_repair} availability={resource.availability as Availability} className="mt-2" />
-              </Link>
-            ))}
-          </div>
-        ) : (
-          <p className="text-ink-muted text-sm">No public resource listings are currently visible to students.</p>
-        )}
-      </SectionCard>
-    </div>
+async function RecentlyListed() {
+  const { supabase } = await requireWorkspaceRole('student')
+  const resourcesResult = await supabase
+    .from('resources')
+    .select('id, name, category, location, availability, under_repair')
+    .eq('listed', true)
+    .order('created_at', { ascending: false })
+    .limit(3)
+  if (resourcesResult.error) logSupabaseError('Loading student dashboard resources failed', resourcesResult.error)
+
+  return (
+    <SectionCard title="Recently listed">
+      {resourcesResult.error ? (
+        <DashboardQueryError title="Available resources could not be loaded" />
+      ) : resourcesResult.data && resourcesResult.data.length ? (
+        <div className="grid gap-3 md:grid-cols-3">
+          {resourcesResult.data.map((resource) => (
+            <Link href={`/student/explore/${resource.id}`} key={resource.id} className="group min-w-0 rounded-xl border border-line bg-canvas p-4 wrap-anywhere transition-colors hover:border-action hover:bg-white">
+              <p className="text-ink-muted text-xs uppercase tracking-[0.08em]">{resource.category}</p>
+              <h3 className="mt-2 text-base font-semibold transition-colors group-hover:text-link">{resource.name}</h3>
+              <p className="text-ink-muted mt-1 text-sm">{resource.location}</p>
+              <AvailabilityBadge underRepair={resource.under_repair} availability={resource.availability as Availability} className="mt-2" />
+            </Link>
+          ))}
+        </div>
+      ) : (
+        <p className="text-ink-muted text-sm">No public resource listings are currently visible to students.</p>
+      )}
+    </SectionCard>
   )
 }

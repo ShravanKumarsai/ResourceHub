@@ -2,8 +2,9 @@
 
 import { AvailabilityBadge, BookingStatusBadge } from '@/components/status-badge'
 import { BOOKING_STATUS_LABEL, formatINR } from '@/lib/format'
-import { useState } from 'react'
-import Link from 'next/link'
+import { memo, useState } from 'react'
+import { RouteLink as Link } from '@/components/ui/route-link'
+import { institutionDateTime } from './ist'
 import { CalendarDays, PackageOpen, Search } from 'lucide-react'
 import { DashboardQueryError } from '@/components/dashboard/dashboard-state'
 import type {
@@ -14,16 +15,6 @@ import type {
 const BOOKING_STATUSES = ['pending', 'approved', 'in_use', 'completed', 'rejected', 'cancelled']
 const RESOURCE_AVAILABILITY = ['available', 'limited', 'unavailable', 'maintenance']
 
-function formatDateTime(value: string) {
-  const date = new Date(value)
-  if (Number.isNaN(date.getTime())) return 'Date unavailable'
-  return new Intl.DateTimeFormat('en-GB', {
-    timeZone: 'Asia/Kolkata',
-    dateStyle: 'medium',
-    timeStyle: 'short',
-  }).format(date) + ' IST'
-}
-
 function formatStatus(value: string) {
   return value.replace(/_/g, ' ')
 }
@@ -33,6 +24,53 @@ function BookingState({ status }: { status: string }) {
   if (!Object.hasOwn(BOOKING_STATUS_LABEL, key)) return <span>{formatStatus(status)}</span>
   return <BookingStatusBadge className="w-fit" status={key as keyof typeof BOOKING_STATUS_LABEL} />
 }
+
+const ResourceRow = memo(function ResourceRow({ resource }: { resource: InstitutionResourceEntry }) {
+  return (
+    <li className="rounded-xl border border-line bg-canvas/60 p-4">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+        <div className="min-w-0">
+          <p className="text-ink-muted text-xs">{resource.category} · {resource.location}</p>
+          <h3 className="mt-1 font-semibold text-navy">{resource.name}</h3>
+          <p className="text-ink-muted mt-1 text-xs">Owner: {resource.owner_name || 'Not recorded'}</p>
+        </div>
+        <div className="flex flex-wrap gap-2 text-[11px] font-semibold">
+          {resource.availability === 'available' || resource.availability === 'limited' || resource.availability === 'unavailable'
+            ? <AvailabilityBadge underRepair={resource.under_repair} availability={resource.availability} />
+            : <span>{resource.availability}</span>}
+          <span className="rounded-full bg-white px-2.5 py-1 text-navy">{resource.listed ? 'Listed' : 'Unlisted'}</span>
+        </div>
+      </div>
+      <details className="mt-3 -mb-2 border-t border-line">
+        <summary className="min-h-11 cursor-pointer py-3 text-sm font-semibold text-link marker:text-link hover:underline">View resource details</summary>
+        <dl className="pb-2 grid gap-3 text-sm sm:grid-cols-2 motion-safe:animate-in motion-safe:fade-in motion-safe:slide-in-from-top-1 duration-150">
+          <div>
+            <dt className="text-ink-muted">Description</dt>
+            <dd className="mt-1 whitespace-pre-wrap text-ink">{resource.description}</dd>
+          </div>
+          <div className="space-y-2">
+            <div>
+              <dt className="text-ink-muted">Hourly rate</dt>
+              <dd className="mt-1 text-ink">{formatINR(Number(resource.hourly_rate))}</dd>
+            </div>
+            <div>
+              <dt className="text-ink-muted">Maximum booking duration</dt>
+              <dd className="mt-1 text-ink">{resource.max_duration_hours} hours</dd>
+            </div>
+            <div>
+              <dt className="text-ink-muted">Approval mode</dt>
+              <dd className="mt-1 text-ink">{resource.approval_mode === 'automatic' ? 'Automatic' : 'Owner review'}</dd>
+            </div>
+            <div>
+              <dt className="text-ink-muted">Created</dt>
+              <dd className="mt-1 text-ink">{institutionDateTime(resource.created_at)}</dd>
+            </div>
+          </div>
+        </dl>
+      </details>
+    </li>
+  )
+})
 
 function ResourceAdministration({
   resources,
@@ -48,7 +86,7 @@ function ResourceAdministration({
   const [visibility, setVisibility] = useState('all')
   const normalizedSearch = search.trim().toLocaleLowerCase()
   const filtered = resources.filter((resource) => {
-    const matchesSearch = [
+    const matchesSearch = !normalizedSearch || [
       resource.name,
       resource.category,
       resource.location,
@@ -129,48 +167,7 @@ function ResourceAdministration({
           {filtered.length ? (
             <ul className="mt-4 space-y-3">
               {filtered.map((resource) => (
-                <li key={resource.id} className="rounded-xl border border-line bg-canvas/60 p-4">
-                  <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-                    <div className="min-w-0">
-                      <p className="text-ink-muted text-xs">{resource.category} · {resource.location}</p>
-                      <h3 className="mt-1 font-semibold text-navy">{resource.name}</h3>
-                      <p className="text-ink-muted mt-1 text-xs">Owner: {resource.owner_name || 'Not recorded'}</p>
-                    </div>
-                    <div className="flex flex-wrap gap-2 text-[11px] font-semibold">
-                      {resource.availability === 'available' || resource.availability === 'limited' || resource.availability === 'unavailable'
-                        ? <AvailabilityBadge underRepair={resource.under_repair} availability={resource.availability} />
-                        : <span>{resource.availability}</span>}
-                      <span className="rounded-full bg-white px-2.5 py-1 text-navy">{resource.listed ? 'Listed' : 'Unlisted'}</span>
-                    </div>
-                  </div>
-                  <details className="mt-3 -mb-2 border-t border-line">
-                    <summary className="min-h-11 cursor-pointer py-3 text-sm font-semibold text-link marker:text-link hover:underline">View resource details</summary>
-                    <dl className="pb-2 grid gap-3 text-sm sm:grid-cols-2 motion-safe:animate-in motion-safe:fade-in motion-safe:slide-in-from-top-1 duration-150">
-                      <div>
-                        <dt className="text-ink-muted">Description</dt>
-                        <dd className="mt-1 whitespace-pre-wrap text-ink">{resource.description}</dd>
-                      </div>
-                      <div className="space-y-2">
-                        <div>
-                          <dt className="text-ink-muted">Hourly rate</dt>
-                          <dd className="mt-1 text-ink">{formatINR(Number(resource.hourly_rate))}</dd>
-                        </div>
-                        <div>
-                          <dt className="text-ink-muted">Maximum booking duration</dt>
-                          <dd className="mt-1 text-ink">{resource.max_duration_hours} hours</dd>
-                        </div>
-                        <div>
-                          <dt className="text-ink-muted">Approval mode</dt>
-                          <dd className="mt-1 text-ink">{resource.approval_mode === 'automatic' ? 'Automatic' : 'Owner review'}</dd>
-                        </div>
-                        <div>
-                          <dt className="text-ink-muted">Created</dt>
-                          <dd className="mt-1 text-ink">{formatDateTime(resource.created_at)}</dd>
-                        </div>
-                      </div>
-                    </dl>
-                  </details>
-                </li>
+                <ResourceRow key={resource.id} resource={resource} />
               ))}
             </ul>
           ) : (
@@ -181,6 +178,40 @@ function ResourceAdministration({
     </section>
   )
 }
+
+const BookingRow = memo(function BookingRow({ booking }: { booking: InstitutionBookingEntry }) {
+  return (
+    <li className="rounded-xl border border-line bg-canvas/60 p-4">
+      <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
+        <div className="min-w-0">
+          <h3 className="font-semibold text-navy">{booking.resource_name ?? 'Resource details are not visible'}</h3>
+          <p className="text-ink-muted mt-1 text-xs">Owner: {booking.owner_name ?? 'Not available under current resource access'}</p>
+          <p className="text-ink-muted mt-1 text-xs">{institutionDateTime(booking.starts_at)} – {institutionDateTime(booking.ends_at)}</p>
+        </div>
+        <BookingState status={booking.status} />
+      </div>
+      <details className="mt-3 -mb-2 border-t border-line">
+        <summary className="min-h-11 cursor-pointer py-3 text-sm font-semibold text-link marker:text-link hover:underline">View booking details</summary>
+        <dl className="pb-2 grid gap-3 text-sm sm:grid-cols-2 motion-safe:animate-in motion-safe:fade-in motion-safe:slide-in-from-top-1 duration-150">
+          <div>
+            <dt className="text-ink-muted">Purpose</dt>
+            <dd className="mt-1 whitespace-pre-wrap text-ink">{booking.purpose}</dd>
+          </div>
+          <div>
+            <dt className="text-ink-muted">Booking ID</dt>
+            <dd className="mt-1 break-all font-mono text-ink">{booking.id}</dd>
+          </div>
+          {booking.decision_note ? (
+            <div className="sm:col-span-2">
+              <dt className="text-ink-muted">Decision note</dt>
+              <dd className="mt-1 whitespace-pre-wrap text-ink">{booking.decision_note}</dd>
+            </div>
+          ) : null}
+        </dl>
+      </details>
+    </li>
+  )
+})
 
 function BookingAdministration({
   bookings,
@@ -195,7 +226,7 @@ function BookingAdministration({
   const [status, setStatus] = useState('all')
   const normalizedSearch = search.trim().toLocaleLowerCase()
   const filtered = bookings.filter((booking) => {
-    const matchesSearch = [
+    const matchesSearch = !normalizedSearch || [
       booking.resource_name ?? '',
       booking.owner_name ?? '',
       booking.purpose,
@@ -260,35 +291,7 @@ function BookingAdministration({
           {filtered.length ? (
             <ul className="mt-4 space-y-3">
               {filtered.map((booking) => (
-                <li key={booking.id} className="rounded-xl border border-line bg-canvas/60 p-4">
-                  <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
-                    <div className="min-w-0">
-                      <h3 className="font-semibold text-navy">{booking.resource_name ?? 'Resource details are not visible'}</h3>
-                      <p className="text-ink-muted mt-1 text-xs">Owner: {booking.owner_name ?? 'Not available under current resource access'}</p>
-                      <p className="text-ink-muted mt-1 text-xs">{formatDateTime(booking.starts_at)} – {formatDateTime(booking.ends_at)}</p>
-                    </div>
-                    <BookingState status={booking.status} />
-                  </div>
-                  <details className="mt-3 -mb-2 border-t border-line">
-                    <summary className="min-h-11 cursor-pointer py-3 text-sm font-semibold text-link marker:text-link hover:underline">View booking details</summary>
-                    <dl className="pb-2 grid gap-3 text-sm sm:grid-cols-2 motion-safe:animate-in motion-safe:fade-in motion-safe:slide-in-from-top-1 duration-150">
-                      <div>
-                        <dt className="text-ink-muted">Purpose</dt>
-                        <dd className="mt-1 whitespace-pre-wrap text-ink">{booking.purpose}</dd>
-                      </div>
-                      <div>
-                        <dt className="text-ink-muted">Booking ID</dt>
-                        <dd className="mt-1 break-all font-mono text-ink">{booking.id}</dd>
-                      </div>
-                      {booking.decision_note ? (
-                        <div className="sm:col-span-2">
-                          <dt className="text-ink-muted">Decision note</dt>
-                          <dd className="mt-1 whitespace-pre-wrap text-ink">{booking.decision_note}</dd>
-                        </div>
-                      ) : null}
-                    </dl>
-                  </details>
-                </li>
+                <BookingRow key={booking.id} booking={booking} />
               ))}
             </ul>
           ) : (
@@ -300,14 +303,15 @@ function BookingAdministration({
   )
 }
 
-type Pages = { resourcePage: number; bookingPage: number; pageSize: number }
+export type Pages = { resourcePage: number; bookingPage: number; membershipPage: number; pageSize: number }
 
-function Pager({ pages, kind, count }: { pages: Pages; kind: 'resources' | 'bookings'; count: number | null }) {
-  const page = kind === 'resources' ? pages.resourcePage : pages.bookingPage
+export function Pager({ pages, kind, count }: { pages: Pages; kind: 'resources' | 'bookings' | 'memberships'; count: number | null }) {
+  const page = { resources: pages.resourcePage, bookings: pages.bookingPage, memberships: pages.membershipPage }[kind]
   const last = Math.max(1, Math.ceil((count ?? 0) / pages.pageSize))
   if (page === 1 && last === 1) return null
   function link(to: number, label: string) {
     const params = new URLSearchParams({ resources: String(pages.resourcePage), bookings: String(pages.bookingPage) })
+    if (pages.membershipPage > 1) params.set('memberships', String(pages.membershipPage))
     params.set(kind, String(to))
     return <Link href={'/institution/dashboard?' + params + '#' + kind} prefetch={false}
       className="inline-flex min-h-11 items-center rounded-full border border-line bg-white px-4 text-sm font-medium text-teal hover:bg-teal-soft">{label}</Link>

@@ -12,6 +12,11 @@ on:
       - 'components/student/*booking*'
       - 'components/resource/booking-panel*'
       - 'e2e/handover*'
+      - 'e2e/mobile.spec.ts'
+      - 'components/app/app-shell.tsx'
+      - 'components/app/workspace-search.tsx'
+      - 'components/*/*-dashboard.tsx'
+      - 'lib/institution/dashboard-queries.ts'
       - 'supabase/migrations/**'
       - '.github/workflows/handover.yml'
 permissions:
@@ -33,7 +38,11 @@ jobs:
       - run: supabase start -x studio,imgproxy,edge-runtime,logflare,vector,realtime,supavisor
       - run: node e2e/handover-fixture.mjs
       - run: pnpm build
-      - run: pnpm exec playwright install --with-deps chromium
+      - run: pnpm exec playwright install --with-deps chromium webkit
       - run: pnpm exec playwright test e2e/handover.spec.ts --workers=1 --retries=0
+      - name: Check phone interactions in Chromium and WebKit
+        run: |
+          pnpm exec playwright test e2e/mobile.spec.ts --browser=chromium --workers=1 --retries=0
+          pnpm exec playwright test e2e/mobile.spec.ts --browser=webkit --workers=1 --retries=0
       - if: always()
         run: supabase stop --no-backup

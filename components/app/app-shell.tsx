@@ -15,7 +15,7 @@ import {
 
 import { BrandLogo, LogoMark } from '@/components/brand-logo'
 import { Avatar } from '@/components/app/avatar'
-import dynamic from 'next/dynamic'
+import WorkspaceSearch from './workspace-search'
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog'
 import { LogoutButton, LogoutMenuItem } from '@/components/auth/logout-actions'
 import { Button } from '@/components/ui/button'
@@ -43,10 +43,6 @@ import type { AccountIdentity } from '@/lib/identity'
 import type { Role } from '@/lib/types'
 import { cn } from '@/lib/utils'
 import { createClient } from '@/lib/supabase/client'
-
-const WorkspaceSearch = dynamic(() => import('./workspace-search'), {
-  loading: () => <div className="h-44 text-sm text-ink-muted" role="status">Loading search…</div>,
-})
 
 function isActive(pathname: string, href: string, all: string[]) {
   if (pathname === href) return true
@@ -173,35 +169,7 @@ function Breadcrumbs({ role }: { role: Role }) {
   )
 }
 
-export function AppShell({
-  role,
-  userId,
-  identity,
-  initialSidebarOpen,
-  children,
-}: {
-  role: Role
-  userId: string
-  initialSidebarOpen: boolean
-  identity: AccountIdentity
-  children: React.ReactNode
-}) {
-  const [palette, setPalette] = useState(false)
-  useEffect(() => {
-    function shortcut(event: KeyboardEvent) {
-      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') {
-        event.preventDefault()
-        setPalette(true)
-      }
-    }
-    window.addEventListener('keydown', shortcut)
-    return () => window.removeEventListener('keydown', shortcut)
-  }, [])
-  const user = identity
-  useEffect(() => {
-    const workspace = { student: 'student', owner: 'resource_manager', institution: 'institution_admin' }[role]
-    document.cookie = `rh_workspace=${userId}:${workspace}; Path=/auth/workspace; Max-Age=2592000; SameSite=Lax${location.protocol === 'https:' ? '; Secure' : ''}`
-  }, [role, userId])
+function NotificationsLink({ role, userId }: { role: Role; userId: string }) {
   const [unreadCount, setUnreadCount] = useState(0)
   useEffect(() => {
     let active = true
@@ -245,6 +213,51 @@ export function AppShell({
     }
   }, [userId])
 
+  return (
+    <Link
+      href={`/${role}/notifications`}
+      aria-label={`Notifications${unreadCount ? `, ${unreadCount} unread` : ''}`}
+      className="text-ink-muted hover:bg-surface hover:text-navy relative flex size-11 items-center justify-center rounded-md"
+    >
+      <Bell className="size-5" />
+      {unreadCount > 0 && (
+        <span className="bg-action absolute top-1 right-0 flex min-w-4 h-4 px-1 items-center justify-center rounded-full text-[10px] font-bold text-ink motion-safe:animate-in motion-safe:zoom-in-75">
+          {unreadCount > 99 ? '99+' : unreadCount}
+        </span>
+      )}
+    </Link>
+  )
+}
+
+export function AppShell({
+  role,
+  userId,
+  identity,
+  initialSidebarOpen,
+  children,
+}: {
+  role: Role
+  userId: string
+  initialSidebarOpen: boolean
+  identity: AccountIdentity
+  children: React.ReactNode
+}) {
+  const [palette, setPalette] = useState(false)
+  useEffect(() => {
+    function shortcut(event: KeyboardEvent) {
+      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') {
+        event.preventDefault()
+        setPalette(true)
+      }
+    }
+    window.addEventListener('keydown', shortcut)
+    return () => window.removeEventListener('keydown', shortcut)
+  }, [])
+  const user = identity
+  useEffect(() => {
+    const workspace = { student: 'student', owner: 'resource_manager', institution: 'institution_admin' }[role]
+    document.cookie = `rh_workspace=${userId}:${workspace}; Path=/auth/workspace; Max-Age=2592000; SameSite=Lax${location.protocol === 'https:' ? '; Secure' : ''}`
+  }, [role, userId])
   return (
     <SidebarProvider defaultOpen={initialSidebarOpen} className="bg-canvas">
       <a className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:rounded-lg focus:bg-card focus:p-3" href="#main">
@@ -296,18 +309,7 @@ export function AppShell({
                 <span className="rounded border border-line bg-white/70 px-1 text-[10px] font-semibold text-ink-muted">⌘K</span>
               </Button>
 
-              <Link
-                href={`/${role}/notifications`}
-                aria-label={`Notifications${unreadCount ? `, ${unreadCount} unread` : ''}`}
-                className="text-ink-muted hover:bg-surface hover:text-navy relative flex size-11 items-center justify-center rounded-md"
-              >
-                <Bell className="size-5" />
-                {unreadCount > 0 && (
-                  <span className="bg-action absolute top-1 right-0 flex min-w-4 h-4 px-1 items-center justify-center rounded-full text-[10px] font-bold text-ink motion-safe:animate-in motion-safe:zoom-in-75">
-                    {unreadCount > 99 ? '99+' : unreadCount}
-                  </span>
-                )}
-              </Link>
+              <NotificationsLink role={role} userId={userId} />
 
               <DropdownMenu>
                 <DropdownMenuTrigger aria-label="Account and workspaces" className="min-h-11 min-w-11 hover:bg-surface focus-visible:ring-teal flex items-center gap-2.5 rounded-md py-1 pr-2 pl-1 focus-visible:ring-2 focus-visible:outline-none">
@@ -410,7 +412,16 @@ function MobileNavigation({ role }: { role: Role }) {
       )}
       {items.map(({ href, icon: Icon, label }, index) => (
         <Link
-          key={href} href={href} aria-current={current === index ? 'location' : undefined}
+          key={href} href={href}
+          onNavigate={event => {
+            // A second tap on the current tab returns to the top locally.
+            // A filtered route, hash or nested detail still navigates normally.
+            if (location.pathname === href && !location.search && !location.hash) {
+              event.preventDefault()
+              window.scrollTo({ top: 0 })
+            }
+          }}
+          aria-current={current === index ? 'location' : undefined}
           className="group flex min-h-[60px] flex-col items-center justify-center gap-1 rounded-lg px-0.5 text-center text-[11px] font-medium text-white/75 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-emphasis active:bg-sidebar-accent aria-[current=location]:text-white motion-safe:transition-colors"
         >
           <Icon aria-hidden className="size-5 group-aria-[current=location]:text-action motion-safe:transition-[color,scale] motion-safe:group-active:scale-90" />
