@@ -1,5 +1,6 @@
 'use client'
 
+import { institutionDateTime } from './ist'
 import { useActionState, useEffect } from 'react'
 import { toast } from 'sonner'
 import { Check, Clock3, UserRound, X } from 'lucide-react'
@@ -42,12 +43,6 @@ function ApplicantReviewCard({ applicant }: { applicant: PendingApplicant }) {
     }
   }, [state])
 
-  const requestedDate = new Date(applicant.requested_at).toLocaleString('en-GB', {
-    dateStyle: 'medium',
-    timeStyle: 'short',
-    timeZone: 'Asia/Kolkata',
-  })
-
   return (
     <article className="surface-panel p-4 sm:p-5">
       <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
@@ -64,7 +59,7 @@ function ApplicantReviewCard({ applicant }: { applicant: PendingApplicant }) {
             </p>
             <p className="text-ink-muted mt-1 flex items-center gap-1.5 text-xs">
               <Clock3 className="size-3.5" aria-hidden="true" />
-              Requested {requestedDate} IST
+              Requested {institutionDateTime(applicant.requested_at)}
             </p>
             <p className="text-ink-muted mt-2 text-xs leading-5">
               Requested role: {roleLabel(applicant.requested_role) ?? 'Not recorded for this legacy request'}
@@ -95,7 +90,7 @@ function ApplicantReviewCard({ applicant }: { applicant: PendingApplicant }) {
               name="assigned_role"
               defaultValue=""
               disabled={isPending}
-              className="border-line bg-white focus-visible:ring-teal h-10 w-full rounded-lg border px-3 text-sm outline-none focus-visible:ring-2 sm:max-w-xs"
+              className="border-line bg-white focus-visible:ring-teal h-11 w-full rounded-lg border px-3 text-sm outline-none focus-visible:ring-2 sm:max-w-xs"
             >
               <option value="" disabled>
                 Select a role
@@ -123,6 +118,7 @@ function ApplicantReviewCard({ applicant }: { applicant: PendingApplicant }) {
             name="decision"
             value="approve"
             disabled={isPending}
+            className="h-auto min-h-11 whitespace-normal py-2"
             size="sm"
           >
             <Check aria-hidden="true" />
@@ -138,6 +134,7 @@ function ApplicantReviewCard({ applicant }: { applicant: PendingApplicant }) {
             value="reject"
             disabled={isPending}
             variant="outline"
+            className="h-auto min-h-11 whitespace-normal py-2"
             size="sm"
           >
             <X aria-hidden="true" />

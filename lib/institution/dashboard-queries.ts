@@ -21,13 +21,11 @@ export interface InstitutionResourceEntry {
 
 export interface InstitutionBookingEntry {
   id: string
-  resource_id: string
   starts_at: string
   ends_at: string
   purpose: string
   status: string
   decision_note: string | null
-  created_at: string
   resource_name: string | null
   owner_name: string | null
 }
@@ -41,11 +39,11 @@ function pageNumber(value: string | string[] | undefined) {
 export async function getInstitutionDashboardData(query: Record<string, string | string[] | undefined> = {}) {
   const resourcePage = pageNumber(query.resources)
   const bookingPage = pageNumber(query.bookings)
-  const { supabase, user, institution } = await requireInstitutionAdmin()
+  const membershipPage = pageNumber(query.memberships)
+  const { supabase, institution } = await requireInstitutionAdmin()
 
   const [
     activeMemberships,
-    pendingMemberships,
     resourcesResult,
     bookingsResult,
     incidentCountResult,
@@ -56,11 +54,6 @@ export async function getInstitutionDashboardData(query: Record<string, string |
       .select('id', { count: 'exact', head: true })
       .eq('institution_id', institution.id)
       .eq('status', 'active'),
-    supabase
-      .from('institution_memberships')
-      .select('id', { count: 'exact', head: true })
-      .eq('institution_id', institution.id)
-      .eq('status', 'pending'),
     supabase
       .from('resources')
       .select(
@@ -74,7 +67,7 @@ export async function getInstitutionDashboardData(query: Record<string, string |
     supabase
       .from('bookings')
       .select(
-        'id, resource_id, starts_at, ends_at, purpose, status, decision_note, created_at, resources(name, owner_name)',
+        'id, starts_at, ends_at, purpose, status, decision_note, resources(name, owner_name)',
         { count: 'exact' },
       )
       .eq('institution_id', institution.id)
@@ -88,9 +81,21 @@ export async function getInstitutionDashboardData(query: Record<string, string |
       .neq('status', 'resolved'),
     supabase.rpc('list_pending_membership_applicants', {
       p_institution_id: institution.id,
-    }),
+    }, { count: 'exact' })
+      .order('requested_at')
+      .order('membership_id')
+      .range((membershipPage - 1) * pageSize, membershipPage * pageSize - 1),
   ])
 
+  // The RPC already filters to this institution's pending memberships. Count
+  // those same rows, and keep totals available if the review service fails.
+  const pendingMemberships = pendingApplicantsResult.error || pendingApplicantsResult.count === null
+    ? await supabase
+        .from('institution_memberships')
+        .select('id', { count: 'exact', head: true })
+        .eq('institution_id', institution.id)
+        .eq('status', 'pending')
+    : pendingApplicantsResult
   if (activeMemberships.error || pendingMemberships.error) {
     logSupabaseError(
       'Loading institution membership counts failed',
@@ -126,13 +131,11 @@ export async function getInstitutionDashboardData(query: Record<string, string |
     const resource = booking.resources as { name?: string; owner_name?: string } | null
     return {
       id: booking.id,
-      resource_id: booking.resource_id,
       starts_at: booking.starts_at,
       ends_at: booking.ends_at,
       purpose: booking.purpose,
       status: booking.status,
       decision_note: booking.decision_note,
-      created_at: booking.created_at,
       resource_name: resource?.name ?? null,
       owner_name: resource?.owner_name ?? null,
     } satisfies InstitutionBookingEntry
@@ -140,8 +143,8 @@ export async function getInstitutionDashboardData(query: Record<string, string |
 
   return {
     institution,
-    pages: { resourcePage, bookingPage, pageSize },
-    email: user.email ?? '',
+    pages: { resourcePage, bookingPage, membershipPage, pageSize },
+    pendingCount: pendingMemberships.count,
     membershipCounts:
       activeMemberships.error || pendingMemberships.error
         ? null

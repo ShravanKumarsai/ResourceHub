@@ -7,7 +7,7 @@ import { Textarea } from '@/components/ui/textarea'
 import { CalendarActions, CalendarFeed } from './student-bookings-calendar'
 import { useBookingWorkspace } from '@/components/app/booking-workspace'
 import type { QueuePage } from '@/app/bookings/workspace'
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import { CalendarPlus, CalendarX, Wrench } from 'lucide-react'
 import { toast } from 'sonner'
 import { handoverAction } from '@/app/bookings/schedule'
@@ -53,14 +53,15 @@ export function StudentBookings({ initial }: { initial: QueuePage | null }) {
   const { rows: shown, now, page, filter, query, paging, counts, resourceNames, refresh, busy } = useBookingWorkspace(false, initial)
   const { period: dateFilter, status: statusFilter } = query
   const total = Object.values(counts).reduce((a, b) => a + b, 0)
-  const queued = (page?.waiting ?? []).filter(w =>
+  const queued = useMemo(() => (page?.waiting ?? []).filter(w =>
     (!w.offer_expires_at || Date.parse(w.offer_expires_at) > now) && Date.parse(w.starts_at) > now,
   ).map(w => ({
     watch: w.watch, id: w.entry_id, resourceId: w.resource_id, name: w.name, underRepair: w.under_repair,
     expires: w.offer_expires_at, status: w.status, position: w.queue_position,
     date: indiaDate(w.starts_at), start: indiaTime(w.starts_at), end: indiaTime(w.ends_at),
     localDate: w.local_date, localStart: w.local_start, localEnd: w.local_end,
-  }))
+  })), [page?.waiting, now])
+  const hasOffer = queued.some(w => w.status === 'offered')
 
   async function cancelWeekly(seriesId: string) {
     setCancelingId(seriesId)
@@ -123,7 +124,7 @@ export function StudentBookings({ initial }: { initial: QueuePage | null }) {
         }
       />
 
-      {queued.some(w => w.status === 'offered') && waitingList()}
+      {hasOffer && waitingList()}
       {change && <BookingChange booking={change.booking} initial={change.mode} name={resourceNames[change.booking.resourceId] ?? 'Resource'}
         close={() => setChange(null)} saved={() => { setChange(null); refresh() }} />}
       <div className="surface-panel p-4">
@@ -134,7 +135,7 @@ export function StudentBookings({ initial }: { initial: QueuePage | null }) {
                 key={f.value}
                 type="button"
                 aria-pressed={statusFilter === f.value}
-                onClick={() => filter({ status: f.value })}
+                onClick={() => { if (f.value !== statusFilter || query.cursors.length) filter({ status: f.value }) }}
                 className="group inline-flex min-h-11 items-center gap-2 rounded-full border border-line bg-white px-3 text-[13px] font-medium text-ink transition-colors hover:border-action aria-pressed:border-navy aria-pressed:bg-navy aria-pressed:text-white motion-safe:active:scale-95 sm:min-h-10"
               >
                 {f.label}
@@ -170,7 +171,7 @@ export function StudentBookings({ initial }: { initial: QueuePage | null }) {
               const replacement = b.replacement
               const moving = b.status === 'pending' && !!b.replaces
               const disrupted = active && !!b.disruptedAt && !moving && !replacement
-              const preferences = repairChoices(b)
+              const preferences = disrupted ? repairChoices(b) : []
               const preference = preferences.find(c => c.timestamp > now)
               const action = !paused && time && handoverAction(b.status, time.start, time.end, now)
               const cancellable = active && !replacement && (moving || disrupted || (time && Date.parse(time.start) > now))
@@ -268,7 +269,7 @@ export function StudentBookings({ initial }: { initial: QueuePage | null }) {
           />
         )}
       </SectionCard>}
-      {!!queued.length && !queued.some(w => w.status === 'offered') && waitingList()}
+      {!!queued.length && !hasOffer && waitingList()}
       {page && !queued.length && <p className="text-sm text-ink-muted">You are not on any waiting lists.</p>}
     </div>
   )

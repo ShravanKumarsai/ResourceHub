@@ -1,6 +1,6 @@
 'use client'
 
-import { useState } from 'react'
+import { memo, useState } from 'react'
 import { CalendarSync } from 'lucide-react'
 import { toast } from 'sonner'
 import { createClient } from '@/lib/supabase/client'
@@ -8,9 +8,8 @@ import { calendarFile, calendarLinks, type CalendarEvent } from '@/app/bookings/
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog'
 
-export function CalendarActions(event: CalendarEvent) {
+export const CalendarActions = memo(function CalendarActions(event: CalendarEvent) {
   const { id, cancelled } = event
-  const links = calendarLinks(event)
   function download() {
     const link = document.createElement('a')
     link.href = URL.createObjectURL(new Blob([calendarFile(event)], { type: 'text/calendar;charset=utf-8' }))
@@ -29,12 +28,20 @@ export function CalendarActions(event: CalendarEvent) {
           </DialogDescription>
         </DialogHeader>
         <Button onClick={download}>Download calendar file (.ics)</Button>
-        {!cancelled && <div className="flex justify-around gap-2 text-sm font-medium text-teal underline">
-          <a href={links.google} rel="noopener noreferrer" target="_blank">Google Calendar ↗</a>
-          <a href={links.outlook} rel="noopener noreferrer" target="_blank">Outlook ↗</a>
-        </div>}
+        {!cancelled && <ProviderLinks {...event} />}
       </DialogContent>
     </Dialog>
+  )
+})
+
+// Dialog content mounts on demand. Build provider URLs only for the event being opened.
+function ProviderLinks(event: CalendarEvent) {
+  const links = calendarLinks(event)
+  return (
+    <div className="flex flex-wrap justify-around gap-2 text-sm font-medium text-teal underline">
+      <a className="inline-flex min-h-11 items-center" href={links.google} rel="noopener noreferrer" target="_blank">Google Calendar ↗</a>
+      <a className="inline-flex min-h-11 items-center" href={links.outlook} rel="noopener noreferrer" target="_blank">Outlook ↗</a>
+    </div>
   )
 }
 

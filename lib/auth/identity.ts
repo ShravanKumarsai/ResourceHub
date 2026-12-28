@@ -1,4 +1,5 @@
 import 'server-only'
+import { cache } from 'react'
 import { campusName } from './campus'
 import type { User } from '@supabase/supabase-js'
 import type { requireAuthenticatedUser } from '@/lib/auth/server'
@@ -7,13 +8,19 @@ import { logSupabaseError } from '@/lib/supabase/dev-error'
 
 type ServerSupabase = Awaited<ReturnType<typeof requireAuthenticatedUser>>['supabase']
 
+// The layout and dashboard share one profile read per server render.
+// Await the Supabase thenable once so subscribers reuse the same Promise.
+export const getProfileName = cache(async (supabase: ServerSupabase, userId: string) =>
+  supabase.from('profiles').select('display_name').eq('id', userId).maybeSingle(),
+)
+
 export async function getAccountIdentity(
   supabase: ServerSupabase,
   user: User,
   knownInstitutionName?: string,
 ): Promise<AccountIdentity> {
   const [profileResult, membershipResult] = await Promise.all([
-    supabase.from('profiles').select('display_name').eq('id', user.id).maybeSingle(),
+    getProfileName(supabase, user.id),
     knownInstitutionName
       ? Promise.resolve({ data: null, error: null })
       : supabase

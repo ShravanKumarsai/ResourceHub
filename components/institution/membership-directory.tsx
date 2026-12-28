@@ -1,3 +1,4 @@
+import { institutionDateTime } from './ist'
 import { RouteLink as Link } from '@/components/ui/route-link'
 import { ArrowLeft, Mail, UsersRound } from 'lucide-react'
 
@@ -19,14 +20,6 @@ function roleLabel(role: string) {
   if (role === 'resource_owner') return 'Resource Manager'
   if (role === 'institution_admin') return 'Institution Administrator'
   return role
-}
-
-function dateLabel(value: string) {
-  return `${new Date(value).toLocaleString('en-GB', {
-    dateStyle: 'medium',
-    timeStyle: 'short',
-    timeZone: 'Asia/Kolkata',
-  })} IST`
 }
 
 export function MembershipDirectory({
@@ -146,8 +139,8 @@ export function MembershipDirectory({
                   </span>
                 </div>
                 <p className="text-ink-muted mt-3 text-xs">
-                  Requested {dateLabel(entry.requested_at)}
-                  {entry.reviewed_at ? ` · Reviewed ${dateLabel(entry.reviewed_at)}` : ''}
+                  Requested {institutionDateTime(entry.requested_at)}
+                  {entry.reviewed_at ? ` · Reviewed ${institutionDateTime(entry.reviewed_at)}` : ''}
                 </p>
               </li>
             )
