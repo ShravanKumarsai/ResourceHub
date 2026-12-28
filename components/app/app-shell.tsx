@@ -38,7 +38,7 @@ import {
   SidebarTrigger,
   useSidebar,
 } from '@/components/ui/sidebar'
-import { NAV, ROLE_LABEL } from '@/lib/nav'
+import { MOBILE_NAV, NAV, ROLE_LABEL } from '@/lib/nav'
 import type { AccountIdentity } from '@/lib/identity'
 import type { Role } from '@/lib/types'
 import { cn } from '@/lib/utils'
@@ -251,8 +251,8 @@ export function AppShell({
         Skip to main content
       </a>
       <Dialog open={palette} onOpenChange={setPalette}>
-        <DialogContent className="sm:max-w-lg">
-          <DialogTitle>Search workspace</DialogTitle>
+        <DialogContent className="top-[max(1rem,8dvh)] max-h-[84dvh] translate-y-0 gap-2 sm:max-w-lg">
+          <DialogTitle className="flex min-h-9 items-center pr-10">Search workspace</DialogTitle>
           {palette && <WorkspaceSearch role={role} close={() => setPalette(false)} />}
         </DialogContent>
       </Dialog>
@@ -348,13 +348,13 @@ export function AppShell({
           </header>
 
           <main id="main" tabIndex={-1} className={cn(
-            'mx-auto w-full max-w-[1440px] scroll-mt-16 px-4 py-6 outline-none sm:px-6 sm:py-8 lg:px-8',
-            role === 'student' && 'max-md:pb-[calc(6rem+env(safe-area-inset-bottom))] max-md:[&_:focus]:scroll-mb-28',
+            'mx-auto w-full max-w-[1440px] scroll-mt-16 px-4 py-4 outline-none sm:px-6 sm:py-6 lg:py-8 lg:px-8',
+            'max-md:pb-[calc(6rem+env(safe-area-inset-bottom))] max-md:[&_:focus]:scroll-mb-28',
           )}>
             {role === 'student' && <StudentSubnav />}
             {children}
           </main>
-          {role === 'student' && <StudentMobileNavigation />}
+          <MobileNavigation role={role} />
       </SidebarInset>
     </SidebarProvider>
   )
@@ -385,33 +385,38 @@ function StudentSubnav() {
   )
 }
 
-function StudentMobileNavigation() {
-  const segment = usePathname().split('/')[2]
-  const active = ['handover', 'incidents'].includes(segment)
-    ? 'bookings'
-    : ['activity', 'notifications'].includes(segment) ? 'profile' : segment
+function MobileNavigation({ role }: { role: Role }) {
+  const pathname = usePathname()
+  const items = MOBILE_NAV[role]
+  const section = role === 'student' && ['/student/handover', '/student/incidents'].includes(pathname)
+    ? '/student/bookings'
+    : pathname
+  const current = items.findIndex(({ href }) =>
+    section === href || (href !== '/institution' && section.startsWith(href + '/')),
+  )
   return (
     <nav
-      aria-label="Student shortcuts"
-      className="fixed inset-x-0 bottom-0 z-20 grid grid-cols-5 border-t border-sidebar-border bg-sidebar px-1 pb-[env(safe-area-inset-bottom)] shadow-[0_-3px_20px_#17171512] md:hidden"
+      aria-label={role === 'student' ? 'Student shortcuts' : 'Workspace shortcuts'}
+      className="fixed inset-x-0 bottom-0 z-20 grid grid-cols-5 border-t border-sidebar-border bg-sidebar pb-[env(safe-area-inset-bottom)] md:hidden"
     >
-      {NAV.student[0].items.map(({ href, icon: Icon, label }) => {
-        const current = href === '/student/' + active
-        return (
-          <Link
-            key={href} href={href} aria-current={current ? 'location' : undefined}
-            className={cn(
-              'flex min-h-16 flex-col items-center justify-center gap-1 rounded-xl px-0.5 text-center text-[11px] font-medium focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-emphasis motion-safe:transition-colors',
-              current ? 'font-semibold text-white' : 'text-white/75',
-            )}
-          >
-            <span className={cn('rounded-full px-3 py-1 motion-safe:transition-colors', current && 'bg-action text-ink motion-safe:animate-in motion-safe:zoom-in-90')}>
-              <Icon className="size-5" aria-hidden />
-            </span>
-            {label}
-          </Link>
-        )
-      })}
+      {current >= 0 && (
+        <span
+          aria-hidden
+          className="pointer-events-none absolute top-0 left-0 grid w-1/5 place-items-center motion-safe:transition-transform motion-safe:duration-200 motion-safe:ease-out"
+          style={{ transform: `translateX(${current * 100}%)` }}
+        >
+          <span className="h-0.5 w-8 rounded-full bg-action" />
+        </span>
+      )}
+      {items.map(({ href, icon: Icon, label }, index) => (
+        <Link
+          key={href} href={href} aria-current={current === index ? 'location' : undefined}
+          className="group flex min-h-[60px] flex-col items-center justify-center gap-1 rounded-lg px-0.5 text-center text-[11px] font-medium text-white/75 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-emphasis active:bg-sidebar-accent aria-[current=location]:text-white motion-safe:transition-colors"
+        >
+          <Icon aria-hidden className="size-5 group-aria-[current=location]:text-action motion-safe:transition-[color,scale] motion-safe:group-active:scale-90" />
+          {label}
+        </Link>
+      ))}
     </nav>
   )
 }

@@ -82,7 +82,7 @@ export async function OwnerDashboard() {
   const openIncidents = incidents.filter((incident) => incident.status !== 'resolved')
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-4 sm:space-y-6">
       <PageHeader
         title={`Welcome back, ${profileName}`}
         description="Review requests and today’s sessions in India Standard Time."
@@ -112,6 +112,20 @@ export async function OwnerDashboard() {
         },
       ]} />
 
+      {paused > 0 && (
+        <Link href="/owner/handover?review=repairs" className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-status-maintenance-bg px-5 py-4 text-sm font-medium text-status-maintenance">
+          <span className="flex items-center gap-2"><Wrench size={16} aria-hidden />{paused} {paused === 1 ? 'resource' : 'resources'} under maintenance</span>
+          <span className="inline-flex items-center gap-2">Review repairs <ArrowRight size={16} aria-hidden /></span>
+        </Link>
+      )}
+      {inspections?.error && <DashboardQueryError title="Handover reviews could not be loaded" />}
+      {inspections?.count ? (
+        <Link href="/owner/handover?review=pending" className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-teal/20 bg-teal-soft px-5 py-4 text-sm font-medium text-navy">
+          <span>{inspections.count} {inspections.count === 1 ? 'handover needs' : 'handovers need'} your review</span>
+          <span className="inline-flex items-center gap-2">Review handovers <ArrowRight size={16} aria-hidden /></span>
+        </Link>
+      ) : null}
+
       <section className="surface-panel p-4 sm:p-5">
         <h2 className="font-semibold">Today · {formatDate(today, { weekday: true })} IST</h2>
         <div className="mt-3 grid gap-2 text-sm sm:grid-cols-3">
@@ -127,23 +141,10 @@ export async function OwnerDashboard() {
             </Link>
           ))}
         </div>
-        {overdue.slice(0,3).map(row => <Link key={row.id} href={`/owner/handover?bookingId=${row.id}`} className="mt-3 block text-sm text-status-rejected underline">
+        {overdue.slice(0,3).map(row => <Link key={row.id} href={`/owner/handover?bookingId=${row.id}`} className="mt-2 flex min-h-11 items-center text-sm text-status-rejected underline wrap-anywhere">
           {(row.resources as { name?: string } | null)?.name} · session ended {formatDateTime(row.ends_at)}
         </Link>)}
       </section>
-      {paused > 0 && (
-        <Link href="/owner/handover?review=repairs" className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-status-maintenance-bg px-5 py-4 text-sm font-medium text-status-maintenance">
-          <span className="flex items-center gap-2"><Wrench size={16} aria-hidden />{paused} {paused === 1 ? 'resource' : 'resources'} under maintenance</span>
-          <span className="inline-flex items-center gap-2">Review repairs <ArrowRight size={16} aria-hidden /></span>
-        </Link>
-      )}
-      {inspections?.error && <DashboardQueryError title="Handover reviews could not be loaded" />}
-      {inspections?.count ? (
-        <Link href="/owner/handover?review=pending" className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-teal/20 bg-teal-soft px-5 py-4 text-sm font-medium text-navy">
-          <span>{inspections.count} {inspections.count === 1 ? 'handover needs' : 'handovers need'} your review</span>
-          <span className="inline-flex items-center gap-2">Review handovers <ArrowRight size={16} aria-hidden /></span>
-        </Link>
-      ) : null}
       {profileResult.error ? <DashboardQueryError title="Your profile could not be loaded" /> : null}
       {resourcesResult.error ? <DashboardQueryError title="Your resource inventory could not be loaded" /> : null}
       {bookingsUnavailable ? (
@@ -163,7 +164,7 @@ export async function OwnerDashboard() {
         <SectionCard
           title="Requests awaiting approval"
           actions={
-            <Link href="/owner/requests" className="text-[13px] font-medium text-teal hover:underline">
+            <Link href="/owner/requests" className="inline-flex min-h-11 items-center text-sm font-medium text-teal hover:underline">
               Review all
             </Link>
           }
@@ -198,7 +199,7 @@ export async function OwnerDashboard() {
         <SectionCard
           title="Incidents needing attention"
           actions={
-            <Link href="/owner/incidents" className="text-[13px] font-medium text-teal hover:underline">
+            <Link href="/owner/incidents" className="inline-flex min-h-11 items-center text-sm font-medium text-teal hover:underline">
               Manage
             </Link>
           }
@@ -227,18 +228,21 @@ export async function OwnerDashboard() {
               action={<Link href="/owner/incidents" className={buttonVariants({ variant: 'outline' })}>Open incident log</Link>}
             />
           )}
-          <Link href="/owner/incidents" className="mt-4 inline-flex items-center gap-1.5 text-[13px] font-medium text-teal hover:underline">
-            Open incident management <ArrowRight className="size-3.5" aria-hidden="true" />
-          </Link>
         </SectionCard>
       </div>
 
-      <SectionCard title="Resource overview" description="Open a resource to review its details and booking rules.">
+      <SectionCard
+        title="Resource overview"
+        description="Review details and booking rules for your latest resources."
+        actions={resources.length > 6 && (
+          <Link href="/owner/resources" className={buttonVariants({ variant: 'outline' })}>View all resources</Link>
+        )}
+      >
         {resourcesResult.error ? (
           <p className="text-ink-muted text-sm">Resource inventory is unavailable until the query succeeds.</p>
         ) : resources.length ? (
           <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">
-            {resources.map((resource) => (
+            {resources.slice(0, 6).map((resource) => (
               <Link href={resource.archived_at ? '/owner/resources' : `/owner/resources/${resource.id}`} key={resource.id} className="group rounded-xl border border-line bg-canvas p-4 wrap-anywhere transition-colors hover:border-link">
                 <div className="flex items-center justify-between gap-3">
                   <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-ink-muted">{resource.under_repair ? 'Under maintenance' : resource.availability}</p>

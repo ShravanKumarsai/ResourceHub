@@ -24,6 +24,7 @@ function formatDateOnly(value: string | null | undefined) {
 export async function StudentDashboard() {
   const { supabase, user } = await requireWorkspaceRole('student')
 
+  const now = new Date()
   const [profileResult, bookingsResult, incidentsResult, resourcesResult] = await Promise.all([
     supabase.from('profiles').select('display_name').eq('id', user.id).maybeSingle(),
     supabase
@@ -31,6 +32,7 @@ export async function StudentDashboard() {
       .select('id, status, starts_at, ends_at, resources(name, location, under_repair)')
       .eq('requester_user_id', user.id)
       .in('status', ['approved', 'pending', 'in_use'])
+      .or(`status.eq.in_use,ends_at.gt.${now.toISOString()}`)
       .order('starts_at', { ascending: true }),
     supabase
       .from('incidents')
@@ -51,17 +53,12 @@ export async function StudentDashboard() {
   if (resourcesResult.error) logSupabaseError('Loading student dashboard resources failed', resourcesResult.error)
 
   const profileName = profileResult.data?.display_name?.trim() || user.email?.split('@')[0] || 'Student'
-  const bookings = bookingsResult.data ?? []
-  const now = new Date()
-  const upcoming = bookings
-    .filter((booking) => booking.status === "in_use" || new Date(booking.ends_at) > now)
-    .filter((booking) => ['approved', 'pending', 'in_use'].includes(booking.status))
-    .sort((a, b) => new Date(a.starts_at).getTime() - new Date(b.starts_at).getTime())
-  const nextSession = upcoming.find(b => b.status === "in_use") ?? upcoming.find((booking) => booking.status === 'approved' || booking.status === 'in_use')
+  const upcoming = bookingsResult.data ?? []
+  const nextSession = upcoming.find(b => b.status === 'in_use') ?? upcoming.find(b => b.status === 'approved')
   const paused = nextSession?.status === 'approved' && (nextSession.resources as { under_repair?: boolean } | null)?.under_repair
   const action = nextSession && !paused && handoverAction(nextSession.status, nextSession.starts_at, nextSession.ends_at, now.getTime())
   const pendingCount = upcoming.filter((booking) => booking.status === 'pending').length
-  const activeCount = bookings.filter((booking) => booking.status === 'in_use').length
+  const activeCount = upcoming.filter((booking) => booking.status === 'in_use').length
   const openIncidents = incidentsResult.count ?? 0
 
   const sessionResource = nextSession?.resources as { name?: string; location?: string } | null
@@ -73,7 +70,7 @@ export async function StudentDashboard() {
   ]
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-4 sm:space-y-6">
       <PageHeader
         title={`Welcome back, ${profileName}`}
         description="Check your next session, review requests or find equipment."
@@ -91,7 +88,7 @@ export async function StudentDashboard() {
       ) : null}
 
       {nextSession && (
-        <section className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-line border-l-4 border-l-action bg-white p-5 sm:px-6">
+        <section className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-line border-l-4 border-l-action bg-white p-4 sm:gap-4 sm:px-6 sm:py-5">
           <div className="min-w-0 wrap-anywhere">
             <p className="flex items-center gap-2 text-xs font-semibold tracking-[0.08em] text-link uppercase">
               {paused ? <Wrench size={16} aria-hidden /> : <CalendarCheck size={16} aria-hidden />}
@@ -108,7 +105,7 @@ export async function StudentDashboard() {
             {paused && <p className="mt-2 text-sm font-medium text-status-maintenance">Under maintenance · Checkout paused</p>}
           </div>
           <Link href={action === 'return' || action === 'checkout' ? `/student/handover#booking-${nextSession.id}` : '/student/bookings'}
-            className={buttonVariants({ className: 'group' })}>
+            className={buttonVariants({ className: 'group max-sm:w-full' })}>
             {action === 'return' ? 'Return resource' : action === 'checkout' ? 'Check out' : paused ? 'Review options' : 'View booking'}
             <ArrowRight className="size-4 motion-safe:transition-transform motion-safe:group-hover:translate-x-1" aria-hidden />
           </Link>
@@ -118,7 +115,7 @@ export async function StudentDashboard() {
       <OperationsSummary label="Booking and incident summary" items={statCards} />
 
       <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_340px]">
-        <SectionCard title="Active and upcoming bookings" actions={<Link href="/student/bookings" className="text-teal text-[13px] font-medium hover:underline">View all</Link>}>
+        <SectionCard title="Active and upcoming bookings" actions={<Link href="/student/bookings" className="inline-flex min-h-11 items-center text-teal text-sm font-medium hover:underline">View all</Link>}>
           {bookingsResult.error ? (
             <p className="text-ink-muted text-sm">Upcoming bookings are unavailable until the query succeeds.</p>
           ) : upcoming.length ? (

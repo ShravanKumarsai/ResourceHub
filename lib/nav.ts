@@ -112,3 +112,25 @@ export const ROLE_LABEL: Record<Role, string> = {
   owner: 'Equipment manager',
   institution: 'Institution admin',
 }
+
+// Each workspace has five primary destinations within thumb reach.
+// Keep the full labels in the main menu, and reuse its icons and URLs here.
+function shortcuts(role: Role, labels: Record<string, string>): NavItem[] {
+  const items = NAV[role].flatMap(group => group.items)
+  return Object.entries(labels).map(([page, label]) => {
+    const href = page ? `/${role}/${page}` : `/${role}`
+    const item = items.find(entry => entry.href === href)
+    if (!item) throw new Error('Unknown mobile destination ' + href)
+    return { ...item, label }
+  })
+}
+
+export const MOBILE_NAV = {
+  student: NAV.student[0].items,
+  owner: shortcuts('owner', {
+    dashboard: 'Home', resources: 'Equipment', requests: 'Requests', handover: 'Handover', incidents: 'Incidents',
+  }),
+  institution: shortcuts('institution', {
+    dashboard: 'Home', '': 'Members', incidents: 'Incidents', reports: 'Reports', settings: 'Rules',
+  }),
+}

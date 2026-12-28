@@ -64,9 +64,9 @@ export function InstitutionDashboard({
   applicantLoadError,
 }: InstitutionDashboardProps) {
   return (
-    <div className="space-y-8">
+    <div className="space-y-5 sm:space-y-8">
       <section id="overview" className="scroll-mt-24">
-        <div className="flex flex-col gap-5 sm:flex-row sm:items-end sm:justify-between">
+        <div className="flex flex-col gap-3 sm:flex-row sm:gap-5 sm:items-end sm:justify-between">
           <div className="min-w-0 wrap-anywhere">
             <p className="eyebrow">INSTITUTION ADMINISTRATION</p>
             <h1 className="mt-2 text-3xl font-semibold tracking-tight sm:text-[38px] sm:leading-tight">
@@ -88,19 +88,6 @@ export function InstitutionDashboard({
             <a className="font-semibold text-teal underline underline-offset-4" href="#settings">Update name</a>
           </div>
         )}
-        <details className="surface-panel mt-5 wrap-anywhere px-4 py-1 text-sm" open={!hasCampusName(institution.name) || resourceCount === 0}>
-          <summary className="cursor-pointer py-3 font-semibold marker:text-link hover:text-link">Campus launch checklist</summary>
-          <ol className="list-decimal space-y-2 pb-4 pl-5 leading-6 marker:text-link motion-safe:animate-in motion-safe:fade-in motion-safe:slide-in-from-top-1 duration-200">
-            <li><a href="#settings" className="font-medium text-teal underline">Official name</a> · {hasCampusName(institution.name) ? 'Recorded' : 'Required to publish'}. Confirm your institutional domain with campus IT.</li>
-            <li><Link href="/institution" className="font-medium text-teal underline">Review staff access</Link> and designate a backup administrator before requiring two-step sign-in.</li>
-            <li><Link href="/institution/settings" className="font-medium text-teal underline">Review booking hours and limits</Link>. Ask managers to block closures before opening reservations.</li>
-            <li>Student support · {institution.support_email ?? 'Add a public contact in settings'}.
-              {institution.review_days ? ' Review target of ' + institution.review_days + ' days.' : ' Set a review target.'}</li>
-            <li>Staff verification · {institution.staff_mfa_required ? 'Required' : 'Optional'}. Test recovery with your backup administrator.</li>
-            <li><Link href="/#practice" className="font-medium text-teal underline">Rehearse with sample equipment</Link> before testing live inventory.</li>
-            <li><Link href="/explore" className="font-medium text-teal underline">Preview public listings</Link>. Verify photos, fees, eligibility and available hours before sharing with students.</li>
-          </ol>
-        </details>
         {membershipCounts === null ? (
           <div className="mt-6">
             <DashboardQueryError
@@ -131,6 +118,19 @@ export function InstitutionDashboard({
             },
           ]} />
         </div>
+        <details className="surface-panel mt-5 wrap-anywhere px-4 py-1 text-sm" open={!hasCampusName(institution.name) || resourceCount === 0}>
+          <summary className="cursor-pointer py-3 font-semibold marker:text-link hover:text-link">Campus launch checklist</summary>
+          <ol className="list-decimal space-y-2 pb-4 pl-5 leading-6 marker:text-link motion-safe:animate-in motion-safe:fade-in motion-safe:slide-in-from-top-1 duration-200">
+            <li><a href="#settings" className="font-medium text-teal underline">Official name</a> · {hasCampusName(institution.name) ? 'Recorded' : 'Required to publish'}. Confirm your institutional domain with campus IT.</li>
+            <li><Link href="/institution" className="font-medium text-teal underline">Review staff access</Link> and designate a backup administrator before requiring two-step sign-in.</li>
+            <li><Link href="/institution/settings" className="font-medium text-teal underline">Review booking hours and limits</Link>. Ask managers to block closures before opening reservations.</li>
+            <li>Student support · {institution.support_email ?? 'Add a public contact in settings'}.
+              {institution.review_days ? ' Review target of ' + institution.review_days + ' days.' : ' Set a review target.'}</li>
+            <li>Staff verification · {institution.staff_mfa_required ? 'Required' : 'Optional'}. Test recovery with your backup administrator.</li>
+            <li><Link href="/#practice" className="font-medium text-teal underline">Rehearse with sample equipment</Link> before testing live inventory.</li>
+            <li><Link href="/explore" className="font-medium text-teal underline">Preview public listings</Link>. Verify photos, fees, eligibility and available hours before sharing with students.</li>
+          </ol>
+        </details>
       </section>
 
       <div className="grid gap-6 xl:grid-cols-[minmax(0,1.65fr)_minmax(280px,0.85fr)]">
@@ -151,7 +151,7 @@ export function InstitutionDashboard({
                 <p className="eyebrow">MEMBERSHIP MANAGEMENT</p>
                 <h2 className="mt-1.5 text-lg font-semibold">Institution access</h2>
               </div>
-              <Link href="/institution" className="text-teal hover:text-navy text-sm font-semibold">
+              <Link href="/institution" className="inline-flex min-h-11 items-center text-teal hover:text-navy text-sm font-semibold">
                 View directory
               </Link>
               <span className="flex size-10 items-center justify-center rounded-xl bg-teal-soft text-teal">
@@ -193,7 +193,7 @@ export function InstitutionDashboard({
                 <DashboardQueryError title="Open incident count could not be loaded" />
               </div>
             ) : null}
-            <Link href="/auth/status" className="mt-4 inline-flex items-center gap-2 text-xs font-semibold text-teal hover:underline">
+            <Link href="/auth/status" className="mt-3 inline-flex min-h-11 items-center gap-2 text-sm font-semibold text-teal hover:underline">
               View account status <ArrowRight className="size-3.5" aria-hidden="true" />
             </Link>
           </section>

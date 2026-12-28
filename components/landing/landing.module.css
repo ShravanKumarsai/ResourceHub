@@ -48,14 +48,20 @@
   transition: border-color 160ms,box-shadow 160ms;
 }
 .searchRow:focus-within { border-color: var(--color-link); box-shadow: 0 0 0 4px #ff721e33; }
+.searchRow:has(input:placeholder-shown) .clear { display: none; }
 .submit { display: flex; justify-content: center; align-items: center; gap: 16px; padding: 0 21px; border-radius: 9px; height: 50px; color: var(--color-ink); font-size: 15px; font-weight: 650; background: var(--color-action); transition: background-color .15s, transform .16s; }
-.submit:hover { background: var(--color-action-hover); }
+.submit:disabled { cursor: progress; }
+@media (hover: hover) {
+  .submit:hover { background: var(--color-action-hover); }
+}
 .controls { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
 .category, .when { display: inline-flex; align-items: center; height: 44px; max-width: 100%; border-radius: 24px; background: white; border: 1px solid #d2d1ca; transition: border-color .15s, background-color .15s; }
 .category { position: relative; width: 173px; }
 .category select { border-radius: inherit; }
 .when { padding: 0 13px; gap: 9px; font-size: 14px; font-weight: 500; }
-.when:hover, .category:hover { border-color: var(--color-ink); }
+@media (hover: hover) {
+  .when:hover, .category:hover { border-color: var(--color-ink); }
+}
 .when[aria-expanded=true], .when[data-selected=true], .category:has(option:checked:not([value=""])) { background: var(--color-teal-soft); border-color: var(--color-action); }
 .when svg:last-child { transition: transform .18s; }
 .when[aria-expanded=true] svg:last-child { transform: rotate(180deg); }
@@ -89,19 +95,24 @@
 .spotLink:focus-visible { outline: none; box-shadow: none; }
 .spotLink:focus-visible::after { outline: 3px solid white; outline-offset: -5px; }
 .spotArrow { display: grid; place-items: center; flex: none; margin-top: -18px; border-radius: 50%; width: 46px; height: 46px; color: var(--color-ink); background: var(--color-action); transition: background-color .16s; }
-.spotLink:is(:hover,:focus-visible) .spotArrow { background: var(--color-action-hover); }
+.spotLink:is(:active,:focus-visible) .spotArrow { background: var(--color-action-hover); }
 .facts { border-top: 1px solid #ffffff32; padding-top: 15px; display: flex; flex-wrap: wrap; gap: 10px 22px; font-size: 14px; color: #f4f3ef; }
 .facts span { display: inline-flex; align-items: center; gap: 7px; }
 .facts svg { flex: none; height: 16px; width: 16px; color: #c9c9c3; }
 @media (prefers-reduced-motion: no-preference) {
   .submit:active { transform: scale(.97); }
+  .spotArrow { transition: transform 140ms ease-out, background-color 140ms; }
+  .spotLink:active .spotArrow { transform: scale(.93); }
+  .kicker::before { animation: stripes .3s ease-out; }
+  @keyframes stripes { from { transform: scaleX(0); transform-origin: left; } to { transform: scaleX(1); transform-origin: left; } }
+}
+@media (prefers-reduced-motion: no-preference) and (hover: hover) {
+  .spotLink:hover .spotArrow { background: var(--color-action-hover); }
   .submit svg:not([class*="spin"]), .spotArrow svg { transition: transform .18s; }
   .submit:hover svg:not([class*="spin"]) { transform: translateX(3px); }
   .spotLink:is(:hover,:focus-visible) .spotArrow svg { transform: translate(2px,-2px); }
-  .spotlight img { transition: transform 320ms cubic-bezier(.2,.75,.3,1); }
-  .spotlight:has(.spotLink:is(:hover,:focus-visible)) img { transform: scale(1.032); }
-  .kicker::before { animation: stripes .36s ease-out; }
-  @keyframes stripes { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0); } }
+  .spotlight img { transition: transform 230ms cubic-bezier(.2,.75,.3,1); }
+  .spotlight:has(.spotLink:is(:hover,:focus-visible)) img { transform: scale(1.02); }
 }
 @media (max-width: 1120px) {
   .layout { grid-template-columns: 54% 46%; }
@@ -160,7 +171,8 @@
     padding-bottom: max(16px, env(safe-area-inset-bottom));
     scroll-padding-block: 12px 66px;
   }
-  .picker[data-starting-style], .picker[data-ending-style] { transform: translateY(18px); }
+  .picker[data-starting-style], .picker[data-ending-style] { transform: translateY(14px); }
+  .picker[data-ending-style], .pickerBackdrop[data-ending-style] { transition-duration: 110ms; }
   .pickerActions {
     position: sticky;
     bottom: 0;

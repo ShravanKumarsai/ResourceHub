@@ -35,7 +35,7 @@ const COLUMNS = [
 export function SiteFooter() {
   return (
     <footer className="bg-navy-deep text-white">
-      <div className="container-page grid gap-10 py-14 md:grid-cols-[1.4fr_repeat(3,1fr)]">
+      <div className="container-page grid gap-6 py-9 md:gap-10 md:py-14 md:grid-cols-[1.4fr_repeat(3,1fr)]">
         <div className="max-w-xs">
           <BrandLogo light />
           <p className="mt-4 text-sm leading-6 text-white/70">
@@ -48,10 +48,10 @@ export function SiteFooter() {
             <h2 className="text-xs font-semibold tracking-[0.08em] text-white/60 uppercase">
               {col.title}
             </h2>
-            <ul className="mt-4 space-y-2.5">
+            <ul className="mt-2 md:mt-4 md:space-y-2.5">
               {col.links.map((l) => (
                 <li key={l.label}>
-                  <Link href={l.href} lang={l.href === '/hi' ? 'hi' : undefined} className="text-sm text-white/85 hover:text-white hover:underline">
+                  <Link href={l.href} lang={l.href === '/hi' ? 'hi' : undefined} className="inline-flex min-h-11 items-center text-sm md:min-h-6 text-white/85 hover:text-white hover:underline">
                     {l.label}
                   </Link>
                 </li>
@@ -64,7 +64,7 @@ export function SiteFooter() {
       <div className="border-t border-white/10">
         <div className="container-page flex flex-col gap-2 py-5 text-xs text-white/60 sm:flex-row sm:items-center sm:justify-between">
           <p>© {new Date().getFullYear()} ResourceHub</p>
-          <Link href="#main" className="hover:text-white">Back to top ↑</Link>
+          <Link href="#main" className="inline-flex min-h-11 items-center hover:text-white">Back to top ↑</Link>
         </div>
       </div>
     </footer>

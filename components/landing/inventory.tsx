@@ -1,8 +1,14 @@
 import { RouteLink as Link } from '@/components/ui/route-link'
 import { ChevronDown, LayoutGrid } from 'lucide-react'
 import { getLandingInventory } from '@/lib/resources/queries'
+import type { Resource } from '@/lib/types'
 import { Categories } from './discovery'
 import styles from './landing.module.css'
+
+// Both sections use the same cached listing objects. Only display each photo once.
+export function spotlightResource(resources: Resource[]) {
+  return resources.find(item => item.availability !== 'unavailable' && !item.underRepair) ?? resources[0]
+}
 
 export async function CategorySelector() {
   const inventory = await getLandingInventory()
@@ -21,7 +27,7 @@ export async function CategorySelector() {
 
 export async function Suggestions() {
   const inventory = await getLandingInventory()
-  const suggestions = [...new Set(inventory?.resources.filter(r => r.availability !== 'unavailable')
+  const suggestions = [...new Set(inventory?.resources.filter(r => r.availability !== 'unavailable' && !r.underRepair)
     .map(r => r.name.trim()).filter(name => name.length && name.length <= 150))].slice(0, 3)
   if (!suggestions.length) return <div className={styles.examples}>
     <Link href="/explore">Browse all resources</Link>

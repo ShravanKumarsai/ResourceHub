@@ -9,6 +9,7 @@ import { buttonVariants } from '@/components/ui/button'
 import { getLandingInventory } from '@/lib/resources/queries'
 import { RecentlyViewed } from '@/components/explore/recent'
 import { cn } from '@/lib/utils'
+import { spotlightResource } from './inventory'
 
 function SectionHeading({
   eyebrow,
@@ -54,7 +55,8 @@ export async function LiveResourceShowcase() {
   }
 
   if (inventory.total < 2) return null
-  const featured = inventory.resources.slice(0, 3)
+  const spotlight = spotlightResource(inventory.resources)
+  const featured = inventory.resources.filter(item => item.id !== spotlight?.id).slice(0, 3)
   return (
     <section className="border-t py-12">
       <div className="container-page">
@@ -104,7 +106,15 @@ export function ForInstitutions() {
     <section id="institutions" className="container-page scroll-mt-20 py-14 md:py-20">
       <div className="grid items-center gap-8 lg:grid-cols-2 lg:gap-16">
         <div className="relative aspect-[1.85] overflow-hidden rounded-xl bg-surface">
-          <Image alt="University fabrication workshop" fill sizes="(max-width:1024px) 100vw, 580px" className="object-cover" src="/images/hero-lab.png" />
+          <Image
+            alt="University fabrication workshop"
+            fill
+            sizes="(max-width: 639px) calc(100vw - 32px), (max-width: 1023px) calc(100vw - 48px), (max-width: 1279px) calc(50vw - 64px), 576px"
+            className="object-cover"
+            src="/images/hero-lab.png"
+            loading="lazy"
+            fetchPriority="low"
+          />
         </div>
         <div id="about" className="max-w-lg scroll-mt-24">
           <p className="eyebrow">For institutions</p>

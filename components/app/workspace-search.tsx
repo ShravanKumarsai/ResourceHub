@@ -17,7 +17,7 @@ export default function WorkspaceSearch({ role, close }: { role: Role; close: ()
   return (
     <Palette shouldFilter={false}>
       <CommandInput autoFocus value={query} onValueChange={setQuery} aria-label="Find pages or search equipment" placeholder="Find pages or equipment" />
-      <CommandList>
+      <CommandList className="max-h-[min(18rem,42dvh)] overscroll-contain">
         {NAV[role].flatMap(group => group.items)
           .filter(item => item.label.toLowerCase().includes(query.trim().toLowerCase()))
           .map(item => <CommandItem value={item.href} key={item.href} onSelect={() => navigate(item.href)}><item.icon />{item.label}</CommandItem>)}

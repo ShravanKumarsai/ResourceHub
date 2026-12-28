@@ -40,10 +40,12 @@ export function ResourceCard({
           src={resource.image}
           priority={priority}
           alt={resource.name}
-          sizes="(min-width: 1280px) 33vw, (min-width: 768px) 50vw, 100vw"
+          sizes={wide
+            ? '(min-width: 1280px) 380px, (min-width: 768px) 40vw, calc(100vw - 32px)'
+            : '(min-width: 1280px) 390px, (min-width: 640px) calc(50vw - 32px), calc(100vw - 32px)'}
           className={
             href
-              ? 'object-cover motion-safe:transition-transform duration-300 motion-safe:group-hover:scale-[1.04]'
+              ? 'object-cover motion-safe:transition-transform duration-200 ease-out motion-safe:group-hover:scale-[1.025]'
               : 'object-cover'
           }
         />
@@ -91,7 +93,7 @@ export function ResourceCard({
         <div className="border-line-muted mt-auto flex flex-wrap items-center justify-between gap-2 border-t pt-3 text-[13px]">
           <span className="text-ink font-medium">{formatPrice(resource.hourlyRate)}</span>
           <span className="text-ink-muted">{resource.approval}</span>
-          {wide && <span className="inline-flex min-h-10 items-center gap-2 rounded-lg bg-teal-soft px-3 font-semibold text-teal transition-colors group-hover:bg-teal group-hover:text-white">View times <ArrowUpRight size={16} aria-hidden /></span>}
+          {wide && <span className="inline-flex min-h-11 items-center gap-2 rounded-lg bg-teal-soft px-3 font-semibold text-teal transition-colors group-hover:bg-teal group-hover:text-white group-active:bg-teal group-active:text-white">View times <ArrowUpRight size={16} aria-hidden /></span>}
         </div>
       </div>
     </>
@@ -101,7 +103,7 @@ export function ResourceCard({
     <article
       className={cn(
         'border-line relative flex flex-col overflow-hidden rounded-2xl border bg-white shadow-[0_3px_12px_#17171508]',
-        href && 'transition-[border-color,box-shadow] duration-200 hover:border-teal/50 hover:shadow-[0_8px_24px_#17171510]',
+        href && 'transition-colors duration-150 hover:border-teal/50',
         className,
       )}
     >
@@ -116,9 +118,9 @@ export function ResourceCard({
         <div className="flex h-full flex-col">{content}</div>
       )}
       {compare && (
-        <label className="border-line-muted flex min-h-11 cursor-pointer items-center gap-2 border-t px-4 text-sm has-disabled:cursor-default has-disabled:text-ink-muted">
+        <label className="border-line-muted flex min-h-11 cursor-pointer items-center gap-2 border-t px-4 text-sm transition-colors has-checked:bg-teal-soft has-checked:text-link has-disabled:cursor-default has-disabled:text-ink-muted">
           <input type="checkbox" checked={compare.selected} disabled={compare.disabled}
-            onChange={compare.toggle} className="accent-primary size-4" />
+            onChange={compare.toggle} className="accent-teal size-4" />
           Compare <span className="sr-only">{resource.name}, {resource.location}</span>
         </label>
       )}
