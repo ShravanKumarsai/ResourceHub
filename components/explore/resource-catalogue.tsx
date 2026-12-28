@@ -163,8 +163,10 @@ function MobileFilters({
   const current = draft ?? filters
   function apply() {
     if (!draft) return
-    const next = { ...draft, q: filters.q, sort: filters.sort, page: filters.page }
-    if (catalogueQuery(next) !== catalogueQuery(filters)) update({ ...next, page: 1 })
+    // Keep search and sort independent. Only typing should replace browser history.
+    const { date, start, until, minutes, categories, institutions, availability, cost } = draft
+    const selection = { date, start, until, minutes, categories, institutions, availability, cost }
+    if (catalogueQuery({ ...filters, ...selection }) !== catalogueQuery(filters)) update(selection)
   }
   return (
     <Sheet onOpenChange={open => { if (open) setDraft(filters) }}>
