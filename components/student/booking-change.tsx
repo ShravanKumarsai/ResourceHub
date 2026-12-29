@@ -47,7 +47,7 @@ function Alternatives({ booking }: { booking: Booking }) {
   }, [booking.id, attempt])
   if (failed) return <div role="alert">Could not load alternatives. <Button variant="outline" onClick={() => retry(n => n + 1)}>Retry</Button></div>
   if (!rows) return <p role="status">Checking other resources…</p>
-  if (!rows.length) return <p className="rounded-lg bg-canvas p-4">No other bookable resources at your institution right now. Keep your booking or save a preferred time for after repairs.</p>
+  if (!rows.length) return <p className="rounded-lg bg-canvas p-4">No other bookable resources at your institution right now. Keep your booking and check your access before the session.</p>
   const filtered = rows.filter(r => [r.name, r.category, r.location].join(' ').toLowerCase().includes(search.trim().toLowerCase()))
   return <>
     <p>Similar resources at your institution appear first. Review the equipment, cost and requirements before switching.</p>

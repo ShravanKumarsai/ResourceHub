@@ -98,6 +98,18 @@ insert into reviewed values
   ('public.training_tasks(boolean)','authenticated'),
   ('public.update_resource_incident(uuid, text, text)','authenticated');
 
+-- Campus pilot. Separate audited staff actions, personal projects and the service-only processor.
+insert into reviewed values
+  ('resourcehub_private.campus_review_counts(uuid)','authenticated'),
+  ('resourcehub_private.catalogue_fit(uuid, date, jsonb, integer)','anon,authenticated'),
+  ('resourcehub_private.booking_pilot(text, jsonb)','authenticated'),
+  ('resourcehub_private.case_workflow(text, jsonb)','authenticated'),
+  ('resourcehub_private.case_expiry_reminders()','service_role'),
+  ('resourcehub_private.lab_operations(text, jsonb)','authenticated'),
+  ('resourcehub_private.research_hub(text, jsonb)','authenticated'),
+  ('resourcehub_private.pilot_admin(text, jsonb)','authenticated'),
+  ('resourcehub_private.scan_evidence(text, jsonb)','service_role');
+
 create temporary view effective_grants as
 select n.nspname||'.'||p.proname||'('||pg_catalog.oidvectortypes(p.proargtypes)||')' as signature,
   concat_ws(',',case when has_function_privilege('anon',p.oid,'execute') then 'anon' end,

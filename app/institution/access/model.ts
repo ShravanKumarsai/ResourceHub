@@ -9,26 +9,34 @@ export type Application = {
   resource_name?: string | null
   display_name: string | null
   email: string
-  status: 'pending' | 'endorsed' | 'approved' | 'withdrawn' | 'revoked' | 'rejected'
+  history?: { stage: string; previous: string; note: string | null; changed_at: string; previous_details: Record<string, string> | null }[]
+  independent?: boolean
+  appeal_by?: string | null
+  training?: boolean
+  at_risk?: { id: string; name: string; starts_at: string }[] | null
+  status: 'correction' | 'pending' | 'endorsed' | 'approved' | 'withdrawn' | 'revoked' | 'rejected'
   created_at: string
   valid_from: string | null
   valid_until: string | null
   note: string | null
-  details: Partial<Record<'student_id' | 'department' | 'year' | 'project' | 'proposal' | 'affiliation' | 'orcid' | 'experience' | 'funding' | 'name' | 'description' | 'domain' | 'website' | 'city', string>>
+  details: Partial<Record<'student_id' | 'department' | 'year' | 'project_id' | 'project' | 'proposal' | 'affiliation' | 'orcid' | 'experience' | 'funding' | 'name' | 'description' | 'domain' | 'website' | 'city', string>>
   document_path: string | null
   roster_match: boolean
 }
 
 export type AdminData = {
+  count: number
+  counts: Record<'requests' | 'visits' | 'grants', number>
   applications: Application[]
   roster: RosterEntry[]
+  busy: string[]
   partnerships: {
     id: string
     from_id: string
     to_id: string
     status: 'pending' | 'active' | 'rejected' | 'revoked'
   }[]
-  events: { application_id: string | null; action: string; created_at: string; note: string | null }[]
+  events: { actor: string | null; email: string | null; application_id: string | null; action: string; created_at: string; note: string | null }[]
   totals: { kind: string; count: number; hours: number }[]
   affected: { booking_id: string; resource_id: string; starts_at: string; status: string }[]
 }

@@ -2,7 +2,8 @@ import type { Application } from '@/app/institution/access/model'
 import type { AccessIntent } from '@/lib/auth/intent'
 import type { ResourcePolicy } from '@/lib/resources/campus'
 
-export type Mine = { applications: Application[]; homes: { id: string; name: string }[]; email: string }
+export type Initial = Pick<Application, 'details'> & Partial<Pick<Application, 'institution_id' | 'home_id' | 'resource_id' | 'valid_from' | 'valid_until'>>
+export type Mine = { count: number; drafts: (Initial & { kind: AccessIntent['kind']; updated_at: string })[]; applications: Application[]; homes: { id: string; name: string }[]; email: string }
 export const kinds = {
   student: 'Student enrollment',
   visit: 'Visiting student',
@@ -12,6 +13,7 @@ export const kinds = {
 
 export function applicationStage(request: Pick<Application, 'status' | 'kind' | 'valid_until' | 'valid_from'>, today: string) {
   switch (request.status) {
+    case 'correction': return 'Changes requested'
     case 'pending': return request.kind === 'visit' ? 'Awaiting home endorsement' :
       request.kind === 'institution' ? 'Awaiting verification' : 'Awaiting university review'
     case 'endorsed': return 'Endorsed · awaiting host review'
@@ -42,7 +44,7 @@ export async function validEvidence(file: File) {
 const fields = {
   student: ['student_id', 'department', 'year'],
   visit: ['project', 'proposal', 'funding'],
-  researcher: ['project', 'proposal', 'affiliation', 'orcid', 'experience', 'funding'],
+  researcher: ['project_id', 'project', 'proposal', 'affiliation', 'orcid', 'experience', 'funding'],
   institution: ['name', 'domain', 'website', 'city', 'description'],
 }
 
@@ -67,4 +69,8 @@ export function applicationData(kind: AccessIntent['kind'], form: FormData) {
     if (kind === 'visit') data.home_id = read('home_id')
   }
   return data
+}
+
+export function renewalStart(validUntil: string, today: string) {
+  return validUntil < today ? today : new Date(Date.parse(validUntil) + 86_400_000).toISOString().slice(0, 10)
 }

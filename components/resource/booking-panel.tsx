@@ -12,10 +12,11 @@ import { toast } from 'sonner'
 import { getBookingAvailability, joinWaitingListRequest, submitBookingRequest } from '@/app/bookings/actions'
 import { BookingStatusBadge } from '@/components/status-badge'
 import { Button, buttonVariants } from '@/components/ui/button'
+import { NativeSelect } from '@/components/ui/native-select'
 import { Textarea } from '@/components/ui/textarea'
 import { createClient } from '@/lib/supabase/client'
 import { formatINR, formatDate, formatDateTime, formatPrice } from '@/lib/format'
-import { kindLabels, withinAccessDates, type Quote } from '@/lib/resources/campus'
+import { accessWindows, kindLabels, sessionTerms, slotGuidance, type BookingTerms, type Quote } from '@/lib/resources/campus'
 import type { Resource } from '@/lib/types'
 
 export function BookingPanel({ resource, bookingsHref, quote }: { resource: Resource; bookingsHref: string; quote: Quote }) {
@@ -27,7 +28,13 @@ export function BookingPanel({ resource, bookingsHref, quote }: { resource: Reso
   const [weeks,setWeeks]=useState(1)
   const [party,setParty]=useState(1)
   const [source, setSource] = useState<{ id: string; protected: boolean; start: string; name: string } | null>()
+  const [projects,setProjects]=useState<{id:string;name:string;remaining:number;unpriced:number}[]>()
+  const [projectId,setProjectId]=useState('')
+  const [acceptedBudget,setAcceptedBudget]=useState('')
   const [purpose, setPurpose] = useState('')
+  const [revision, setRevision] = useState<{
+    selection: string; previous: number; terms: BookingTerms[]; accepted: boolean
+  }>()
   const [ack, setAck] = useState(false)
   const [submitted, setSubmitted] = useState<{ id: string; status: string | null } | null>(null)
   const [touched, setTouched] = useState(false)
@@ -55,9 +62,12 @@ export function BookingPanel({ resource, bookingsHref, quote }: { resource: Reso
         .select('id, resource_id, status, starts_at, purpose, disrupted_at, replaces_booking_id, resources(name)')
         .eq('id', id).eq('requester_user_id', user.id).in('status', ['approved','pending'])
         .maybeSingle()
+      const crossAsset = data && !data.disrupted_at && data.resource_id !== resource.id
+      const eligible = !crossAsset || (await supabase.rpc('repair_alternatives', { p_booking_id: id }))
+        .data?.some(item => item.resource_id === resource.id)
       if (!active) return
-      if (!data || (data.status === 'pending' && data.replaces_booking_id)
-        || (!data.disrupted_at && (data.resource_id !== resource.id || Date.parse(data.starts_at) <= Date.now()))) {
+      if (!eligible || !data || (data.status === 'pending' && data.replaces_booking_id)
+        || (!data.disrupted_at && Date.parse(data.starts_at) <= Date.now())) {
         setSource(null)
         return
       }
@@ -112,7 +122,14 @@ export function BookingPanel({ resource, bookingsHref, quote }: { resource: Reso
     end: new Date(Date.parse(timeRange.endsAt) + index * 604800000).toISOString(),
   })) : []
   const preview = useChoicePreview(resource.id, sessions)
-  const outsideAccess = sessions.some(session => !withinAccessDates(session, quote))
+  const windows = accessWindows(quote)
+  const terms = sessions.map(session => sessionTerms(windows, session))
+  const selection = JSON.stringify([resource.id, sessions, terms, replaces])
+  const revised = revision?.selection === selection ? revision : undefined
+  const awaitingConsent = !!revised && !revised.accepted
+  const displayed = revised?.terms ?? terms
+  const expected = displayed.filter((term): term is BookingTerms => !!term)
+  const outsideAccess = expected.length !== sessions.length
   const blocked = preview?.some(item => item.repair || item.state !== 'Likely open' ||
     (!item.cleared && resource.approval === 'Automatic confirmation'))
   const errors: string[] = []
@@ -125,7 +142,12 @@ export function BookingPanel({ resource, bookingsHref, quote }: { resource: Reso
   if (purpose.trim().length < 15) errors.push('Describe your purpose in at least 15 characters.')
   if (!ack) errors.push('Confirm that you meet the eligibility and training requirements.')
 
-  const cost = Math.max(duration, 0) * resource.hourlyRate * weeks
+  const cost = Math.max(duration, 0) * expected.reduce((sum, term) => sum + term.hourly_rate, 0)
+
+  const project=projects?.find(p=>p.id===projectId)
+  const consentKey=JSON.stringify([projectId,project?.remaining,cost,selection])
+  const overBudget=!!project && Math.round(cost*100)>Math.round(project.remaining*100)
+  if (overBudget && consentKey!==acceptedBudget) errors.push('Review the project budget before submitting.')
 
   async function onJoinWaitingList() {
     if (busy || !timeRange || unavailable || outsideAccess || !availability?.canJoinWaitingList || availability.alreadyOnWaitingList) {
@@ -153,7 +175,7 @@ export function BookingPanel({ resource, bookingsHref, quote }: { resource: Reso
   async function onSubmit(e: React.FormEvent) {
     e.preventDefault()
     setTouched(true)
-    if (busy || errors.length || outsideAccess || unavailable || !timeRange || !availability?.resourceAvailable || availability.hardConflict) return
+    if (busy || awaitingConsent || errors.length || outsideAccess || unavailable || !timeRange || !availability?.resourceAvailable || availability.hardConflict) return
 
     setIsSubmitting(true)
     try {
@@ -173,10 +195,14 @@ export function BookingPanel({ resource, bookingsHref, quote }: { resource: Reso
 
       const result = await submitBookingRequest({
         ...request,
+        projectId: project?.id,
+        overBudget: overBudget && consentKey===acceptedBudget,
+        expected,
         idempotencyKey: requestKey.key,
         extraWeeks: requestKey.extraWeeks,
       })
       if (result.error !== undefined) {
+        if (result.updated) setRevision({ selection, previous: cost, terms: result.updated, accepted: false })
         setCheckAttempt((current) => current + 1)
         toast.error(result.error)
         return
@@ -244,6 +270,7 @@ export function BookingPanel({ resource, bookingsHref, quote }: { resource: Reso
             View my bookings
           </Link>
           {!replaces && <Button variant="outline" size="lg" onClick={() => {
+            setRevision(undefined)
             setSlot(null)
             setPurpose('')
             setWeeks(1)
@@ -264,14 +291,21 @@ export function BookingPanel({ resource, bookingsHref, quote }: { resource: Reso
       <div className="-mx-4 -mt-4 rounded-t-xl bg-navy px-4 py-4 sm:-mx-5 sm:-mt-5 sm:px-5">
         <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
           <h2 className="text-base font-semibold text-white">Request a booking</h2>
-          <span className="text-sm font-semibold text-emphasis">{formatPrice(resource.hourlyRate)}</span>
+          <span className="text-sm font-semibold text-emphasis">{displayed.length > 1 ? 'Per session below' : formatPrice(displayed[0]?.hourly_rate ?? resource.hourlyRate)}</span>
         </div>
         <p className="mt-1 text-[13px] text-white/80">{resource.approval} · up to {resource.maxDurationHours} hours</p>
       </div>
 
-      {quote.kind && <p className="mt-3 text-sm text-ink-muted">
-        {kindLabels[quote.kind]} access{quote.valid_from && ' from ' + formatDate(quote.valid_from)}{quote.valid_until && ' through ' + formatDate(quote.valid_until) + ' IST'}
-      </p>}
+      <section aria-label="Approved access periods" className="mt-3 space-y-1 text-sm text-ink-muted">
+        {windows.length > 1 && <p className="font-medium text-ink">Approved periods · First matching rule applies</p>}
+        {windows.map((window, index) => (
+          <p key={index} className="break-words">
+            {kindLabels[window.kind]} access{window.project && ' · ' + window.project}
+            {window.valid_from && ' from ' + formatDate(window.valid_from)}{window.valid_until && ' through ' + formatDate(window.valid_until) + ' IST'}
+            {windows.length > 1 && ' · ' + formatPrice(window.hourly_rate)}
+          </p>
+        ))}
+      </section>
       {unavailable ? (
         <div className="bg-status-rejected-bg text-status-rejected mt-4 flex gap-2 rounded-lg p-3 text-[13px] leading-5">
           <AlertTriangle className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
@@ -290,7 +324,7 @@ export function BookingPanel({ resource, bookingsHref, quote }: { resource: Reso
 
       <fieldset disabled={busy || unavailable} className="mt-5 min-w-0 space-y-4">
         {!unavailable && <SlotCalendar key={choice?.id} choice={choice} resource={resource.id} maxHours={resource.maxDurationHours} onChange={setSlot} />}
-        {outsideAccess && <p className="text-sm text-status-rejected" role="alert">Choose dates inside your approved access period for every session.</p>}
+        {outsideAccess && <p className="text-sm text-status-rejected" role="alert">Each session needs one approval covering its full duration. Change the dates or <Link className="underline" href="/access">renew access</Link>.</p>}
         {!replaces && !availability?.hardConflict && <label className="grid gap-2 text-sm">
           Repeat
           <select className="h-11 rounded-lg border border-line bg-white px-3" value={weeks} onChange={e=>setWeeks(Number(e.target.value))}>
@@ -310,9 +344,12 @@ export function BookingPanel({ resource, bookingsHref, quote }: { resource: Reso
           <strong>Session eligibility · IST</strong>
           {sessions.map((session,index) => {
             const item = preview?.find(candidate => candidate.slot === index + 1)
+            const term = displayed[index]
             return <div key={session.start} className="border-t border-line pt-2">
-              <p>{formatDateTime(session.start)} · {formatINR(duration * resource.hourlyRate)}</p>
-              <p>{resource.approval} · {item ? item.repair ? 'Under maintenance' : item.state : preview === undefined ? 'Checking…' : 'Preview unavailable'}</p>
+              <p>{formatDateTime(session.start)}{term && ' · ' + formatINR(duration * term.hourly_rate)}</p>
+              {term ? <p className="break-words">{kindLabels[term.kind]}{term.project && ' · ' + term.project} · {formatPrice(term.hourly_rate)}</p>
+                : <p className="text-status-rejected">Outside approved dates. Choose another session.</p>}
+              <p>{resource.approval} · {item ? slotGuidance(item) : preview === undefined ? 'Checking…' : 'Preview unavailable'}</p>
               {item && <p>{item.cleared ? 'Training requirements met through session end' : <a className="underline" href="#training">Review training or renew clearance</a>}
                 {item.expiry && ` · Valid until ${formatDateTime(item.expiry)}`}</p>}
             </div>
@@ -346,7 +383,7 @@ export function BookingPanel({ resource, bookingsHref, quote }: { resource: Reso
         </div>
       </fieldset>
 
-      {availabilityError ? (
+      {availabilityError && !outsideAccess ? (
         <div role="alert" className="bg-status-rejected-bg text-status-rejected mt-4 rounded-lg p-3 text-[13px] leading-5">
           {availabilityError}
           <Button type="button" variant="link" size="sm" onClick={() => setCheckAttempt((current) => current + 1)}>
@@ -366,7 +403,7 @@ export function BookingPanel({ resource, bookingsHref, quote }: { resource: Reso
           This time is reserved. Choose another slot or check the waiting list below.
         </div>
       ) : null}
-      {availability && !availability.hardConflict && availability.resourceAvailable ? (
+      {availability && !availability.hardConflict && availability.resourceAvailable && !blocked && !outsideAccess && preview ? (
         <div role="status" className="bg-status-approved-bg text-status-approved mt-4 flex gap-2 rounded-lg p-3 text-[13px] leading-5">
           <CheckCircle2 className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
           This time is available.
@@ -395,8 +432,40 @@ export function BookingPanel({ resource, bookingsHref, quote }: { resource: Reso
 
       <div className="mt-5 flex flex-wrap items-center justify-between gap-2 rounded-lg bg-surface px-3 py-3 text-sm tabular-nums">
         <span className="text-ink-muted">{duration * weeks} h · Estimated cost</span>
-        <span className="font-semibold">{cost === 0 ? 'No charge' : formatINR(cost)}</span>
+        <span className="font-semibold">{outsideAccess || !sessions.length ? '—' : cost === 0 ? 'No charge' : formatINR(cost)}</span>
       </div>
+
+      <details className="mt-3 text-sm" onToggle={async event=>{
+        if(!event.currentTarget.open) return
+        const {data,error}=await createClient().rpc('research_hub',{p_action:'budgets',p_data:{}})
+        if(error) return toast.error('Could not refresh project budgets.')
+        setProjects(data as typeof projects)
+      }}>
+        <summary className="cursor-pointer py-3">{project?'Project · '+project.name:'Link a research project (optional)'}</summary>
+        {!projects ? <p>Loading projects…</p> : !projects.length ? <Link href="/projects" className="text-link underline">Create a project</Link> :
+          <label>Share session times and costs with
+            <NativeSelect value={projectId} disabled={busy} onChange={e=>setProjectId(e.target.value)}>
+              <option value="">No project</option>
+              {projects.map(p=><option key={p.id} value={p.id}>{p.name} · {formatINR(p.remaining)} remaining</option>)}
+            </NativeSelect>
+          </label>}
+        {project && project.unpriced>0 && <p>{project.unpriced} unpriced sessions excluded.</p>}
+      </details>
+      {overBudget && project && <label className="flex min-h-11 items-center gap-2 rounded-lg bg-status-pending-bg p-3 text-sm">
+        <input type="checkbox" checked={acceptedBudget===consentKey} onChange={e=>setAcceptedBudget(e.target.checked?consentKey:'')}/>
+        I accept exceeding the project budget by {formatINR(cost-project.remaining)}.
+      </label>}
+
+      {revised && <div role="alert" className="mt-3 rounded-lg bg-status-pending-bg p-3 text-sm">
+        <strong>Rate or access changed</strong>
+        <p>Previous total {formatINR(revised.previous)} · Updated total {formatINR(cost)}</p>
+        <p>Review the access rule and price for each session above. No changes have been saved.</p>
+        <label className="mt-2 flex items-center gap-2">
+          <input type="checkbox" checked={revised.accepted}
+            onChange={event => setRevision({ ...revised, accepted: event.target.checked })} />
+          I accept the updated terms and total of {formatINR(cost)}.
+        </label>
+      </div>}
 
       {availability?.canJoinWaitingList ? (
         <ProgressButton
@@ -417,7 +486,7 @@ export function BookingPanel({ resource, bookingsHref, quote }: { resource: Reso
           className="mt-4 w-full"
           pending={isSubmitting || checking}
           pendingLabel={checking ? 'Checking availability…' : 'Submitting…'}
-          disabled={!timeRange || unavailable || busy || outsideAccess || blocked || !!availabilityError || availability?.hardConflict || availability?.resourceAvailable === false}
+          disabled={!timeRange || unavailable || busy || awaitingConsent || outsideAccess || blocked || !!availabilityError || availability?.hardConflict || availability?.resourceAvailable === false}
         >
           {replaces
             ? (source?.protected && resource.approval === 'Owner approval' ? 'Request replacement' : 'Replace booking')

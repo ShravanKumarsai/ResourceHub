@@ -38,7 +38,7 @@ export async function GET(request: Request) {
   // Even an administrator gets only their own rows, across their memberships.
   const { supabase, user } = await requireAuthenticatedUser()
   try {
-    const [profile, preferences, memberships, bookings, notifications, saved] = await Promise.all([
+    const [profile, preferences, memberships, bookings, notifications, saved, research] = await Promise.all([
       supabase.from('profiles').select('display_name,title,department,created_at,updated_at')
         .eq('id', user.id).maybeSingle(),
       supabase.from('notification_preferences').select('email_enabled,push_enabled,updated_at')
@@ -55,8 +55,9 @@ export async function GET(request: Request) {
       collect((from, to) => supabase.from('resource_favorites')
         .select('resource_id,resources(name),created_at', { count: 'exact' })
         .eq('user_id', user.id).order('resource_id').range(from, to)),
+      supabase.rpc('research_hub', {p_action:'export', p_data:{}}),
     ])
-    if (profile.error || preferences.error) throw new Error('Unable to read profile.')
+    if (profile.error || preferences.error || research.error || !research.data) throw new Error('Unable to read profile.')
     const exportedAt = new Date().toISOString()
     return Response.json({
       exportedAt,
@@ -67,6 +68,7 @@ export async function GET(request: Request) {
       notifications,
       notificationPreferences: preferences.data,
       savedResources: saved,
+      research: research.data,
     }, {
       headers: {
         ...headers,

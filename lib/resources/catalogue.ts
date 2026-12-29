@@ -7,7 +7,11 @@ export const AVAILABILITY: Availability[] = ['available', 'limited', 'unavailabl
 export const REQUEST_STATUS = { available:'Accepting requests', limited:'Limited requests', unavailable:'Paused' }
 export type Opening = { kind:'match'|'nearby'; start:string; end:string } | { kind:'none' }
 
+export const ACCESS = { mine: 'Bookable by me', researchers: 'Accepting researchers', partner: 'Partner access', training: 'Training required' }
+export type AccessFilter = keyof typeof ACCESS
+
 export interface Filters {
+  access: AccessFilter[]
   date: string
   start: string
   until: string
@@ -36,6 +40,7 @@ export function readFilters(params: Pick<URLSearchParams, 'get' | 'getAll'>): Fi
     date, start: clock(params.get('start')), until: clock(params.get('until')),
     minutes: Number.isInteger(minutes) && minutes > 0 && minutes <= 1440 && minutes % 15 === 0 ? minutes : 60,
     q: (params.get('q') ?? '').slice(0, QUERY_LIMIT),
+    access: values('access').filter((key): key is AccessFilter => Object.hasOwn(ACCESS, key)),
     categories: values('category'),
     institutions: values('institution'),
     availability: values('availability').filter((s): s is Availability =>
@@ -54,6 +59,7 @@ export function catalogueQuery(filters: Filters) {
   if (filters.until) params.set('until',filters.until)
   if (filters.minutes !== 60) params.set('minutes',String(filters.minutes))
   if (filters.q) params.set('q', filters.q)
+  filters.access.forEach(a => params.append('access', a))
   filters.categories.forEach((c) => params.append('category', c))
   filters.institutions.forEach((i) => params.append('institution', i))
   filters.availability.forEach((a) => params.append('availability', a))

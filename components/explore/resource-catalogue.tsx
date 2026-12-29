@@ -15,7 +15,7 @@ import {
 } from '@/components/ui/sheet'
 import { campusName } from '@/lib/auth/campus'
 import {
-  AVAILABILITY, REQUEST_STATUS, plannedTimes, catalogueQuery, PAGE_SIZE, QUERY_LIMIT, readFilters, type Filters, type SearchPage,
+  ACCESS, type AccessFilter, AVAILABILITY, REQUEST_STATUS, plannedTimes, catalogueQuery, PAGE_SIZE, QUERY_LIMIT, readFilters, type Filters, type SearchPage,
 } from '@/lib/resources/catalogue'
 import { MAX_SHORTLIST } from '@/lib/resources/resource-id'
 import { Compare } from './compare'
@@ -114,6 +114,9 @@ function FilterPanel({
         </div>
         <p className="text-xs leading-5 text-ink-muted">Approved students can see campus openings for the selected date.</p>
       </fieldset>
+      <CheckGroup legend="Access" options={Object.keys(ACCESS) as AccessFilter[]} selected={filters.access}
+        onToggle={value => update({ access: toggle(filters.access, value) })} labels={ACCESS} />
+      <p className="text-xs text-ink-muted">Sign in for personal matches. Bookable by me checks the selected day or today in IST.</p>
       <CheckGroup
         legend="Category"
         options={categories}
@@ -164,8 +167,8 @@ function MobileFilters({
   function apply() {
     if (!draft) return
     // Keep search and sort independent. Only typing should replace browser history.
-    const { date, start, until, minutes, categories, institutions, availability, cost } = draft
-    const selection = { date, start, until, minutes, categories, institutions, availability, cost }
+    const { date, start, until, minutes, categories, institutions, availability, access, cost } = draft
+    const selection = { date, start, until, minutes, categories, institutions, availability, access, cost }
     if (catalogueQuery({ ...filters, ...selection }) !== catalogueQuery(filters)) update(selection)
   }
   return (
@@ -282,7 +285,7 @@ export function ResourceCatalogue({
     </div>
   ), [total, initialFilters, openings, resources, basePath, query, saved, savedResourceIds, compare])
 
-  const isFiltered = Boolean(initialFilters.date || initialFilters.q || initialFilters.categories.length ||
+  const isFiltered = Boolean(initialFilters.date || initialFilters.q || initialFilters.access.length || initialFilters.categories.length ||
     initialFilters.institutions.length || initialFilters.availability.length || initialFilters.cost !== 'any')
   const counts = useMemo(() => ({
     categories: new Map(result?.categories),
@@ -302,12 +305,13 @@ export function ResourceCatalogue({
     ...(filters.date || filters.start || filters.until || filters.minutes!==60 ? [{key:'time',
       label:[filters.date,filters.start && 'from '+filters.start,filters.until && 'until '+filters.until,filters.minutes+' min'].filter(Boolean).join(' · '),
       remove:()=>update(timeReset)}] : []),
+    ...filters.access.map(v => ({ key: 'access-' + v, label: ACCESS[v], remove: () => update({ access: toggle(filters.access, v) }) })),
     ...filters.categories.map((v) => ({ key: `c-${v}`, label: v, remove: () => update({ categories: toggle(filters.categories, v) }) })),
     ...filters.institutions.map((v) => ({ key: `i-${v}`, label: campusName(v), remove: () => update({ institutions: toggle(filters.institutions, v) }) })),
     ...filters.availability.map((v) => ({ key: `a-${v}`, label: REQUEST_STATUS[v], remove: () => update({ availability: toggle(filters.availability, v) }) })),
     ...(filters.cost !== 'any' ? [{ key: 'cost', label: COST[filters.cost], remove: () => update({ cost: 'any' }) }] : []),
   ]
-  const clearFilters = () => update({ ...timeReset, categories: [], institutions: [], availability: [], cost: 'any' })
+  const clearFilters = () => update({ ...timeReset, access: [], categories: [], institutions: [], availability: [], cost: 'any' })
   const reset = () => {
     setFilters(RESET)
     writeQuery(RESET)
@@ -357,7 +361,7 @@ export function ResourceCatalogue({
                   resultsHeader.current?.focus({ preventScroll: true })
                 }
               }}
-              placeholder="Find spaces or equipment"
+              placeholder="Try surface imaging or SEM"
               className="border-input bg-card h-12 rounded-xl px-11"
             />
             {filters.q ? (

@@ -42,7 +42,7 @@ export async function getInstitutionDashboardData(query: Record<string, string |
   const resourcePage = pageNumber(query.resources)
   const bookingPage = pageNumber(query.bookings)
   const membershipPage = pageNumber(query.memberships)
-  const { supabase, institution } = await requireInstitutionAdmin()
+  const { supabase, institution, user } = await requireInstitutionAdmin()
 
   const [
     activeMemberships,
@@ -50,6 +50,7 @@ export async function getInstitutionDashboardData(query: Record<string, string |
     bookingsResult,
     incidentCountResult,
     pendingApplicantsResult,
+    reviews,
   ] = await Promise.all([
     supabase
       .from('institution_memberships')
@@ -87,6 +88,9 @@ export async function getInstitutionDashboardData(query: Record<string, string |
       .order('requested_at')
       .order('membership_id')
       .range((membershipPage - 1) * pageSize, membershipPage * pageSize - 1),
+    user.factors?.some(f => f.factor_type === 'totp' && f.status === 'verified')
+      ? supabase.rpc('campus_review_counts', { p_campus: institution.id })
+      : null,
   ])
 
   // The RPC already filters to this institution's pending memberships. Count
@@ -145,6 +149,7 @@ export async function getInstitutionDashboardData(query: Record<string, string |
 
   return {
     institution,
+    reviews: !reviews || reviews.error ? null : reviews.data as { overdue: number; endorsements: number; conflicts: number } | null,
     pages: { resourcePage, bookingPage, membershipPage, pageSize },
     pendingCount: pendingMemberships.count,
     membershipCounts:

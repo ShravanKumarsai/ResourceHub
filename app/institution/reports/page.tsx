@@ -106,13 +106,14 @@ export default async function Reports({ searchParams }: {
       <section className="surface-panel space-y-3 p-5">
         <h2 className="text-lg font-semibold">Notification delivery</h2>
         <p className="text-sm leading-6 text-ink-muted">Includes older jobs still queued. Accepted means the provider took the request.
-          Delivery receipts and bounces are unavailable. Confirm arrival in a test inbox.</p>
+          Email receipts require a configured provider webhook. A delivery receipt confirms mailbox acceptance. Check the student’s read status separately.</p>
         {!delivery.length && <p className="text-sm">No delivery jobs recorded for this period.</p>}
         {delivery.map(job => <div className="border-t border-line pt-3 text-sm leading-6" key={job.channel}>
           <h3 className="font-semibold capitalize">{job.channel}</h3>
           <p>{job.accepted} accepted · {job.failed} failed · {job.skipped} skipped · {job.queued} queued
             {job.queued > 0 && ' · ' + job.attempted + ' attempted · oldest ' + Math.ceil(job.oldest ?? 0) + ' min'}</p>
-          {(job.failed > 0 || job.delayed > 0) && <p role="status" className="text-status-rejected">
+          {job.channel === 'email' && <p>{job.delivered} delivered · {job.bounced} bounced · {job.complained} complaints</p>}
+          {(job.failed > 0 || job.delayed > 0 || job.bounced > 0 || job.complained > 0) && <p role="status" className="text-status-rejected">
             {job.delayed > 0 && job.delayed + ' waiting-list alerts delayed over two minutes. '}
             Review provider configuration and worker logs before retrying.</p>}
         </div>)}

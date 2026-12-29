@@ -110,6 +110,8 @@ export default async function AccountStatusPage({
         <h2 className="font-semibold">Applications and access</h2>
         <p className="text-sm text-ink-muted">Verify your enrollment, apply for visiting access, register a university or track existing requests.</p>
         <Link href="/access" className={buttonVariants()}>My applications</Link>
+        <Link href="/projects" className={buttonVariants({ variant: 'outline' })}>Research projects</Link>
+        <Link href="/reviews" className={buttonVariants({ variant: 'outline' })}>Department reviews</Link>
       </section>
 
       {membershipRecords.length > 0 ? (

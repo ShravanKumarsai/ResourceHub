@@ -265,13 +265,20 @@ export type Database = {
         Partial<{ user_id: string; endpoint: string; p256dh: string; auth: string; updated_at: string }>
       >
       notification_delivery_jobs: Table<
-        { id: string; notification_id: string; recipient_id: string; channel: string; status: string; attempts: number; next_attempt_at: string; locked_until: string | null; last_error: string | null; provider_message_id: string | null; created_at: string; delivered_at: string | null },
-        { id?: string; notification_id: string; recipient_id: string; channel: string; status?: string; attempts?: number; next_attempt_at?: string; locked_until?: string | null; last_error?: string | null; provider_message_id?: string | null; created_at?: string; delivered_at?: string | null },
-        Partial<{ status: string; attempts: number; next_attempt_at: string; locked_until: string | null; last_error: string | null; provider_message_id: string | null; delivered_at: string | null }>
+        { id: string; notification_id: string; recipient_id: string; channel: string; status: string; attempts: number; next_attempt_at: string; locked_until: string | null; last_error: string | null; provider_message_id: string | null; provider_event: string | null; provider_event_at: string | null; created_at: string; delivered_at: string | null },
+        { id?: string; notification_id: string; recipient_id: string; channel: string; status?: string; attempts?: number; next_attempt_at?: string; locked_until?: string | null; last_error?: string | null; provider_message_id?: string | null; provider_event?: string | null; provider_event_at?: string | null; created_at?: string; delivered_at?: string | null },
+        Partial<{ status: string; attempts: number; next_attempt_at: string; locked_until: string | null; last_error: string | null; provider_message_id: string | null; provider_event: string | null; provider_event_at: string | null; delivered_at: string | null }>
       >
     }
     Views: Record<string, never>
     Functions: {
+      booking_pilot: { Args: { p_action: string; p_data: Json }; Returns: Json }
+      research_hub: { Args: { p_action: string; p_data: Json }; Returns: Json }
+      lab_operations: { Args: { p_action: string; p_data: Json }; Returns: Json }
+      case_workflow: { Args: { p_action: string; p_data: Json }; Returns: Json }
+      pilot_admin: { Args: { p_action: string; p_data: Json }; Returns: Json }
+      scan_evidence: { Args: { p_action: string; p_data: Json }; Returns: Json }
+      case_expiry_reminders: { Args: Record<never, never>; Returns: number }
       campus_access: { Args: { p_action: string; p_data: Json }; Returns: Json }
       booking_workspace: { Args: {p_manager:boolean; p_status:string; p_period:string; p_search:string; p_after:Json}; Returns: Json }
       booking_choice_preview: { Args: {p_resource_id:string; p_starts:string[]; p_ends:string[]}; Returns: {slot:number;state:string;cleared:boolean;expiry:string|null;repair:boolean}[] }
@@ -282,6 +289,8 @@ export type Database = {
       delete_owned_resource: { Args: { p_resource_id: string }; Returns: string[] }
       training_tasks: { Args: { p_manager: boolean }; Returns: { resource_id: string; title: string; action_needed: string }[] }
       search_resource_catalogue: { Args: { filters: Json }; Returns: Json }
+      campus_review_counts: { Args: { p_campus: string }; Returns: Json }
+      catalogue_fit: { Args: { p_resource: string; p_day: string | null; p_from: string | null; p_until: string | null; p_minutes: number }; Returns: Json }
       catalogue_window: { Args: { p_resource: string; p_day: string; p_from: string | null; p_until: string | null; p_minutes: number }; Returns: Json }
       equipment_operations: { Args: { p_id: string; p_action?: string; p_payload?: Json }; Returns: Json }
       process_waiting_list_expiry: { Args: Record<PropertyKey, never>; Returns: number }

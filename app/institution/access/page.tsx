@@ -7,12 +7,12 @@ import { CampusProfile, Partnerships, RosterManagement } from '@/components/inst
 import { institutionDateTime } from '@/components/institution/ist'
 import { RouteLink as Link } from '@/components/ui/route-link'
 import { buttonVariants } from '@/components/ui/button'
-import { getDirectory } from '@/lib/resources/campus-queries'
-import { indiaDate } from '@/lib/format'
+import type { Directory } from '@/lib/resources/campus'
+import { redirect } from 'next/navigation'
 import { accessContext, adminData } from './context'
 import { selectCampus } from './actions'
 import { NativeSelect } from '@/components/ui/native-select'
-import { reviewStage } from './model'
+
 
 export const metadata: Metadata = { title: 'Institution access' }
 
@@ -40,7 +40,14 @@ export default async function AccessPage({ searchParams }: {
     <AccountSecurity canEnroll factors={[]} destination="/institution/access" />
   </div>
 
-  const [data, directory, query] = await Promise.all([adminData(context), getDirectory().catch(() => null), searchParams])
+  const query = await searchParams
+  const view = typeof query.view === 'string' && Object.hasOwn(sections, query.view) ? query.view as View : 'requests'
+  const page = Math.max(1, Math.min(1000000, Number.isSafeInteger(Number(query.page)) ? Number(query.page) : 1))
+  const [data, result] = await Promise.all([
+    adminData(context, view, page),
+    context.supabase.rpc('case_workflow', { p_action: 'directory', p_data: {} }),
+  ])
+  const directory = result.data as unknown as Directory | null
   const id = context.institution.id
   const campus = directory?.institutions.find(i => i.id === id)
   if (!data || !directory || !campus) return <div className="space-y-4">{back}
@@ -50,16 +57,9 @@ export default async function AccessPage({ searchParams }: {
   </div>
 
   const names = new Map(directory.institutions.map(i => [i.id, i.name]))
-  const view = typeof query.view === 'string' && Object.hasOwn(sections, query.view) ? query.view as View : 'requests'
-  const today = indiaDate()
-  const requests = data.applications.filter(a => reviewStage(a, id) === 'approve')
-  const visits = data.applications.filter(a => reviewStage(a, id) === 'endorse')
-  const grants = data.applications.filter(a => reviewStage(a, id) === 'revoke' && a.valid_until && a.valid_until >= today)
-  const queue = view === 'requests' ? requests : view === 'visits' ? visits : view === 'grants' ? grants : null
-  const count = queue?.length ?? (view === 'roster' ? data.roster.length : view === 'history' ? data.events.length : 0)
-  const pages = Math.ceil(count / size)
-  const page = Math.max(1, Math.min(pages, Number.isSafeInteger(Number(query.page)) ? Number(query.page) : 1))
-  const start = (page - 1) * size
+  const queue = ['requests', 'visits', 'grants'].includes(view) ? data.applications : null
+  const pages = Math.ceil(data.count / size)
+  if (page > Math.max(1, pages)) redirect(path(view, pages))
   const bookingCount = data.totals.reduce((sum, t) => sum + Number(t.count), 0)
 
   return <div className="min-w-0 space-y-5 wrap-anywhere">
@@ -77,9 +77,9 @@ export default async function AccessPage({ searchParams }: {
       <button type="submit" className={buttonVariants({ variant: 'outline' })}>Switch university</button>
     </form>}
     <OperationsSummary label="Access at a glance" items={[
-      { icon: Inbox, label: 'Applications', detail: 'Ready for review', value: requests.length, href: path('requests') },
-      { icon: Send, label: 'Endorsements', detail: 'Outgoing visits', value: visits.length, href: path('visits') },
-      { icon: BadgeCheck, label: 'Grants', detail: 'Current and upcoming', value: grants.length, href: path('grants') },
+      { icon: Inbox, label: 'Applications', detail: 'Ready for review', value: data.counts.requests, href: path('requests') },
+      { icon: Send, label: 'Endorsements', detail: 'Outgoing visits', value: data.counts.visits, href: path('visits') },
+      { icon: BadgeCheck, label: 'Grants', detail: 'Current and upcoming', value: data.counts.grants, href: path('grants') },
       { icon: BookOpenCheck, label: 'Bookings', detail: 'Usage by group', value: bookingCount, href: path('history') },
     ]} />
     {data.affected.length > 0 && <details className="rounded-xl border border-status-pending/30 bg-status-pending-bg p-4 text-sm">
@@ -99,7 +99,7 @@ export default async function AccessPage({ searchParams }: {
     </nav>
     {queue && <>
       <section>
-        <h2 className="text-xl font-semibold">{sections[view]} ({queue.length})</h2>
+        <h2 className="text-xl font-semibold">{sections[view]} ({data.count})</h2>
         <p className="mt-1 max-w-2xl text-sm leading-6 text-ink-muted">
           {view === 'visits' ? 'Verify each student’s current enrollment before sending their request to the host university.' :
             view === 'grants' ? 'Review approved enrollment and equipment access. Revoking a grant may affect future bookings.' :
@@ -108,12 +108,12 @@ export default async function AccessPage({ searchParams }: {
       </section>
       {!queue.length ? <p className="surface-panel p-5 text-sm text-ink-muted">
         {view === 'grants' ? 'No current or upcoming grants.' : 'No requests waiting for review.'}
-      </p> : <div className="space-y-3">{queue.slice(start, start + size).map(app =>
+      </p> : <div className="space-y-3">{queue.map(app =>
         <ApplicationReview key={app.id + app.status} app={app} campus={id} names={names} self={context.user.id} />)}
       </div>}
     </>}
-    {view === 'roster' && <RosterManagement campus={campus} rows={data.roster.slice(start, start + size)} />}
-    {view === 'partners' && <Partnerships campus={id} names={names} partnerships={data.partnerships} />}
+    {view === 'roster' && <RosterManagement campus={campus} rows={data.roster} />}
+    {view === 'partners' && <Partnerships campus={id} names={names} partnerships={data.partnerships} unavailable={data.busy} />}
     {view === 'profile' && <CampusProfile campus={campus} />}
     {view === 'history' && <>
       <section className="surface-panel space-y-3 p-4 text-sm">
@@ -125,11 +125,10 @@ export default async function AccessPage({ searchParams }: {
         <h2 className="text-lg font-semibold">Access history</h2>
         {!data.events.length && <p className="mt-2 text-sm text-ink-muted">No access changes yet.</p>}
         <ol className="mt-2 divide-y divide-line text-sm">
-          {data.events.slice(start, start + size).map((event, i) => {
-            const app = data.applications.find(a => a.id === event.application_id)
+          {data.events.map((event, i) => {
             return <li key={i} className="space-y-1 py-3">
               <p className="font-semibold capitalize">{event.action.replaceAll('_', ' ')}</p>
-              <p className="text-ink-muted">{institutionDateTime(event.created_at)}{app && ' · ' + app.email}</p>
+              <p className="text-ink-muted">{institutionDateTime(event.created_at)}{event.actor && ' · ' + event.actor}{event.email && ' · ' + event.email}</p>
               {event.note && <p>{event.note}</p>}
             </li>
           })}

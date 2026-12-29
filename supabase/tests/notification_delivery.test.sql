@@ -404,5 +404,20 @@ select is(
   'wait-list offer transitions create an in-app notification'
 );
 
+set local role service_role;
+update public.notification_delivery_jobs set provider_event='bounced', provider_event_at=now()
+ where channel='email' and provider_message_id='resend-message-id' and status='sent';
+update public.notification_delivery_jobs set provider_event='delivered', provider_event_at=now()-interval '1 minute'
+ where channel='email' and provider_message_id='resend-message-id'
+ and (provider_event_at is null or provider_event_at<now()-interval '1 minute');
+reset role;
+select is((select provider_event from public.notification_delivery_jobs where provider_message_id='resend-message-id'),
+  'bounced','Earlier delivery events cannot overwrite a recorded bounce');
+select throws_ok($$update public.notification_delivery_jobs set provider_event='delivered',provider_event_at=now()
+ where channel='push' and notification_id='00000000-0000-4000-8000-000000009706'$$,'23514',null,
+ 'Push provider acceptance cannot be reported as an email receipt');
+select ok(not has_column_privilege('authenticated','public.notification_delivery_jobs','provider_event','update'),
+  'Browser cannot forge provider events');
+
 select * from finish();
 rollback;

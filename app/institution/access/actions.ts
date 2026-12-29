@@ -26,19 +26,26 @@ export async function manageAccess(form: FormData) {
   switch (action) {
     case 'review': {
       if (!isUuid(id)) return stale
-      const app = (await adminData(context))?.applications.find(row => row.id === id)
+      const app = (await adminData(context, 'requests', 1, id))?.applications.find(row => row.id === id)
       if (!app || app.user_id === user.id) return stale
       const stage = reviewStage(app, institution.id)
-      if (!stage || (decision !== stage && (decision !== 'reject' || stage === 'revoke'))) return stale
+      if (!stage || (decision !== stage && (!['reject', 'correct'].includes(decision) || stage === 'revoke'))) return stale
       if (!form.has('confirmed')) return { error: 'Confirm your review before saving.' }
       const note = field('note')
-      if (note.length > 500 || (['reject', 'revoke'].includes(decision) && !note)) {
-        return { error: 'Include a reason of up to 500 characters for a rejection or revocation.' }
+      if (note.length > 500 || (['reject', 'revoke', 'correct'].includes(decision) && !note)) {
+        return { error: 'Include a reason of up to 500 characters for a correction, rejection or revocation.' }
       }
-      payload = { id, decision, note }
-      success = decision === 'endorse' ? 'Endorsed and sent to the host institution.' :
+      payload = { institution_id, id, decision, note }
+      success = decision === 'correct' ? 'Sent back for corrections.' :
+        decision === 'endorse' ? 'Endorsed and sent to the host institution.' :
         decision === 'revoke' ? 'Access revoked. Check the bookings requiring review.' :
         decision === 'approve' ? 'Access approved.' : 'Application rejected.'
+      break
+    }
+    case 'remove': {
+      if (!form.has('confirmed')) return { error: 'Confirm removing this student from the roster.' }
+      payload = { institution_id, email: field('email'), student_id: field('student_id') }
+      success = 'Roster entry removed. Review any active grants separately.'
       break
     }
     case 'roster': {
@@ -75,7 +82,7 @@ export async function manageAccess(form: FormData) {
     }
     case 'partnership': {
       if (!isUuid(id)) return stale
-      const partner = (await adminData(context))?.partnerships.find(row => row.id === id)
+      const partner = (await adminData(context, 'partners', 1, id))?.partnerships.find(row => row.id === id)
       if (!partner || !form.has('confirmed')) return stale
       if (decision === 'revoke') {
         if (partner.status !== 'active') return stale
@@ -87,7 +94,10 @@ export async function manageAccess(form: FormData) {
     default: return { error: 'Choose a valid action.' }
   }
 
-  const { error } = await supabase.rpc('campus_access', { p_action: action, p_data: payload })
+  const correction = action === 'review' && decision === 'correct'
+  const { error } = await supabase.rpc(correction || action === 'remove' ? 'case_workflow' : 'campus_access', {
+    p_action: correction ? 'correct' : action, p_data: payload,
+  })
   if (error?.code === '42501') return { error: 'Verify your administrator access and authenticator, then try again.' }
   if (error?.code === '23505') return { error: 'A matching record already exists. Check the details.' }
   if (error) return { error: 'Could not save changes. Check the details and current status before trying again.' }

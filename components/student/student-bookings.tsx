@@ -1,6 +1,7 @@
 'use client'
 
 import { RouteLink as Link } from '@/components/ui/route-link'
+import { accessHref } from '@/lib/auth/intent'
 import { BookingChange, moveLink, repairChoices } from './booking-change'
 import { createClient } from '@/lib/supabase/client'
 import { Textarea } from '@/components/ui/textarea'
@@ -17,7 +18,7 @@ import { EmptyState, PageHeader, SectionCard } from '@/components/page-header'
 import { ConfirmAction } from '@/components/app/confirm-action'
 import { buttonVariants, Button } from '@/components/ui/button'
 import { NativeSelect } from '@/components/ui/native-select'
-import { BOOKING_STATUS_LABEL, formatDate, indiaDate, indiaTime } from '@/lib/format'
+import { BOOKING_STATUS_LABEL, formatDate, formatDateTime, indiaDate, indiaTime } from '@/lib/format'
 import type { Booking, BookingStatus } from '@/lib/types'
 
 const moveReasons: Record<string, string> = {
@@ -173,10 +174,21 @@ export function StudentBookings({ initial }: { initial: QueuePage | null }) {
               const disrupted = active && !!b.disruptedAt && !moving && !replacement
               const preferences = disrupted ? repairChoices(b) : []
               const preference = preferences.find(c => c.timestamp > now)
-              const action = !paused && time && handoverAction(b.status, time.start, time.end, now)
+              const action = !paused && !b.accessReview && time && handoverAction(b.status, time.start, time.end, now)
               const cancellable = active && !replacement && (moving || disrupted || (time && Date.parse(time.start) > now))
               return (
                 <>
+                  {b.accessReview && <div className="grid w-full gap-2 rounded-lg bg-status-pending-bg p-3 text-sm">
+                    <strong>Access changed · Checkout paused</strong>
+                    <p>{b.accessReview.owner} manages this booking. Resolve access by {formatDateTime(b.accessReview.deadline)}.</p>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <Link className={buttonVariants({ variant: 'outline', size: 'sm' })} href={accessHref('/access', {
+                        kind: b.accessKind ?? 'student', institution: b.accessReview.institution, resource: b.resourceId,
+                      })}>Renew access</Link>
+                      {cancellable && !moving && !disrupted &&
+                        <Button size="sm" onClick={() => setChange({ booking: b, mode: 'resource' })}>Find alternatives</Button>}
+                    </div>
+                  </div>}
                   {paused && <p className="flex max-w-xs items-center gap-2 rounded-lg bg-status-maintenance-bg px-3 py-2 text-sm font-medium text-status-maintenance"><Wrench className="size-4 shrink-0" aria-hidden />Under maintenance · Checkout paused</p>}
                   {replacement && <p className="max-w-xs text-sm text-status-pending">Waiting for approval of {replacement}. Your original booking stays in place. Checking out the original withdraws the change.</p>}
                   {moving && <p className="max-w-xs text-sm">Replacement request · Your original booking stays until approval.</p>}

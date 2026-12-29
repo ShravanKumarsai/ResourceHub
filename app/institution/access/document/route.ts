@@ -7,8 +7,14 @@ export async function GET(request: Request) {
   const id = new URL(request.url).searchParams.get('application')
   const context = await accessContext()
   if (!context || !isUuid(id)) return unavailable()
-  const app = (await adminData(context))?.applications.find(entry => entry.id === id)
+  const app = (await adminData(context, 'requests', 1, id))?.applications.find(entry => entry.id === id)
   if (!app?.document_path?.startsWith(app.user_id + '/')) return unavailable()
+  const permission = await context.supabase.rpc('pilot_admin', {
+    p_action: 'document', p_data: { campus: context.institution.id, id },
+  })
+  if (permission.error || permission.data !== true) {
+    return new Response('Evidence is awaiting a safety check or cannot be released. Return to the application and try again later.', {status: 423, headers})
+  }
   const { data, error } = await context.supabase.storage.from('access-evidence')
     .createSignedUrl(app.document_path, 60, { download: 'application-evidence.pdf' })
   if (error || !data?.signedUrl) return unavailable()

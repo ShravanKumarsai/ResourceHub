@@ -1,5 +1,6 @@
 'use client'
 
+import { MonthSchedule } from '@/components/resource/month-schedule'
 import { createContext, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { ArrowLeft, ArrowRight, CalendarDays, RefreshCw, CalendarCheck, PlusCircle, Wrench, Clock3, LockKeyhole, TicketCheck } from 'lucide-react'
 import { Button } from '@/components/ui/button'
@@ -112,6 +113,7 @@ export function WeekSchedule({ resource, unavailable, initialWeek, maxHours }: {
           ? 'Select an open window, then set your end time.'
           : 'Times may change before you book.'}
       </p>
+      {today && <MonthSchedule first={first} today={today} limit={limit} resource={resource} select={setStart} revision={revision} refresh={refresh} />}
       <div className="mt-4 mb-2 flex min-w-0 items-center gap-1.5">
         <Button variant="outline" size="icon" aria-label="Previous week" disabled={!first || first <= today}
           onClick={() => setStart(previous <= today ? '' : previous)}><ArrowLeft /></Button>

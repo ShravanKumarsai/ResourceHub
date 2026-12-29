@@ -57,7 +57,15 @@ export interface CampusResource {
 
 export type Pricing = Pick<ResourcePolicy, 'mode' | 'department' | 'visitor_rate' | 'partner_rate'>
 
+export type BookingTerms = {
+  kind: AccessKind
+  hourly_rate: number
+  project: string | null
+}
+export type AccessWindow = BookingTerms & { valid_from: string | null; valid_until: string | null }
+
 export interface Quote extends Pricing {
+  windows?: AccessWindow[]
   allowed: boolean
   hourly_rate: number
   kind: AccessKind | null
@@ -118,4 +126,27 @@ export function withinAccessDates(session: { start: string; end: string }, quote
   const starts = quote.valid_from ? Date.parse(quote.valid_from + 'T00:00:00+05:30') : -Infinity
   const expires = quote.valid_until ? Date.parse(quote.valid_until + 'T00:00:00+05:30') + 86400000 : Infinity
   return Date.parse(session.start) >= starts && Date.parse(session.end) <= expires
+}
+
+// The server orders overlapping approvals by precedence. The same one grant
+// must cover the whole session, even when two periods are consecutive.
+export function accessWindows(quote: Quote): AccessWindow[] {
+  if (!quote.allowed || !quote.kind) return []
+  return quote.windows ?? [{ ...quote, kind: quote.kind, project: null }]
+}
+
+export function sessionTerms(windows: AccessWindow[], session: { start: string; end: string }): BookingTerms | null {
+  const grant = windows.find(window => withinAccessDates(session, window))
+  return grant && { kind: grant.kind, hourly_rate: grant.hourly_rate, project: grant.project } || null
+}
+
+export function slotGuidance(item: { repair: boolean; state: string }) {
+  if (item.repair) return 'Under maintenance. Choose another resource or wait for repairs.'
+  switch (item.state) {
+    case 'Expired': return 'This time has passed. Select a future session.'
+    case 'Outside hours': return 'Outside opening hours. Choose an open time on the schedule.'
+    case 'Servicing': return 'Scheduled maintenance. Choose a time outside the service window.'
+    case 'Occupied': return 'Reserved or held. Select a free time or join the waiting list if offered.'
+    default: return item.state
+  }
 }

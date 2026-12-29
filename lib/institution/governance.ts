@@ -6,6 +6,9 @@ import type { Observation } from './report'
 type Delivery = {
   channel: 'email' | 'push'
   accepted: number
+  delivered: number
+  bounced: number
+  complained: number
   failed: number
   skipped: number
   queued: number
