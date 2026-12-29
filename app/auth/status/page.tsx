@@ -83,7 +83,7 @@ export default async function AccountStatusPage({
         : params.setup_error === 'institution'
           ? 'The selected institution is no longer active. Choose an active institution below.'
           : params.setup_error === 'request_role'
-            ? 'Choose whether you are applying as a Student / Researcher or Equipment manager.'
+            ? 'Choose an application type below.'
           : null
 
   return (
@@ -106,10 +106,16 @@ export default async function AccountStatusPage({
         </p>
       ) : null}
 
+      <section className="mt-5 space-y-2 rounded-xl border border-line p-4">
+        <h2 className="font-semibold">Applications and access</h2>
+        <p className="text-sm text-ink-muted">Verify your enrollment, apply for visiting access, register a university or track existing requests.</p>
+        <Link href="/access" className={buttonVariants()}>My applications</Link>
+      </section>
+
       {membershipRecords.length > 0 ? (
         <section className="mt-6 space-y-3" aria-labelledby="membership-heading">
           <h2 id="membership-heading" className="text-base font-semibold">
-            Institution membership
+            Workspace membership
           </h2>
           <ul className="divide-line divide-y rounded-lg border">
             {membershipRecords.map((membership) => {
@@ -119,13 +125,13 @@ export default async function AccountStatusPage({
                   ? 'Equipment manager'
                   : role.role === 'institution_admin'
                     ? 'Institution Administrator'
-                    : 'Student / Researcher',
+                    : role.role === 'visitor' ? 'Visiting access' : 'Student',
               )
               const requestedRoleName =
                 membership.requested_role === 'resource_owner'
                   ? 'Equipment manager'
                   : membership.requested_role === 'student'
-                    ? 'Student / Researcher'
+                    ? 'Student'
                     : null
 
               return (
@@ -152,6 +158,11 @@ export default async function AccountStatusPage({
                       ? ` · Reviewed ${new Date(membership.reviewed_at).toLocaleString('en-GB', { timeZone: 'Asia/Kolkata' })} IST`
                       : ''}
                   </p>
+                  {membership.status === 'active' && membership.institution_membership_roles.some(
+                    ({ role }) => role === 'student' || role === 'visitor',
+                  ) && <p className="mt-2 text-sm text-ink-muted">
+                    Workspace access includes booking history and returns. Check <Link className="text-link underline" href="/access">My applications</Link> for equipment permissions and expiry dates.
+                  </p>}
                   {campus && membership.status !== 'active' && <p className="mt-2 text-sm">
                     {membership.status === 'pending' && campus.review_days && 'Expected review within ' + campus.review_days + ' days. '}
                     {campus.support_email && <a className="font-medium text-teal underline" href={'mailto:' + campus.support_email}>Contact campus support</a>}
@@ -166,10 +177,10 @@ export default async function AccountStatusPage({
                         </Link>
                       ) : null}
                       {membership.institution_membership_roles.some(
-                        (role) => role.role === 'student',
+                        (role) => role.role === 'student' || role.role === 'visitor',
                       ) ? (
                         <Link href={studentHref(!intent?.campus || intent.campus === membership.institution_id ? intent : undefined)} className={buttonVariants({ size: 'sm' })}>
-                          Student workspace
+                          Booking workspace
                         </Link>
                       ) : null}
                       {membership.institution_membership_roles.some(
@@ -204,13 +215,13 @@ export default async function AccountStatusPage({
           Your profile is unavailable. Contact a ResourceHub administrator.
         </p>
       ) : options.length ? (
-        <section className="mt-6 space-y-3 rounded-lg bg-surface p-4">
-          <h2 className="font-semibold">Request institution membership</h2>
+        <details className="mt-6 space-y-3 rounded-lg bg-surface p-4">
+          <summary className="cursor-pointer font-semibold">Apply to manage equipment</summary>
           <p className="text-ink-muted text-sm leading-6">
             An administrator at the institution will review your request.
           </p>
           <MembershipRequestForm key={options[0].id} institutions={options} />
-        </section>
+        </details>
       ) : !membershipRecords.length ? (
         <p role="status" className="text-ink-muted mt-6 text-sm">
           No institutions are currently accepting membership requests.

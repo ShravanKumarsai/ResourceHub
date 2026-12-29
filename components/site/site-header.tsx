@@ -18,6 +18,7 @@ import { cn } from '@/lib/utils'
 
 const NAV = [
   { href: '/explore', label: 'Explore' },
+  { href: '/universities', label: 'Universities' },
   { href: '/#how-it-works', label: 'How it works' },
   { href: '/#institutions', label: 'For institutions' },
   { href: '/lite', label: 'Low data' },
@@ -39,7 +40,7 @@ export function SiteHeader() {
       <div className="container-page flex h-16 lg:h-[72px] items-center justify-between gap-2">
         <BrandLogo light className="min-h-11" />
 
-        <nav aria-label="Primary" className="ml-8 hidden xl:ml-16 items-center gap-2 lg:flex">
+        <nav aria-label="Primary" className="hidden items-center gap-0 lg:flex xl:ml-12 xl:gap-2">
           {NAV.map((item) => {
             const active = item.href === pathname
             const { Anchor, href } = destination(pathname, item.href)
@@ -49,7 +50,7 @@ export function SiteHeader() {
                 href={href}
                 aria-current={active ? 'page' : undefined}
                 className={cn(
-                  'inline-flex items-center gap-1.5 rounded-lg px-3 py-3 text-sm font-medium transition-colors',
+                  'inline-flex items-center gap-1.5 whitespace-nowrap rounded-lg px-2 py-3 text-sm font-medium transition-colors xl:px-3',
                   active ? 'bg-white/10 text-emphasis' : 'text-white/90 hover:text-white hover:bg-white/10',
                 )}
               >

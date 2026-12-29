@@ -6,18 +6,20 @@ import { ArrowRight, Eye, EyeOff } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { ProgressButton } from '@/components/app/action-progress'
 import { Input } from '@/components/ui/input'
-import { authHref, saveIntent, type BookingIntent } from '@/lib/auth/intent'
+import { accessHref, type AccessIntent, authHref, saveIntent, type BookingIntent } from '@/lib/auth/intent'
 import type { WorkspaceId } from '@/lib/auth/access'
 import { createClient } from '@/lib/supabase/client'
 
 export function LoginForm({
   initialWorkspace,
+  application,
   intent,
   verificationFailed,
   configured,
   google,
   microsoft,
 }: {
+  application?: AccessIntent
   initialWorkspace?: WorkspaceId
   intent?: BookingIntent
   verificationFailed: boolean
@@ -60,6 +62,7 @@ export function LoginForm({
       })
       if (error || !data.url) throw error
       saveIntent(intent)
+      document.cookie = `rh_oauth_access=${application ? encodeURIComponent(new URLSearchParams(application).toString()) : ''}; Path=/auth/callback; Max-Age=${application ? 600 : 0}; SameSite=Lax${location.protocol === 'https:' ? '; Secure' : ''}`
       document.cookie = `rh_oauth_resource=${resource ?? ''}; Path=/auth/callback; Max-Age=${resource ? 600 : 0}; SameSite=Lax${location.protocol === 'https:' ? '; Secure' : ''}`
       window.location.assign(data.url)
     } catch {
@@ -110,7 +113,7 @@ export function LoginForm({
       if (initialWorkspace) params.set('workspace', initialWorkspace)
       if (resource) params.set('resource', resource)
       // Discard prefetched data from the previous session before entering a workspace.
-      window.location.replace(params.size ? `/auth/workspace?${params}` : '/auth/workspace')
+      window.location.replace(application ? accessHref('/access', application) : params.size ? `/auth/workspace?${params}` : '/auth/workspace')
     } catch {
       setError('Could not reach the authentication service. Please try again.')
     } finally {
@@ -123,6 +126,7 @@ export function LoginForm({
       <h1 key={recovering ? 'recovery' : 'login'} className="text-[30px] leading-tight font-semibold motion-safe:animate-in motion-safe:fade-in motion-safe:slide-in-from-bottom-1 motion-safe:duration-200 sm:text-[36px]">
         {recovering ? 'Reset your password' : 'Log in to ResourceHub'}
       </h1>
+      {application && !recovering && <p className="mt-2 text-sm text-ink-muted">Sign in to continue your application. New here? <Link className="font-medium text-link underline" href={accessHref('/register', application)}>Create an account</Link></p>}
       {recovering && !sent ? (
         <p className="mt-2 text-sm leading-6 text-ink-muted">
           Enter your account email to request a password reset link.
@@ -212,7 +216,7 @@ export function LoginForm({
             Back to login
           </button>
         ) : (
-          <>New to ResourceHub? <Link href={authHref('/register', intent)} className="inline-flex min-h-11 items-center font-semibold text-link underline-offset-4 hover:underline">Create an account</Link></>
+          <>New to ResourceHub? <Link href={application ? accessHref('/register', application) : authHref('/register', intent)} className="inline-flex min-h-11 items-center font-semibold text-link underline-offset-4 hover:underline">Create an account</Link></>
         )}
       </p>
     </div>

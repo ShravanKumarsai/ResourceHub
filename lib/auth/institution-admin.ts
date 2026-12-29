@@ -1,4 +1,5 @@
 import 'server-only'
+import { cookies } from 'next/headers'
 import { cache } from 'react'
 import { redirect } from 'next/navigation'
 import { requireAuthenticatedUser } from '@/lib/auth/server'
@@ -20,16 +21,18 @@ export const requireInstitutionAdmin = cache(async () => {
     redirect('/auth/status?institution_access=denied')
   }
 
-  const { data: institution, error: institutionError } = await supabase
+  const { data: campuses, error: institutionError } = await supabase
     .from('institutions')
     .select('id, name, slug, is_active, staff_mfa_required, support_email, review_days')
     .in('id', institutionIds)
     .eq('is_active', true)
     .order('id', { ascending: true })
-    .limit(1)
-    .maybeSingle()
+
 
   if (institutionError) throw institutionError
+  // A preference can only select an existing active grant for the current session.
+  const preferred = (await cookies()).get('rh_admin_campus')?.value
+  const institution = campuses?.find(item => preferred === user.id + ':' + item.id) ?? campuses?.[0]
   if (!institution) {
     redirect('/auth/status?institution_access=denied')
   }
@@ -37,5 +40,5 @@ export const requireInstitutionAdmin = cache(async () => {
   if (institution.staff_mfa_required && !user.factors?.some(f => f.factor_type === 'totp' && f.status === 'verified')) {
     redirect('/auth/enroll?workspace=institution_admin')
   }
-  return { supabase, user, institution }
+  return { supabase, user, institution, campuses: campuses ?? [] }
 })

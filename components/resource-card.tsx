@@ -76,8 +76,8 @@ export function ResourceCard({
             'Exceeds the maximum session length' : opening?.kind==='none' ?
             'No matching opening. Check the schedule for waiting list options.' :
             opening ? <><p>{opening.kind==='match'?'Matches':'Nearby'} · {opening.start}–{opening.end} IST</p>
-            <p>{formatINR(resource.hourlyRate*minutes/60)} total · Rechecked when booking</p></> :
-            'Sign in with an active campus membership to check this date.'}
+            <p>{formatINR(resource.hourlyRate*minutes/60)} base estimate · Check your rate before booking</p></> :
+            'Sign in with approved access to check this date.'}
         </div>}
         {wide && <p className="line-clamp-2 text-sm leading-6 text-ink-muted">{resource.description}</p>}
         {(resource.training.length > 0 || resource.highlights.length > 0) && <ul className="flex flex-wrap gap-1.5">
@@ -91,7 +91,7 @@ export function ResourceCard({
           ))}
         </ul>}
         <div className="border-line-muted mt-auto flex flex-wrap items-center justify-between gap-2 border-t pt-3 text-[13px]">
-          <span className="text-ink font-medium">{formatPrice(resource.hourlyRate)}</span>
+          <span className="text-ink font-medium">Base · {formatPrice(resource.hourlyRate)}</span>
           <span className="text-ink-muted">{resource.approval}</span>
           {wide && <span className="inline-flex min-h-11 items-center gap-2 rounded-lg bg-teal-soft px-3 font-semibold text-teal transition-colors group-hover:bg-teal group-hover:text-white group-active:bg-teal group-active:text-white">View times <ArrowUpRight size={16} aria-hidden /></span>}
         </div>

@@ -77,10 +77,14 @@ export function InstitutionDashboard({
               Review membership requests, bookings and equipment across your institution.
             </p>
           </div>
-          <Link href="/institution/reports" prefetch={false}
-            className={buttonVariants()}>
-            View reports <ArrowRight size={16} aria-hidden />
-          </Link>
+          <div className="flex flex-wrap gap-2">
+            <Link href="/institution/access" className={buttonVariants()}>
+              <ShieldCheck size={16} aria-hidden /> Review access
+            </Link>
+            <Link href="/institution/reports" className={buttonVariants({ variant: 'outline' })}>
+              View reports <ArrowRight size={16} aria-hidden />
+            </Link>
+          </div>
         </div>
 
         {!hasCampusName(institution.name) && (
@@ -159,6 +163,11 @@ export function InstitutionDashboard({
                 <UsersRound className="size-5" aria-hidden="true" />
               </span>
             </div>
+            <p className="text-sm leading-6 text-ink-muted">
+              <Link href="/institution/access" className="font-semibold text-link underline underline-offset-4">
+                Review student and research applications
+              </Link> to verify enrollment, endorse visits and manage temporary access.
+            </p>
             <div className="mt-5 space-y-4">
               {pages.membershipPage > 1 && pendingApplicants?.length === 0 ? (
                 <p className="text-ink-muted text-sm">No requests remain on this page.</p>

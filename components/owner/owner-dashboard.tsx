@@ -2,7 +2,7 @@ import { OperationsSummary } from '@/components/dashboard/operations-summary'
 import { BookingStatusBadge } from '@/components/status-badge'
 import { PENDING_REVIEW } from '@/lib/handover'
 import { RouteLink as Link } from '@/components/ui/route-link'
-import { AlertTriangle, ArrowRight, CalendarClock, ClipboardList, Layers, ShieldAlert, Wrench } from 'lucide-react'
+import { AlertTriangle, ArrowRight, CalendarClock, ClipboardList, Layers, Settings2, ShieldAlert, Wrench } from 'lucide-react'
 import { formatDate, indiaDate, INDIA_ZONE } from '@/lib/format'
 import { dayAfter } from '@/lib/resources/schedule'
 import { getProfileName } from '@/lib/auth/identity'
@@ -100,7 +100,10 @@ export async function OwnerDashboard() {
       <PageHeader
         title={`Welcome back, ${profileName}`}
         description="Review requests and today’s sessions in India Standard Time."
-        actions={<Link href="/owner/resources/new" className={buttonVariants()}><ClipboardList aria-hidden /> Add resource</Link>}
+        actions={<>
+          <Link href="/owner/access" className={buttonVariants({ variant: 'outline' })}><Settings2 aria-hidden />Access & pricing</Link>
+          <Link href="/owner/resources/new" className={buttonVariants()}><ClipboardList aria-hidden /> Add resource</Link>
+        </>}
       />
 
       <OperationsSummary label="Resource manager overview" items={[

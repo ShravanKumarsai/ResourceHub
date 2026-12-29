@@ -362,13 +362,16 @@ export function AppShell({
   )
 }
 
+// Group related destinations by route, independent of sidebar section order.
+const studentDestinations = NAV.student.flatMap(group => group.items)
+const studentTabs = [
+  ['/student/bookings', '/student/handover', '/student/incidents'],
+  ['/student/profile', '/student/activity'],
+].map(routes => studentDestinations.filter(item => routes.includes(item.href)))
+
 function StudentSubnav() {
   const pathname = usePathname()
-  const [workspace, shortcuts] = NAV.student
-  const tabs = [
-    [workspace.items[2], shortcuts.items[0], shortcuts.items[1]],
-    [workspace.items[4], shortcuts.items[2]],
-  ].find(group => group.some(item => item.href === pathname))
+  const tabs = studentTabs.find(group => group.some(item => item.href === pathname))
   if (!tabs) return null
   return (
     <nav aria-label="Related pages" className="mb-5 flex flex-wrap gap-1 border-b border-line pb-2">

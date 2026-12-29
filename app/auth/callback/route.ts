@@ -1,4 +1,5 @@
 import { NextResponse, type NextRequest } from 'next/server'
+import { accessHref, accessIntent } from '@/lib/auth/intent'
 import { withResource } from '@/lib/auth/access'
 import { completeRegistration } from '@/lib/auth/registration'
 import { getOptionalSupabaseConfig } from '@/lib/supabase/config'
@@ -37,7 +38,9 @@ export async function GET(request: NextRequest) {
     if (recovery) return redirectTo('/reset-password')
     if (data.session?.provider_token || ['google', 'azure'].includes(data.user.app_metadata.provider ?? '')) {
       const resource = request.cookies.get('rh_oauth_resource')?.value
-      const response = redirectTo(withResource('/auth/workspace', resource))
+      const draft = accessIntent(Object.fromEntries(new URLSearchParams(request.cookies.get('rh_oauth_access')?.value)))
+      const response = redirectTo(draft ? accessHref('/access', draft) : withResource('/auth/workspace', resource))
+      response.cookies.set('rh_oauth_access', '', { path: '/auth/callback', maxAge: 0 })
       response.cookies.set('rh_oauth_resource', '', { path: '/auth/callback', maxAge: 0 })
       return response
     }

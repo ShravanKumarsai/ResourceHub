@@ -21,7 +21,7 @@ export interface PendingApplicant {
 }
 
 function roleLabel(role: string | null) {
-  if (role === 'student') return 'Student / Researcher'
+  if (role === 'student') return 'Student (legacy campus membership)'
   if (role === 'resource_owner') return 'Resource Manager'
   return null
 }
@@ -95,7 +95,7 @@ function ApplicantReviewCard({ applicant }: { applicant: PendingApplicant }) {
               <option value="" disabled>
                 Select a role
               </option>
-              <option value="student">Student / Researcher</option>
+              <option value="student">Student (legacy campus membership)</option>
               <option value="resource_owner">Resource Manager</option>
             </select>
           </div>

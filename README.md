@@ -131,3 +131,7 @@ untracked `.env.local`; never commit them. Configure browser push only over
 HTTPS and verify delivery in a non-production environment first.
 
 See the [security and rollout notes](docs/SECURITY_REVIEW.md) and [product review](docs/PRODUCT_REVIEW.md). Run `pnpm test` with Node 24.
+
+## University network
+
+See [institutional access operations](supabase/operations/institutional-access.md) for first-administrator verification, enrollment, visiting student endorsements, research applications, equipment permissions and pricing.

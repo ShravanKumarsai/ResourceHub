@@ -14,7 +14,7 @@ const properties: [string, (r: Resource) => string][] = [
   ['Institution', r => r.institution],
   ['Location', r => r.location],
   ['Operating status', r => r.underRepair ? 'Under maintenance' : REQUEST_STATUS[r.availability]],
-  ['Cost', r => formatPrice(r.hourlyRate)],
+  ['Base price', r => formatPrice(r.hourlyRate)],
   ['Approval', r => r.approval],
   ['Maximum session', r => r.maxDurationHours + ' h'],
   ['Training', r => r.training.join(' · ')],
@@ -70,7 +70,7 @@ export function ComparisonTable({ items, basePath = '/resources',filters,opening
       const o = openings?.[r.id]
       return !o ? 'Check schedule' : o.kind==='none' ? 'No opening' : (o.kind==='nearby'?'Nearby · ':'')+o.start+'–'+o.end+' IST'
     }],
-    ['Total · '+filters.minutes+' min',r=>filters.minutes>r.maxDurationHours*60?'Exceeds limit':formatINR(r.hourlyRate*filters.minutes/60)],
+    ['Base estimate · '+filters.minutes+' min',r=>filters.minutes>r.maxDurationHours*60?'Exceeds limit':formatINR(r.hourlyRate*filters.minutes/60)],
   )
   return (
     <div tabIndex={0} role="region" aria-label="Equipment comparison" className="overflow-auto rounded-lg border">

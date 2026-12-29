@@ -15,7 +15,8 @@ const COLUMNS = [
   {
     title: 'Institutions',
     links: [
-      { href: '/#institutions', label: 'List your resources' },
+      { href: '/universities', label: 'University directory' },
+      { href: '/access?kind=institution', label: 'Register your institution' },
       { href: '/#institutions', label: 'Approvals and safety' },
       { href: '/institution/login', label: 'Administrator login' },
     ],

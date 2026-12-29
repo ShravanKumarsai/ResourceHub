@@ -1,7 +1,7 @@
 begin;
 
 create extension if not exists pgtap with schema extensions;
-select plan(35);
+select plan(36);
 
 insert into auth.users (
   id, aud, role, email, encrypted_password, email_confirmed_at,
@@ -215,7 +215,7 @@ select throws_ok(
   'new row violates row-level security policy for table "institution_memberships"',
   'A membership request without a requested role is rejected'
 );
-select lives_ok(
+select throws_ok(
   $$insert into public.institution_memberships (
       institution_id, user_id, requested_role
     )
@@ -224,7 +224,20 @@ select lives_ok(
       '00000000-0000-4000-8000-000000000805',
       'student'
     )$$,
-  'An authenticated user can request a supported role without receiving it'
+  '42501',
+  'new row violates row-level security policy for table "institution_memberships"',
+  'Student requests must use the enrollment application'
+);
+select lives_ok(
+  $$insert into public.institution_memberships (
+      institution_id, user_id, requested_role
+    )
+    values (
+      '00000000-0000-4000-8000-000000000811',
+      '00000000-0000-4000-8000-000000000805',
+      'resource_owner'
+    )$$,
+  'An authenticated user can request the equipment manager role without receiving it'
 );
 select is(
   (select status from public.institution_memberships

@@ -16,7 +16,8 @@ export interface InstitutionMembershipDirectoryEntry {
 }
 
 function roleLabel(role: string) {
-  if (role === 'student') return 'Student / Researcher'
+  if (role === 'student') return 'Student'
+  if (role === 'visitor') return 'Visiting student or researcher'
   if (role === 'resource_owner') return 'Resource Manager'
   if (role === 'institution_admin') return 'Institution Administrator'
   return role
@@ -58,8 +59,11 @@ export function MembershipDirectory({
         </div>
         <p className="text-ink-muted mt-4 max-w-2xl text-sm leading-6">
           Membership details are available only to active administrators of this institution.
-          Keep contact details private when reviewing requests.
+          Keep contact details private. A workspace role can remain active for returns and history after booking access ends. Check granted access for current permissions.
         </p>
+        <Link href="/institution/access" className="inline-flex min-h-11 items-center text-sm font-semibold text-link hover:underline">
+          Review applications and manage access
+        </Link>
       </header>
 
       {loadError || entries === null ? (

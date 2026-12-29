@@ -272,6 +272,7 @@ export type Database = {
     }
     Views: Record<string, never>
     Functions: {
+      campus_access: { Args: { p_action: string; p_data: Json }; Returns: Json }
       booking_workspace: { Args: {p_manager:boolean; p_status:string; p_period:string; p_search:string; p_after:Json}; Returns: Json }
       booking_choice_preview: { Args: {p_resource_id:string; p_starts:string[]; p_ends:string[]}; Returns: {slot:number;state:string;cleared:boolean;expiry:string|null;repair:boolean}[] }
       cancel_weekly_remaining: { Args: {p_series:string}; Returns:number }

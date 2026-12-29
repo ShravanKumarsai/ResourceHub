@@ -80,6 +80,8 @@ insert into reviewed values
 
 -- RLS predicates. Resolve session membership, ownership and evidence visibility without exposing raw rows.
 insert into reviewed values
+  ('resourcehub_private.access_file(text, boolean)','authenticated'),
+  ('resourcehub_private.campus_access(text, jsonb)','anon,authenticated'),
   ('resourcehub_private.can_clear_upload(uuid)','authenticated'),
   ('resourcehub_private.can_inspect_handover_evidence(text)','authenticated'),
   ('resourcehub_private.has_active_resource_role(uuid, text)','authenticated'),
