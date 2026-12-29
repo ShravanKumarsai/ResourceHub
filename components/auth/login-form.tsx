@@ -55,6 +55,7 @@ export function LoginForm({
       const email = emailInput.current?.value.trim() ?? ''
       if (provider === 'sso' && (!email.includes('@') || !emailInput.current?.reportValidity())) {
         setError('Enter your university email address first.')
+        setPending(false)
         emailInput.current?.focus()
         return
       }
@@ -66,13 +67,13 @@ export function LoginForm({
             options: { redirectTo, skipBrowserRedirect: true },
           })
         : await createClient().auth.signInWithOAuth({
-        provider,
-        options: {
-          redirectTo: new URL('/auth/callback', window.location.origin).href,
-          scopes: provider === 'azure' ? 'email' : undefined,
-          skipBrowserRedirect: true,
-        },
-      })
+            provider,
+            options: {
+              redirectTo,
+              scopes: provider === 'azure' ? 'email' : undefined,
+              skipBrowserRedirect: true,
+            },
+          })
       if (error || !data?.url) throw error
       saveIntent(intent)
       document.cookie = `rh_oauth_access=${application ? encodeURIComponent(new URLSearchParams(application).toString()) : ''}; Path=/auth/callback; Max-Age=${application ? 600 : 0}; SameSite=Lax${location.protocol === 'https:' ? '; Secure' : ''}`

@@ -24,14 +24,22 @@ export function validOrcid(id: string) {
   return digits[15] === (check === 10 ? 'X' : String(check))
 }
 
+const localTime = new Intl.DateTimeFormat('sv-SE', {
+  timeZone: 'Asia/Kolkata', year: 'numeric', month: '2-digit', day: '2-digit',
+  hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23',
+})
+function inIndia(value: string) {
+  return value ? localTime.format(new Date(value)) : ''
+}
+
 // Quote every cell and prevent untrusted labels being evaluated in spreadsheet tools.
 export function statement(p: Project) {
   const rows = [
     ['Project',p.name,'Planning statement only','INR'],
-    ['Session ID','Instrument','Start UTC','End UTC','Status','Rate','Planned','Usage'],
-    ...p.sessions.map(s=>[s.id,s.name,s.starts_at,s.ends_at,s.status,s.rate,s.planned,s.actual]),
-    ['Adjustment ID','Label','Recorded','Amount'],
-    ...p.costs.map(c=>[c.id,c.label,c.created_at,c.amount]),
+    ['Session ID','Instrument','Start IST','End IST','Status','Rate','Planned','Usage'],
+    ...p.sessions.map(s=>[s.id,s.name,inIndia(s.starts_at),inIndia(s.ends_at),s.status,s.rate,s.planned,s.actual]),
+    ['Adjustment ID','Label','Recorded IST','Amount'],
+    ...p.costs.map(c=>[c.id,c.label,inIndia(c.created_at),c.amount]),
     ['Budget','Planned','Usage','Adjustments','Available','Unpriced items'],
     [p.budget,p.planned,p.actual,p.adjustments,balance(p),p.unpriced],
   ]
