@@ -1,3 +1,5 @@
+import { ApplyLinks, PolicySummary } from './campus-policy'
+import type { Quote } from '@/lib/resources/campus'
 import { hasCampusName } from '@/lib/auth/campus'
 import { authHref, bookingIntent, type BookingIntent } from '@/lib/auth/intent'
 import { Suspense } from 'react'
@@ -21,18 +23,15 @@ import { catalogueHref } from '@/lib/resources/catalogue'
 import { getListedResource, getResourceViewer, resourceAccess } from '@/lib/resources/queries'
 import { PackageSearch } from 'lucide-react'
 
-function PublicBookingCard({ resource, intent }: { resource: Resource; intent?: BookingIntent }) {
+function PublicBookingCard({ resource, intent, quote }: { resource: Resource; intent?: BookingIntent; quote: Quote }) {
   return (
     <div className="surface-panel p-5">
       <h2 className="-mx-5 -mt-5 flex items-center gap-3 rounded-t-xl bg-navy px-5 py-4 text-base font-semibold text-white">
         <CalendarClock className="size-5 shrink-0 text-emphasis" aria-hidden />
         Request time on this resource
       </h2>
+      <div className="mt-4"><PolicySummary policy={quote} baseRate={resource.hourlyRate} /></div>
       <dl className="mt-4 space-y-3 text-sm">
-        <div className="flex justify-between gap-4">
-          <dt className="text-ink-muted">Cost</dt>
-          <dd className="font-medium">{formatPrice(resource.hourlyRate)}</dd>
-        </div>
         <div className="flex justify-between gap-4">
           <dt className="text-ink-muted">Approval</dt>
           <dd className="font-medium">{resource.approval}</dd>
@@ -51,6 +50,12 @@ function PublicBookingCard({ resource, intent }: { resource: Resource; intent?: 
           Create an account
         </Link>
       </p>
+      {resource.institutionId && (quote.mode === 'external' || quote.mode === 'partners' || quote.mode === 'restricted') && (
+        <div className="mt-4 space-y-2 border-t border-line-muted pt-4">
+          <p className="text-sm font-semibold">Apply for access</p>
+          <ApplyLinks institution={resource.institutionId} resource={resource.id} mode={quote.mode} />
+        </div>
+      )}
     </div>
   )
 }
@@ -104,6 +109,8 @@ export async function ResourceDetail({
   if (!resource) notFound()
 
   const access = await resourceAccess(resource).catch(() => null)
+  const quote = access?.quote
+  const rate = quote?.allowed ? quote.hourly_rate : resource.hourlyRate
   const intent = bookingIntent({...draft,resource:id,campus:resource.institutionId})
   const kind = resource.category+' '+resource.name
   const room = /\b(room|hall|auditorium|theatre|classroom|venue|seminar|workspaces?)\b/i.test(kind)
@@ -119,8 +126,8 @@ export async function ResourceDetail({
       </nav>
       <h1 lang="en" className="text-3xl font-semibold">{resource.name}</h1>
       <p lang="en">{resource.institution} · {resource.location} · {resource.ownerName}</p>
-      <p>{formatPrice(resource.hourlyRate)} · {hi?'अधिकतम':'Maximum'} {resource.maxDurationHours} {hi?'घंटे':'hours'}</p>
-      <p>{hi?'स्कूल या संस्थान की स्वीकृत छात्र सदस्यता ज़रूरी है। विवरण और सुरक्षा निर्देश मूल भाषा में हैं।':'Active student membership is required. The manager’s details and instructions appear in their original language.'}</p>
+      <p>{!quote?.allowed && (hi ? 'आधार दर · ' : 'Base rate · ')}{formatPrice(rate)} · {hi?'अधिकतम':'Maximum'} {resource.maxDurationHours} {hi?'घंटे':'hours'}</p>
+      <p>{hi?'मेज़बान संस्थान की अनुमति ज़रूरी है। विवरण और सुरक्षा निर्देश मूल भाषा में हैं।':'The host institution must approve access. The manager’s details and instructions appear in their original language.'}</p>
       <p lang="en">{resource.description}</p>
       <h2 className="text-xl font-semibold">{hi?'पात्रता और प्रशिक्षण':'Eligibility and training'}</h2>
       <div lang="en"><BulletList items={[...resource.eligibility,...resource.training]} /></div>
@@ -165,7 +172,11 @@ export async function ResourceDetail({
               <AvailabilityBadge underRepair={resource.underRepair} availability={resource.availability} />
               <span className="flex items-center gap-1.5">
                 <MapPin className="size-4" aria-hidden="true" />
-                {hasCampusName(resource.institution) && resource.institution + ' · '}{resource.location}
+                <span>
+                  {resource.institutionId && hasCampusName(resource.institution) && <>
+                    <Link className="font-medium text-link hover:underline" href={'/universities/' + resource.institutionId}>{resource.institution}</Link> ·{' '}
+                  </>}{resource.location}
+                </span>
               </span>
               <span className="flex items-center gap-1.5">
                 <UserRound className="size-4" aria-hidden="true" />
@@ -189,7 +200,8 @@ export async function ResourceDetail({
             {room && <p className="text-ink-muted">Check seating, access, AV and setup time with {resource.ownerName || 'the manager'} before inviting guests. Include setup and cleanup in the requested time.</p>}
             {resource.useCases.length > 0 && <BulletList items={resource.useCases} />}
             <h3 className="font-semibold">Who can book</h3>
-            <p>Active students and researchers at {hasCampusName(resource.institution) ? resource.institution : 'the host institution'} · {resource.approval} · Up to {resource.maxDurationHours} h</p>
+            {quote && <PolicySummary policy={quote} baseRate={resource.hourlyRate} />}
+            <p>{resource.approval} · Up to {resource.maxDurationHours} h</p>
             {!hasCampusName(resource.institution) && <p className="text-status-pending">Check the campus name with {resource.ownerName || 'the manager'} or your institution office before joining.</p>}
             <BulletList items={resource.eligibility} />
             {resource.training.length>0 && <>
@@ -219,25 +231,27 @@ export async function ResourceDetail({
             <SectionCard title="Under maintenance">
               <p className="text-sm">New bookings and checkout are paused until the manager confirms repairs. If you already have a reservation, check My bookings before travelling.</p>
             </SectionCard>
-          ) : access?.canBook == null ? (
+          ) : access?.canBook == null || !quote ? (
             <SectionCard title="Booking access unavailable">
-              <p role="alert" className="text-ink-muted text-sm">We couldn’t check your membership. Reload to try again.</p>
+              <p role="alert" className="text-ink-muted text-sm">We couldn’t check your access. Reload to try again.</p>
             </SectionCard>
           ) : !access.signedIn ? (
-            <PublicBookingCard resource={resource} intent={intent} />
+            <PublicBookingCard resource={resource} intent={intent} quote={quote} />
           ) : access.canBook ? (
             <Suspense fallback={<div role="status" className="surface-panel p-5 text-sm text-ink-muted">Checking equipment requirements…</div>}>
-              <BookingControls resource={resource} />
+              <BookingControls resource={{ ...resource, hourlyRate: rate }} quote={quote} />
             </Suspense>
           ) : (
-            <SectionCard title="Student membership required">
+            <SectionCard title="Apply for access" bodyClassName="space-y-4">
               <p className="text-ink-muted text-sm leading-6">
-                Booking requires an active student or researcher role at {resource.institution}.
+                {quote.mode === 'department' ? 'Only verified students in ' + quote.department + ' can book here.' :
+                  quote.mode === 'restricted' ? 'Submit a research proposal for this resource. The host reviews each request individually.' :
+                  quote.mode === 'partners' ? 'Students from partner institutions need approval from both campuses.' :
+                  quote.mode === 'external' ? 'Visiting students need a home campus endorsement. Researchers can apply directly.' :
+                  'You need approved student enrollment at ' + resource.institution + ' to book here.'}
               </p>
-              <p className="mt-3 text-sm">{formatPrice(resource.hourlyRate)} · Up to {resource.maxDurationHours} h</p>
-              <Link href="/auth/status" className={buttonVariants({ variant: 'outline', className: 'mt-4' })}>
-                Check membership
-              </Link>
+              {resource.institutionId && <ApplyLinks institution={resource.institutionId} resource={resource.id} mode={quote.mode} includeStudent />}
+              <Link href="/access" className="inline-flex min-h-11 items-center text-sm text-link underline">Track applications</Link>
             </SectionCard>
           )}
         </aside>
@@ -306,14 +320,14 @@ async function InitialSchedule({ resource }: { resource: Resource }) {
 
 // The weekly schedule can start loading while equipment checks run.
 // No booking form is rendered until those checks succeed.
-async function BookingControls({ resource }: { resource: Resource }) {
+async function BookingControls({ resource, quote }: { resource: Resource; quote: Quote }) {
   const rules = await readEquipment(resource.id).catch(() => null)
   if (!rules) return <p role="alert">Unable to verify equipment rules. Reload before booking.</p>
   return (
     <div className="space-y-3">
       {rules.required && <AssetOperations id={resource.id} initial={rules} />}
       {(!rules.required || resource.approval === 'Owner approval' || (rules.ready && rules.status === 'verified')) &&
-        <BookingPanel resource={resource} bookingsHref="/student/bookings" />}
+        <BookingPanel resource={resource} bookingsHref="/student/bookings" quote={quote} />}
     </div>
   )
 }

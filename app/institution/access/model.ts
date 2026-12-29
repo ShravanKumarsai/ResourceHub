@@ -1,0 +1,94 @@
+export type RosterEntry = { email: string; student_id: string; department: string; valid_until: string }
+export type Application = {
+  id: string
+  kind: 'student' | 'researcher' | 'visit' | 'institution'
+  user_id: string
+  institution_id: string | null
+  home_id: string | null
+  resource_id: string | null
+  resource_name?: string | null
+  display_name: string | null
+  email: string
+  status: 'pending' | 'endorsed' | 'approved' | 'withdrawn' | 'revoked' | 'rejected'
+  created_at: string
+  valid_from: string | null
+  valid_until: string | null
+  note: string | null
+  details: Partial<Record<'student_id' | 'department' | 'year' | 'project' | 'proposal' | 'affiliation' | 'orcid' | 'experience' | 'funding' | 'name' | 'description' | 'domain' | 'website' | 'city', string>>
+  document_path: string | null
+  roster_match: boolean
+}
+
+export type AdminData = {
+  applications: Application[]
+  roster: RosterEntry[]
+  partnerships: {
+    id: string
+    from_id: string
+    to_id: string
+    status: 'pending' | 'active' | 'rejected' | 'revoked'
+  }[]
+  events: { application_id: string | null; action: string; created_at: string; note: string | null }[]
+  totals: { kind: string; count: number; hours: number }[]
+  affected: { booking_id: string; resource_id: string; starts_at: string; status: string }[]
+}
+
+export function reviewStage(app: Application, campus: string) {
+  if (app.kind === 'institution') return null
+  if (app.home_id === campus && app.kind === 'visit' && app.status === 'pending') return 'endorse'
+  if (app.institution_id !== campus) return null
+  if (app.status === 'approved') return 'revoke'
+  if (app.kind === 'visit') return app.status === 'endorsed' ? 'approve' : null
+  return app.status === 'pending' ? 'approve' : null
+}
+
+export function rosterEntry(row: RosterEntry, today: string, label = 'Student') {
+  const email = row.email.toLowerCase().trim()
+  const student_id = row.student_id.trim()
+  const department = row.department.trim()
+  const valid_until = row.valid_until.trim()
+  if (!/^[^\s@,]+@[^\s@,]+\.[^\s@,]+$/.test(email) || email.length > 254) {
+    throw new Error(label + ' needs a valid email.')
+  }
+  if (!student_id || student_id.length > 80 || !department || department.length > 120 ||
+      /[\u0000-\u001f\ufffd]/.test(email + student_id + department)) {
+    throw new Error(label + ' needs a student ID and department on a single line.')
+  }
+  const date = new Date(valid_until)
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(valid_until) || !Number.isFinite(date.getTime()) ||
+      date.toISOString().slice(0, 10) !== valid_until || valid_until < today) {
+    throw new Error(label + ' needs an unexpired end date in YYYY-MM-DD format.')
+  }
+  return { email, student_id, department, valid_until }
+}
+
+export const rosterHeader = 'email,student_id,department,valid_until'
+export const maxRosterBytes = 256 * 1024
+
+// One enrollment per line. Allow comma and doubled quotes inside quoted fields.
+function fields(line: string) {
+  const cells = line.match(/(?:^|,)(?:"(?:[^"]|"")*"|[^",]*)(?=,|$)/g) ?? []
+  if (cells.length !== 4 || cells.join('') !== line) throw new Error('Use four columns and double quotes around any commas.')
+  return cells.map((raw, i) => {
+    const cell = i === 0 ? raw : raw.slice(1)
+    return cell.startsWith('"') ? cell.slice(1, -1).replaceAll('""', '"') : cell
+  })
+}
+
+export function readRoster(csv: string, today: string) {
+  if (new TextEncoder().encode(csv).length > maxRosterBytes) throw new Error('Use a UTF-8 CSV up to 256 KB.')
+  const lines = csv.trim().split(/\r\n?|\n/).filter(line => line.trim())
+  if (fields(lines.shift() ?? '').join(',').toLowerCase() !== rosterHeader) throw new Error('Use the column names and order in the CSV template.')
+  if (!lines.length || lines.length > 500) throw new Error('Include 1 to 500 students per import.')
+  const addresses = new Set<string>()
+  const ids = new Set<string>()
+  return lines.map((line, index) => {
+    const [email, student_id, department, valid_until] = fields(line)
+    const label = 'Student ' + (index + 1)
+    const entry = rosterEntry({ email, student_id, department, valid_until }, today, label)
+    if (addresses.has(entry.email) || ids.has(entry.student_id)) throw new Error(label + ' repeats an email or ID.')
+    addresses.add(entry.email)
+    ids.add(entry.student_id)
+    return entry
+  })
+}

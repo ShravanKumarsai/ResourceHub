@@ -18,14 +18,9 @@ export async function submitMembershipRequestAction(
 ): Promise<MembershipRequestState> {
   const { supabase, user } = await requireAuthenticatedUser()
   const institutionId = formData.get('institution_id')
-  const requestedRole = formData.get('requested_role')
 
   if (!isUuid(institutionId)) {
     return { status: 'error', message: 'Choose a valid institution.' }
-  }
-
-  if (requestedRole !== 'student' && requestedRole !== 'resource_owner') {
-    return { status: 'error', message: 'Choose Student or Equipment manager.' }
   }
 
   const { data: institution, error: institutionError } = await supabase
@@ -66,7 +61,7 @@ export async function submitMembershipRequestAction(
   const { error: insertError } = await supabase.from('institution_memberships').insert({
     institution_id: institutionId,
     user_id: user.id,
-    requested_role: requestedRole,
+    requested_role: 'resource_owner',
   })
 
   if (insertError) {

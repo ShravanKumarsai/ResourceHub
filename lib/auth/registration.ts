@@ -1,5 +1,6 @@
 import type { SupabaseClient, User } from '@supabase/supabase-js'
 import type { Database } from '@/lib/supabase/database.types'
+import { accessHref, accessIntent } from '@/lib/auth/intent'
 import { isUuid } from '@/lib/auth/access'
 import { logSupabaseError } from '@/lib/supabase/dev-error'
 
@@ -13,11 +14,8 @@ export async function completeRegistration(
   const metadata = user.user_metadata
   const institutionId = metadata.institution_id ?? legacyParams?.get('institution_id')
   const requestedRole = metadata.requested_role ?? legacyParams?.get('requested_role')
-  if (!institutionId && !requestedRole) return '/auth/status'
-  if (!isUuid(institutionId)) return '/auth/status?setup_error=institution'
-  if (requestedRole !== 'student' && requestedRole !== 'resource_owner') {
-    return '/auth/status?setup_error=request_role'
-  }
+  const draft = accessIntent(metadata.application_intent)
+  if (!draft && !institutionId && !requestedRole) return '/auth/status'
 
   const displayName = [metadata.display_name, metadata.full_name, metadata.name]
     .find((name): name is string => typeof name === 'string' && Boolean(name.trim()))
@@ -33,6 +31,13 @@ export async function completeRegistration(
     if (error) logSupabaseError('Saving registration profile failed', error)
     if (error || !profile) return '/auth/status?setup_error=profile'
   }
+
+  // Student enrollment and visitor access each need a separate application.
+  // Only equipment managers use the original membership request flow.
+  if (draft) return accessHref('/access', draft)
+  if (!isUuid(institutionId)) return '/auth/status?setup_error=institution'
+  if (requestedRole === 'student') return accessHref('/access', { kind: 'student', institution: institutionId })
+  if (requestedRole !== 'resource_owner') return '/auth/status?setup_error=request_role'
 
   const { error } = await supabase.from('institution_memberships').insert({
     institution_id: institutionId,

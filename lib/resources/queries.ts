@@ -1,6 +1,7 @@
 import 'server-only'
 import { campusName } from '@/lib/auth/campus'
 import { cache } from 'react'
+import type { Quote } from './campus'
 import { interpretSearch, readFilters, type Filters, type SearchPage, type Opening } from './catalogue'
 import { isResourceId, shortlistIds } from './resource-id'
 import { getVerifiedViewer, requireAuthenticatedUser } from '@/lib/auth/server'
@@ -206,28 +207,21 @@ export async function listMyFavoriteResourceIds(ids?: string[]) {
 
 export async function resourceAccess(resource: Resource) {
   const { supabase, user } = await getResourceViewer()
-  if (!user) return { saved: false, canBook: false, signedIn: false }
-
-  const [favorite, membership] = await Promise.all([
-    supabase
+  const [favorite, result] = await Promise.all([
+    user ? supabase
       .from('resource_favorites')
       .select('resource_id')
       .eq('user_id', user.id)
       .eq('resource_id', resource.id)
-      .maybeSingle(),
-    supabase
-      .from('institution_memberships')
-      .select('id, institution_membership_roles!inner(role)')
-      .eq('user_id', user.id)
-      .eq('institution_id', resource.institutionId!)
-      .eq('status', 'active')
-      .eq('institution_membership_roles.role', 'student')
-      .limit(1),
+      .maybeSingle() : null,
+    supabase.rpc('campus_access', { p_action: 'quote', p_data: { resource_id: resource.id } }),
   ])
+  const quote = result.error ? null : result.data as unknown as Quote | null
   return {
-    saved: favorite.error ? null : Boolean(favorite.data),
-    canBook: membership.error ? null : !!membership.data.length,
-    signedIn: true,
+    saved: favorite?.error ? null : Boolean(favorite?.data),
+    canBook: quote ? !!user && quote.allowed : null,
+    signedIn: Boolean(user),
+    quote,
   }
 }
 

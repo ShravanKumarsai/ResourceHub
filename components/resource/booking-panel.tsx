@@ -15,9 +15,10 @@ import { Button, buttonVariants } from '@/components/ui/button'
 import { Textarea } from '@/components/ui/textarea'
 import { createClient } from '@/lib/supabase/client'
 import { formatINR, formatDate, formatDateTime, formatPrice } from '@/lib/format'
+import { kindLabels, withinAccessDates, type Quote } from '@/lib/resources/campus'
 import type { Resource } from '@/lib/types'
 
-export function BookingPanel({ resource, bookingsHref }: { resource: Resource; bookingsHref: string }) {
+export function BookingPanel({ resource, bookingsHref, quote }: { resource: Resource; bookingsHref: string; quote: Quote }) {
   const { choice, setEnabled, refresh } = useSchedule()
   const params = useSearchParams()
   const [slot, setSlot] = useState<Selection | null>(null)
@@ -111,6 +112,7 @@ export function BookingPanel({ resource, bookingsHref }: { resource: Resource; b
     end: new Date(Date.parse(timeRange.endsAt) + index * 604800000).toISOString(),
   })) : []
   const preview = useChoicePreview(resource.id, sessions)
+  const outsideAccess = sessions.some(session => !withinAccessDates(session, quote))
   const blocked = preview?.some(item => item.repair || item.state !== 'Likely open' ||
     (!item.cleared && resource.approval === 'Automatic confirmation'))
   const errors: string[] = []
@@ -126,7 +128,7 @@ export function BookingPanel({ resource, bookingsHref }: { resource: Resource; b
   const cost = Math.max(duration, 0) * resource.hourlyRate * weeks
 
   async function onJoinWaitingList() {
-    if (busy || !timeRange || unavailable || !availability?.canJoinWaitingList || availability.alreadyOnWaitingList) {
+    if (busy || !timeRange || unavailable || outsideAccess || !availability?.canJoinWaitingList || availability.alreadyOnWaitingList) {
       toast.error('Choose a valid available date and time range first.')
       return
     }
@@ -151,7 +153,7 @@ export function BookingPanel({ resource, bookingsHref }: { resource: Resource; b
   async function onSubmit(e: React.FormEvent) {
     e.preventDefault()
     setTouched(true)
-    if (busy || errors.length || unavailable || !timeRange || !availability?.resourceAvailable || availability.hardConflict) return
+    if (busy || errors.length || outsideAccess || unavailable || !timeRange || !availability?.resourceAvailable || availability.hardConflict) return
 
     setIsSubmitting(true)
     try {
@@ -267,6 +269,9 @@ export function BookingPanel({ resource, bookingsHref }: { resource: Resource; b
         <p className="mt-1 text-[13px] text-white/80">{resource.approval} · up to {resource.maxDurationHours} hours</p>
       </div>
 
+      {quote.kind && <p className="mt-3 text-sm text-ink-muted">
+        {kindLabels[quote.kind]} access{quote.valid_from && ' from ' + formatDate(quote.valid_from)}{quote.valid_until && ' through ' + formatDate(quote.valid_until) + ' IST'}
+      </p>}
       {unavailable ? (
         <div className="bg-status-rejected-bg text-status-rejected mt-4 flex gap-2 rounded-lg p-3 text-[13px] leading-5">
           <AlertTriangle className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
@@ -285,6 +290,7 @@ export function BookingPanel({ resource, bookingsHref }: { resource: Resource; b
 
       <fieldset disabled={busy || unavailable} className="mt-5 min-w-0 space-y-4">
         {!unavailable && <SlotCalendar key={choice?.id} choice={choice} resource={resource.id} maxHours={resource.maxDurationHours} onChange={setSlot} />}
+        {outsideAccess && <p className="text-sm text-status-rejected" role="alert">Choose dates inside your approved access period for every session.</p>}
         {!replaces && !availability?.hardConflict && <label className="grid gap-2 text-sm">
           Repeat
           <select className="h-11 rounded-lg border border-line bg-white px-3" value={weeks} onChange={e=>setWeeks(Number(e.target.value))}>
@@ -307,7 +313,7 @@ export function BookingPanel({ resource, bookingsHref }: { resource: Resource; b
             return <div key={session.start} className="border-t border-line pt-2">
               <p>{formatDateTime(session.start)} · {formatINR(duration * resource.hourlyRate)}</p>
               <p>{resource.approval} · {item ? item.repair ? 'Under maintenance' : item.state : preview === undefined ? 'Checking…' : 'Preview unavailable'}</p>
-              {item && <p>Active member · {item.cleared ? 'Training requirements met through session end' : <a className="underline" href="#training">Review training or renew clearance</a>}
+              {item && <p>{item.cleared ? 'Training requirements met through session end' : <a className="underline" href="#training">Review training or renew clearance</a>}
                 {item.expiry && ` · Valid until ${formatDateTime(item.expiry)}`}</p>}
             </div>
           })}
@@ -399,7 +405,7 @@ export function BookingPanel({ resource, bookingsHref }: { resource: Resource; b
           className="mt-3 w-full"
           pending={isJoiningWaitlist}
           pendingLabel="Joining waiting list…"
-          disabled={unavailable || !timeRange || busy}
+          disabled={unavailable || !timeRange || busy || outsideAccess}
           onClick={onJoinWaitingList}
         >
           Join waiting list
@@ -411,7 +417,7 @@ export function BookingPanel({ resource, bookingsHref }: { resource: Resource; b
           className="mt-4 w-full"
           pending={isSubmitting || checking}
           pendingLabel={checking ? 'Checking availability…' : 'Submitting…'}
-          disabled={!timeRange || unavailable || busy || blocked || !!availabilityError || availability?.hardConflict || availability?.resourceAvailable === false}
+          disabled={!timeRange || unavailable || busy || outsideAccess || blocked || !!availabilityError || availability?.hardConflict || availability?.resourceAvailable === false}
         >
           {replaces
             ? (source?.protected && resource.approval === 'Owner approval' ? 'Request replacement' : 'Replace booking')

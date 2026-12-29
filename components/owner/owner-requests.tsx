@@ -30,7 +30,8 @@ import {
 } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
 import { NativeSelect } from '@/components/ui/native-select'
-import { formatDate, formatDateTime, indiaTime } from '@/lib/format'
+import { kindLabels } from '@/lib/resources/campus'
+import { formatDate, formatDateTime, formatPrice, indiaTime } from '@/lib/format'
 import type { BookingStatus } from '@/lib/types'
 
 const DATE_FILTERS = [
@@ -99,7 +100,7 @@ function RequestCard({
         <div className="grid gap-4 p-5 lg:grid-cols-2">
           <div className="space-y-3">
             <div className="rounded-lg bg-canvas p-3.5">
-              <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-ink-muted">Student</p>
+              <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-ink-muted">{booking.accessKind ? kindLabels[booking.accessKind] : 'Requester'}</p>
               <div className="mt-2 flex items-center gap-2">
                 <UserRound className="size-4 text-teal" aria-hidden="true" />
                 <span className="font-medium text-ink">{booking.requesterName}</span>
@@ -113,6 +114,7 @@ function RequestCard({
                 </a>
               ) : null}
               <p className="mt-2 text-xs text-ink-muted">{booking.requesterAffiliation}</p>
+              {booking.resourceRate != null && <p className="mt-2 text-sm">{formatPrice(booking.resourceRate)}</p>}
             </div>
             <div className="rounded-lg bg-canvas p-3.5">
               <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-ink-muted">Date & time</p>
@@ -201,7 +203,7 @@ function RequestCard({
           <div className="space-y-3 text-sm">
             <div className="grid gap-3 sm:grid-cols-2">
               <div className="rounded-xl border border-line bg-surface/50 p-3">
-                <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-ink-muted">Student</p>
+                <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-ink-muted">{booking.accessKind ? kindLabels[booking.accessKind] : 'Requester'}</p>
                 <p className="mt-2 font-medium text-ink">{booking.requesterName}</p>
                 {booking.requesterEmail ? (
                   <a
@@ -307,7 +309,7 @@ export function OwnerRequests({ initial }: { initial: QueuePage | null }) {
             <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-ink-muted" aria-hidden="true" />
             <Input
               aria-label="Search booking requests"
-              placeholder="Student, resource, purpose or reference"
+              placeholder="Requester, resource, purpose or reference"
               value={search}
               onChange={(event) => setSearch(event.target.value)}
               className="pl-9"
@@ -390,6 +392,7 @@ export function OwnerRequests({ initial }: { initial: QueuePage | null }) {
                 resourceNameMap={resourceNames}
                 renderActions={(booking) => (
                   <>
+                    {booking.accessKind && <p className="text-sm">{kindLabels[booking.accessKind]}{booking.resourceRate != null && ' · ' + formatPrice(booking.resourceRate)}</p>}
                     {booking.status === 'approved' && booking.autoMove && booking.preferredStart &&
                       <p className="text-sm">Priority move requested · {formatDateTime(booking.preferredStart)}{booking.backups?.length ? ` + ${booking.backups.length} ${booking.backups.length === 1 ? 'backup' : 'backups'}` : ''}</p>}
                     {booking.status === 'approved' && booking.moveResult &&

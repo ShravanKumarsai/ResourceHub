@@ -25,7 +25,7 @@ function toRpcErrorMessage(error: { message?: string; code?: string }) {
   if (message.toLowerCase().includes('overlapping resource limit')) return 'You have reached the maximum number of resources you can reserve at the same time.'
   if (message.toLowerCase().includes('already have an overlapping booking')) return 'You already have an overlapping booking request for this resource.'
   if (message.toLowerCase().includes('booking start time has passed')) return 'The booking start time has passed, so it can no longer be approved.'
-  if (message.toLowerCase().includes('active student membership required')) return 'You need an active student membership in this institution to make bookings.'
+  if (message.includes('Institutional access does not cover') || message.toLowerCase().includes('active student membership required')) return 'Check My applications. You need access to this equipment for the entire booking.'
   if (message.toLowerCase().includes('pending bookings can be reviewed')) return 'This request can no longer be reviewed.'
   if (message.toLowerCase().includes('active resource owner authorization required')) return 'You are not authorised to manage this resource.'
   if (message.toLowerCase().includes('booking participant authorization required')) return 'You are not a valid participant for this booking.'

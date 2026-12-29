@@ -1,0 +1,37 @@
+import 'server-only'
+import { cache } from 'react'
+import { createClient } from '@/lib/supabase/server'
+import { requireWorkspaceRole } from '@/lib/auth/workspace'
+import type { CampusResource, Directory, OwnerAccess } from './campus'
+
+export const getDirectory = cache(async (): Promise<Directory> => {
+  const supabase = await createClient()
+  const { data, error } = await supabase.rpc('campus_access', { p_action: 'directory', p_data: {} })
+  if (error || !data) throw new Error('University directory unavailable')
+  return data as unknown as Directory
+})
+
+export const getCampusResources = cache(async (institution?: string): Promise<CampusResource[]> => {
+  const supabase = await createClient()
+  const rows: CampusResource[] = []
+  do {
+    let query = supabase.from('resources')
+      .select('id, name, institution_id, category, location, hourly_rate, availability, under_repair, training, institutions!inner(is_active)', { count: 'exact' })
+      .eq('listed', true).is('archived_at', null).eq('institutions.is_active', true)
+    if (institution) query = query.eq('institution_id', institution)
+    const { data, error, count } = await query.order('name').order('id').range(rows.length, rows.length + 249)
+      .overrideTypes<CampusResource[], { merge: false }>()
+    if (error) throw new Error('Equipment listings unavailable')
+    if (!data?.length) break
+    rows.push(...data)
+    if (rows.length >= (count ?? rows.length)) break
+  } while (true)
+  return rows
+})
+
+export const getOwnerAccess = cache(async (): Promise<OwnerAccess> => {
+  const { supabase } = await requireWorkspaceRole('resource_manager')
+  const { data, error } = await supabase.rpc('campus_access', { p_action: 'owner', p_data: {} })
+  if (error || !data) throw new Error('Manager access settings unavailable')
+  return data as unknown as OwnerAccess
+})

@@ -42,6 +42,13 @@ export const NAV: Record<Role, NavGroup[]> = {
       ],
     },
     {
+      heading: 'Institutions',
+      items: [
+        { href: '/universities', label: 'Universities', icon: Building2 },
+        { href: '/access', label: 'My applications', icon: ClipboardList },
+      ],
+    },
+    {
       heading: 'Shortcuts',
       items: [
         { href: '/student/handover', label: 'Collect & return', icon: ArrowLeftRight },
@@ -59,6 +66,7 @@ export const NAV: Record<Role, NavGroup[]> = {
       heading: 'Resource management',
       items: [
         { href: '/owner/resources', label: 'Equipment', icon: FlaskConical },
+        { href: '/owner/access', label: 'Access & pricing', icon: Settings2 },
         { href: '/owner/resources/new', label: 'Add resource', icon: PlusCircle },
       ],
     },
@@ -86,7 +94,10 @@ export const NAV: Record<Role, NavGroup[]> = {
     },
     {
       heading: 'Verification',
-      items: [{ href: '/institution/dashboard#memberships', label: 'Verification requests', icon: ClipboardList }],
+      items: [
+        { href: '/institution/dashboard#memberships', label: 'Verification requests', icon: ClipboardList },
+        { href: '/institution/access', label: 'Institutional access', icon: Building2 },
+      ],
     },
     {
       heading: 'Operations',

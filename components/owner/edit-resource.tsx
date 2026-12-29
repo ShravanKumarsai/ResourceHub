@@ -32,6 +32,9 @@ export async function EditResource({
   }
   const operations = !resource.archivedAt ? await readEquipment(resource.id).catch(() => null) : null
   return <>
+    {!resource.archivedAt && (
+      <Link className={buttonVariants({ variant: 'outline', className: 'mb-3' })} href={`/owner/access?resource=${resource.id}`}>Access & pricing</Link>
+    )}
     {resource.listed && !resource.archivedAt && <div className="mb-3"><EquipmentLabel name={resource.name} id={resource.id}/></div>}
     {operations?.manager ? <AssetOperations id={resource.id} initial={operations} owner/> : !resource.archivedAt && <p role="alert">Equipment controls are temporarily unavailable.</p>}
     <ResourceForm resource={resource} ownerMemberships={ownerMemberships} resourceCategories={resourceCategories} /></>

@@ -3,9 +3,9 @@
 import { RouteLink as Link } from '@/components/ui/route-link'
 import { useEffect, useState } from 'react'
 import { toast } from 'sonner'
-import { BriefcaseBusiness, GraduationCap } from 'lucide-react'
+import { BriefcaseBusiness, GraduationCap, Microscope, Landmark } from 'lucide-react'
 import { ProgressButton } from '@/components/app/action-progress'
-import { authHref, saveIntent, type BookingIntent } from '@/lib/auth/intent'
+import { accessHref, type AccessIntent, authHref, saveIntent, type BookingIntent } from '@/lib/auth/intent'
 import { campusName } from '@/lib/auth/campus'
 import { completeRegistration } from '@/lib/auth/registration'
 import { Input } from '@/components/ui/input'
@@ -14,8 +14,10 @@ import { createClient } from '@/lib/supabase/client'
 import { logSupabaseError } from '@/lib/supabase/dev-error'
 
 const roles = [
-  { value: 'student', label: 'Book a resource', description: 'Student / Researcher', icon: GraduationCap },
-  { value: 'resource_owner', label: 'Manage resources', description: 'Equipment manager', icon: BriefcaseBusiness },
+  { value: 'student', label: 'Student', description: 'Book a resource', icon: GraduationCap },
+  { value: 'resource_owner', label: 'Manager', description: 'Manage resources', icon: BriefcaseBusiness },
+  { value: 'researcher', label: 'Researcher', description: 'Apply for lab access', icon: Microscope },
+  { value: 'institution', label: 'Institution', description: 'Register a university', icon: Landmark },
 ] as const
 
 interface InstitutionOption {
@@ -23,11 +25,15 @@ interface InstitutionOption {
   name: string
 }
 
-export function RegisterForm({ intent }: { intent?: BookingIntent }) {
+export function RegisterForm({ intent, application }: { intent?: BookingIntent; application?: AccessIntent }) {
   const [name, setName] = useState('')
   const [email, setEmail] = useState('')
   const [institutionId, setInstitutionId] = useState('')
-  const [requestedRole, setRequestedRole] = useState<'student' | 'resource_owner'>('student')
+  const [requestedRole, setRequestedRole] = useState<typeof roles[number]['value']>(
+    application?.kind === 'researcher' || application?.kind === 'institution' ? application.kind : 'student',
+  )
+  const needsCampus = requestedRole === 'student' || requestedRole === 'resource_owner'
+  const suggestedCampus = application?.kind === 'student' ? application.institution : application ? undefined : intent?.campus
   const [institutions, setInstitutions] = useState<InstitutionOption[]>([])
   const [password, setPassword] = useState('')
   const [errors, setErrors] = useState<Record<string, string>>({})
@@ -53,11 +59,11 @@ export function RegisterForm({ intent }: { intent?: BookingIntent }) {
         if (active) {
           const options = (data ?? []) as InstitutionOption[]
           setInstitutions(options)
-          if (intent?.campus && options.some(item => item.id === intent.campus)) setInstitutionId(intent.campus)
+          if (suggestedCampus && options.some(item => item.id === suggestedCampus)) setInstitutionId(suggestedCampus)
           else if (options.length === 1) setInstitutionId(options[0].id)
         }
       } catch {
-        if (active) setFormError('Active institutions could not be loaded. Please try again later.')
+        if (active) setInstitutions([])
       } finally {
         if (active) setIsLoadingInstitutions(false)
       }
@@ -67,7 +73,7 @@ export function RegisterForm({ intent }: { intent?: BookingIntent }) {
     return () => {
       active = false
     }
-  }, [reload, intent?.campus])
+  }, [reload, suggestedCampus])
 
   async function onSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault()
@@ -76,9 +82,9 @@ export function RegisterForm({ intent }: { intent?: BookingIntent }) {
     const next: Record<string, string> = {}
     if (name.trim().length < 2 || name.length > 120) next.name = 'Use 2 to 120 characters for your name.'
     const emailField = e.currentTarget.elements.namedItem('email') as HTMLInputElement
-    if (!emailField.validity.valid || email.length > 254) next.email = 'Enter a valid institutional email address.'
+    if (!emailField.validity.valid || email.length > 254) next.email = 'Enter a valid email address.'
     if (password.length < 8) next.password = 'Use at least 8 characters.'
-    if (!institutionId) next.institution = 'Choose an active institution.'
+    if (needsCampus && !institutionId) next.institution = 'Choose an active institution.'
     setErrors(next)
     const firstError = Object.keys(next)[0]
     if (firstError) {
@@ -98,8 +104,13 @@ export function RegisterForm({ intent }: { intent?: BookingIntent }) {
         options: {
           emailRedirectTo: redirectTo.toString(),
           data: {
-            institution_id: institutionId,
-            requested_role: requestedRole,
+            ...(requestedRole === 'resource_owner'
+              ? { institution_id: institutionId, requested_role: requestedRole }
+              : { application_intent: {
+                  kind: requestedRole,
+                  institution: requestedRole === 'student' ? institutionId : application?.institution ?? intent?.campus,
+                  resource: application?.resource ?? intent?.resource,
+                } }),
             signup_intent: intent,
             display_name: cleanedName,
             full_name: cleanedName,
@@ -125,7 +136,7 @@ export function RegisterForm({ intent }: { intent?: BookingIntent }) {
       }
 
       setPassword('')
-      setSuccess('Open the confirmation link in this browser to finish requesting membership. If you already have an account, log in instead.')
+      setSuccess('Open the confirmation link in this browser to continue. If you already have an account, log in instead.')
       toast.success('Confirmation email sent.')
     } catch (error) {
       logSupabaseError('Registration submission failed', {
@@ -154,12 +165,12 @@ export function RegisterForm({ intent }: { intent?: BookingIntent }) {
     <div className="w-full">
       <h1 className="text-[30px] leading-tight font-semibold motion-safe:animate-in motion-safe:fade-in motion-safe:slide-in-from-bottom-1 motion-safe:duration-200 sm:text-[36px]">Create your account</h1>
       <p className="text-ink-muted mt-2 text-sm leading-6 sm:text-[15px]">
-        Verify your email, then wait for your campus administrator to approve access. Manager requests need separate approval.
+        Verify your email first. Your application will be reviewed before you can book or manage resources.
       </p>
 
       <form onSubmit={onSubmit} noValidate className="mt-6 space-y-5">
         <fieldset disabled={isSubmitting} className="min-w-0">
-          <legend className="mb-2 text-sm font-medium">What do you want to do?</legend>
+          <legend className="mb-2 text-sm font-medium">How will you use ResourceHub?</legend>
           <div className="grid gap-2 sm:grid-cols-2">
             {roles.map(({ value, label, description, icon: Icon }) => (
               <label key={value} className="group flex cursor-pointer items-center gap-3 rounded-xl border border-line p-3 hover:border-link has-checked:border-link has-checked:bg-teal-soft has-focus-visible:ring-2 has-focus-visible:ring-link has-focus-visible:ring-offset-2 motion-safe:transition-colors">
@@ -173,6 +184,12 @@ export function RegisterForm({ intent }: { intent?: BookingIntent }) {
               </label>
             ))}
           </div>
+          <p className="mt-3 text-sm leading-5 text-ink-muted" aria-live="polite">
+            {requestedRole === 'student' && 'Choose your home college. After verification, submit your student ID and enrollment details. For a visit elsewhere, request your college’s endorsement once approved.'}
+            {requestedRole === 'resource_owner' && 'Your university administrator will review your request to manage equipment.'}
+            {requestedRole === 'researcher' && 'Use your own email. After verification, choose a university and submit your project for equipment access.'}
+            {requestedRole === 'institution' && 'Use your official email. ResourceHub will verify your university and authority before enabling administration.'}
+          </p>
         </fieldset>
         <div>
           <label htmlFor="reg-name" className="mb-1.5 block text-sm font-medium">
@@ -193,7 +210,7 @@ export function RegisterForm({ intent }: { intent?: BookingIntent }) {
         </div>
         <div>
           <label htmlFor="reg-email" className="mb-1.5 block text-sm font-medium">
-            Institutional email
+            {requestedRole === 'researcher' ? 'Email address' : 'Institutional email'}
           </label>
           <Input
             id="reg-email"
@@ -210,9 +227,9 @@ export function RegisterForm({ intent }: { intent?: BookingIntent }) {
           />
           {fieldError('email')}
         </div>
-        <div>
+        {needsCampus && <div>
           <label htmlFor="reg-institution" className="mb-1.5 block text-sm font-medium">
-            Institution
+            {requestedRole === 'student' ? 'Home institution' : 'Institution'}
           </label>
           <NativeSelect
             id="reg-institution"
@@ -233,7 +250,7 @@ export function RegisterForm({ intent }: { intent?: BookingIntent }) {
           </NativeSelect>
           {fieldError('institution')}
           <p className="mt-1.5 text-xs text-ink-muted">Campus missing or unnamed? Check with your department office before submitting.</p>
-        </div>
+        </div>}
         <div>
           <label htmlFor="reg-password" className="mb-1.5 block text-sm font-medium">
             Password
@@ -263,20 +280,20 @@ export function RegisterForm({ intent }: { intent?: BookingIntent }) {
             {success}
           </p>
         ) : null}
-        {institutions.length === 0 && !isLoadingInstitutions ? (
+        {needsCampus && institutions.length === 0 && !isLoadingInstitutions ? (
           <p role="status" className="text-ink-muted text-[13px]">
             {formError ? null : 'No institutions are accepting new members. '}
             <button type="button" className="font-medium text-teal hover:underline" onClick={retry}>Retry loading institutions</button>
           </p>
         ) : null}
-        <ProgressButton type="submit" size="lg" className="w-full" pending={isSubmitting} pendingLabel="Creating account…" disabled={isLoadingInstitutions || institutions.length === 0}>
+        <ProgressButton type="submit" size="lg" className="w-full" pending={isSubmitting} pendingLabel="Creating account…" disabled={needsCampus && (isLoadingInstitutions || institutions.length === 0)}>
           Create account
         </ProgressButton>
       </form>
 
       <p className="mt-5 border-t border-line-muted pt-3 text-center text-sm text-ink-muted">
         Already registered?{' '}
-        <Link href={authHref('/login', intent)} className="inline-flex min-h-11 items-center font-semibold text-link underline-offset-4 hover:underline">
+        <Link href={application ? accessHref('/login', application) : authHref('/login', intent)} className="inline-flex min-h-11 items-center font-semibold text-link underline-offset-4 hover:underline">
           Log in
         </Link>
       </p>

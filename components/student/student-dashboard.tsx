@@ -88,7 +88,10 @@ async function BookingOverview() {
       <PageHeader
         title={`Welcome back, ${profileName}`}
         description="Check your next session, review requests or find equipment."
-        actions={<Link href="/student/explore" className={buttonVariants()}><Search aria-hidden /> Explore resources</Link>}
+        actions={<>
+          <Link href="/access" className={buttonVariants({ variant: 'outline' })}>My applications</Link>
+          <Link href="/student/explore" className={buttonVariants()}><Search aria-hidden /> Explore resources</Link>
+        </>}
       />
 
       {profileResult.error ? (

@@ -39,7 +39,7 @@ async function Spotlight() {
       <div className={styles.facts}>
         <span><MapPin aria-hidden />{item.location}</span>
         <span><Clock3 aria-hidden />{item.maxDurationHours} h max</span>
-        <span>{formatPrice(item.hourlyRate)}</span>
+        <span>Base · {formatPrice(item.hourlyRate)}</span>
         {capacity && <span>{capacity.label} · {capacity.value}</span>}
       </div>
       {hasCampusName(item.institution) && <p className="flex items-center gap-2 text-sm text-white/85"><Landmark size={15} aria-hidden />{item.institution}</p>}

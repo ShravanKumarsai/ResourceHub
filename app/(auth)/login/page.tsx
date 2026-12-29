@@ -1,4 +1,4 @@
-import { bookingIntent } from '@/lib/auth/intent'
+import { accessIntent, bookingIntent } from '@/lib/auth/intent'
 import type { Metadata } from 'next'
 import { LoginForm } from '@/components/auth/login-form'
 import { isWorkspace } from '@/lib/auth/access'
@@ -17,6 +17,7 @@ export default async function LoginPage({
     <LoginForm
       initialWorkspace={isWorkspace(workspace) ? workspace : undefined}
       intent={bookingIntent(params)}
+      application={accessIntent(params)}
       verificationFailed={Boolean(auth_error)}
       google={process.env.RESOURCEHUB_GOOGLE_LOGIN === 'true'}
       microsoft={process.env.RESOURCEHUB_MICROSOFT_LOGIN === 'true'}

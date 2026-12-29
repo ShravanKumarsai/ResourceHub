@@ -23,7 +23,7 @@ export function resolveWorkspaceAccess(
   const institutionIds = memberships
     .filter((membership) =>
       membership.status === 'active' &&
-      membership.institution_membership_roles.some((grant) => grant.role === role),
+      membership.institution_membership_roles.some((grant) => grant.role === role || (workspace === 'student' && grant.role === 'visitor')),
     )
     .map((membership) => membership.institution_id)
     .sort()

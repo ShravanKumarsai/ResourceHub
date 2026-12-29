@@ -16,7 +16,6 @@ interface InstitutionOption {
 
 export function MembershipRequestForm({ institutions }: { institutions: InstitutionOption[] }) {
   const [institutionId, setInstitutionId] = useState(institutions.length === 1 ? institutions[0].id : '')
-  const [requestedRole, setRequestedRole] = useState<'student' | 'resource_owner'>('student')
   const initialState: MembershipRequestState = { status: 'idle', message: '' }
   const [state, formAction, isSubmitting] = useActionState(
     submitMembershipRequestAction,
@@ -30,7 +29,7 @@ export function MembershipRequestForm({ institutions }: { institutions: Institut
   return (
     <form action={formAction} className="space-y-3">
       <label htmlFor="membership-institution" className="block text-[13px] font-medium">
-        Request membership at
+        Request manager access at
       </label>
       <NativeSelect
         id="membership-institution"
@@ -47,21 +46,6 @@ export function MembershipRequestForm({ institutions }: { institutions: Institut
           </option>
         ))}
       </NativeSelect>
-      <label htmlFor="membership-role" className="block text-[13px] font-medium">
-        Role you are applying for
-      </label>
-      <NativeSelect
-        id="membership-role"
-        name="requested_role"
-        value={requestedRole}
-        onChange={(event) =>
-          setRequestedRole(event.target.value as 'student' | 'resource_owner')
-        }
-        disabled={isSubmitting}
-      >
-        <option value="student">Student / Researcher</option>
-        <option value="resource_owner">Equipment manager</option>
-      </NativeSelect>
       {state.message ? (
         <p
           role={state.status === 'error' ? 'alert' : 'status'}
@@ -73,7 +57,7 @@ export function MembershipRequestForm({ institutions }: { institutions: Institut
         </p>
       ) : null}
       <ProgressButton type="submit" pending={isSubmitting} pendingLabel="Submitting…" disabled={!institutionId}>
-        Request membership
+        Request manager access
       </ProgressButton>
     </form>
   )

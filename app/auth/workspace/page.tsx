@@ -34,7 +34,7 @@ export default async function WorkspaceAccessPage({
   }
   if (!isWorkspace(params.workspace)) {
     const memberships = await getActiveInstitutionMemberships(supabase, user.id)
-    const eligible = memberships.filter(m => m.status === 'active' && m.institution_membership_roles.some(r => r.role === 'student')).map(m => m.institution_id)
+    const eligible = memberships.filter(m => m.status === 'active' && m.institution_membership_roles.some(r => r.role === 'student' || r.role === 'visitor')).map(m => m.institution_id)
     const [account, preferred] = cookieStore.get('rh_workspace')?.value.split(':') ?? []
     const workspace = selectWorkspace(memberships, {
       preferred: account === user.id ? preferred : undefined,

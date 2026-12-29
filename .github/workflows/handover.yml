@@ -13,6 +13,10 @@ on:
       - 'components/resource/booking-panel*'
       - 'e2e/handover*'
       - 'e2e/mobile.spec.ts'
+      - 'e2e/directory.spec.ts'
+      - 'app/**/access/**'
+      - 'app/access/**'
+      - 'app/(site)/universities/**'
       - 'components/app/app-shell.tsx'
       - 'components/app/workspace-search.tsx'
       - 'components/*/*-dashboard.tsx'
@@ -39,6 +43,7 @@ jobs:
       - run: node e2e/handover-fixture.mjs
       - run: pnpm build
       - run: pnpm exec playwright install --with-deps chromium webkit
+      - run: pnpm exec playwright test e2e/directory.spec.ts --workers=1 --retries=0
       - run: pnpm exec playwright test e2e/handover.spec.ts --workers=1 --retries=0
       - name: Check phone interactions in Chromium and WebKit
         run: |

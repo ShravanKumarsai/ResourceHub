@@ -53,3 +53,26 @@ export function restoreIntent(resource: unknown, cookie: string | undefined, sig
   }
   return bookingIntent({ resource }, now)
 }
+
+// Carry only a known form and identifiers through sign-in. Never accept a
+// return URL, an authorization decision, or sensitive application fields.
+export type AccessIntent = {
+  kind: 'student' | 'visit' | 'researcher' | 'institution'
+  institution?: string
+  resource?: string
+}
+
+export function accessIntent(input: unknown): AccessIntent | undefined {
+  if (!input || typeof input !== 'object') return
+  const { kind, institution, resource } = input as Record<string, unknown>
+  if (kind !== 'student' && kind !== 'visit' && kind !== 'researcher' && kind !== 'institution') return
+  const result: AccessIntent = { kind }
+  if (kind !== 'institution' && typeof institution === 'string' && uuid.test(institution)) result.institution = institution
+  if ((kind === 'visit' || kind === 'researcher') && typeof resource === 'string' && uuid.test(resource)) result.resource = resource
+  return result
+}
+
+export function accessHref(path: '/access' | '/login' | '/register', draft: AccessIntent) {
+  const safe = accessIntent(draft)
+  return safe ? path + '?' + new URLSearchParams(safe) : path
+}
