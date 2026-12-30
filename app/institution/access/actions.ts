@@ -4,6 +4,7 @@ import { revalidatePath } from 'next/cache'
 import { cookies } from 'next/headers'
 import { redirect } from 'next/navigation'
 import { isUuid } from '@/lib/auth/access'
+import { campusSetup } from '@/lib/resources/campus-setup'
 import { indiaDate } from '@/lib/format'
 import type { Json } from '@/lib/supabase/database.types'
 import { accessContext, adminData } from './context'
@@ -22,6 +23,7 @@ export async function manageAccess(form: FormData) {
   const stale = { error: 'This request is unavailable or was already reviewed. Reload to see the latest status.' }
   let payload: Json
   let success: string
+  let hasAcademicYear = false
 
   switch (action) {
     case 'review': {
@@ -51,8 +53,10 @@ export async function manageAccess(form: FormData) {
     case 'roster': {
       try {
         const rows = form.has('csv') ? readRoster(field('csv'), indiaDate()) : [rosterEntry({
+          academic_year: field('academic_year') ? Number(field('academic_year')) : undefined,
           email: field('email'), student_id: field('student_id'), department: field('department'), valid_until: field('valid_until'),
         }, indiaDate())]
+        hasAcademicYear = rows.some(row => row.academic_year != null)
         payload = { institution_id, rows }
         success = rows.length === 1 ? 'Roster entry saved.' : rows.length + ' roster entries saved.'
       } catch (error) {
@@ -95,13 +99,17 @@ export async function manageAccess(form: FormData) {
   }
 
   const correction = action === 'review' && decision === 'correct'
-  const { error } = await supabase.rpc(correction || action === 'remove' ? 'case_workflow' : 'campus_access', {
+  const { error } = hasAcademicYear
+    ? { error: await campusSetup('roster', payload) ? null : { code: 'roster' } }
+    : await supabase.rpc(correction || action === 'remove' ? 'case_workflow' : 'campus_access', {
     p_action: correction ? 'correct' : action, p_data: payload,
   })
+  if (error?.code === 'roster') return { error: 'Check the verified domain, published departments, student IDs and enrollment dates.' }
   if (error?.code === '42501') return { error: 'Verify your administrator access and authenticator, then try again.' }
   if (error?.code === '23505') return { error: 'A matching record already exists. Check the details.' }
   if (error) return { error: 'Could not save changes. Check the details and current status before trying again.' }
   revalidatePath('/institution/access')
+  if (action === 'roster' || action === 'remove' || action === 'profile') revalidatePath('/institution/onboarding')
   if (action === 'review') {
     revalidatePath('/institution/dashboard')
     revalidatePath('/institution')

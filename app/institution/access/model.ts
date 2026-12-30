@@ -1,4 +1,4 @@
-export type RosterEntry = { email: string; student_id: string; department: string; valid_until: string }
+export type RosterEntry = { academic_year?: number | null; email: string; student_id: string; department: string; valid_until: string }
 export type Application = {
   id: string
   kind: 'student' | 'researcher' | 'visit' | 'institution'
@@ -67,36 +67,58 @@ export function rosterEntry(row: RosterEntry, today: string, label = 'Student') 
       date.toISOString().slice(0, 10) !== valid_until || valid_until < today) {
     throw new Error(label + ' needs an unexpired end date in YYYY-MM-DD format.')
   }
-  return { email, student_id, department, valid_until }
+  if (row.academic_year != null && (!Number.isInteger(row.academic_year) || row.academic_year < 1 || row.academic_year > 12)) {
+    throw new Error(label + ' needs a study year from 1 to 12.')
+  }
+  const year = row.academic_year == null ? {} : { academic_year: row.academic_year }
+  return { email, student_id, department, valid_until, ...year }
 }
 
 export const rosterHeader = 'email,student_id,department,valid_until'
 export const maxRosterBytes = 256 * 1024
 
 // One enrollment per line. Allow comma and doubled quotes inside quoted fields.
-function fields(line: string) {
+function fields(line: string, count: number) {
   const cells = line.match(/(?:^|,)(?:"(?:[^"]|"")*"|[^",]*)(?=,|$)/g) ?? []
-  if (cells.length !== 4 || cells.join('') !== line) throw new Error('Use four columns and double quotes around any commas.')
+  if (cells.length !== count || cells.join('') !== line) throw new Error('Use the template columns and double quotes around any commas.')
   return cells.map((raw, i) => {
     const cell = i === 0 ? raw : raw.slice(1)
     return cell.startsWith('"') ? cell.slice(1, -1).replaceAll('""', '"') : cell
   })
 }
 
+export const yearHeader = rosterHeader + ',academic_year'
+
 export function readRoster(csv: string, today: string) {
   if (new TextEncoder().encode(csv).length > maxRosterBytes) throw new Error('Use a UTF-8 CSV up to 256 KB.')
   const lines = csv.trim().split(/\r\n?|\n/).filter(line => line.trim())
-  if (fields(lines.shift() ?? '').join(',').toLowerCase() !== rosterHeader) throw new Error('Use the column names and order in the CSV template.')
+  const header = lines.shift() ?? ''
+  const size = header.split(',').length
+  if (size !== 4 && size !== 5) throw new Error('Use the column names and order in the CSV template.')
+  const expected = size === 5 ? yearHeader : rosterHeader
+  if (fields(header, size).join(',').toLowerCase() !== expected) throw new Error('Use the column names and order in the CSV template.')
   if (!lines.length || lines.length > 500) throw new Error('Include 1 to 500 students per import.')
-  const addresses = new Set<string>()
-  const ids = new Set<string>()
-  return lines.map((line, index) => {
-    const [email, student_id, department, valid_until] = fields(line)
-    const label = 'Student ' + (index + 1)
-    const entry = rosterEntry({ email, student_id, department, valid_until }, today, label)
-    if (addresses.has(entry.email) || ids.has(entry.student_id)) throw new Error(label + ' repeats an email or ID.')
-    addresses.add(entry.email)
-    ids.add(entry.student_id)
-    return entry
+  const addresses = new Map<string, number>()
+  const ids = new Map<string, number>()
+  const issues: string[] = []
+  const rows: RosterEntry[] = []
+  lines.forEach((line, index) => {
+    const number = index + 1
+    try {
+      const [email, student_id, department, valid_until, year] = fields(line, size)
+      const entry = rosterEntry({
+        email, student_id, department, valid_until,
+        academic_year: year?.trim() ? Number(year) : undefined,
+      }, today)
+      const duplicate = addresses.get(entry.email) ?? ids.get(entry.student_id)
+      if (duplicate) throw new Error('Email or ID already used by student ' + duplicate + '.')
+      addresses.set(entry.email, number)
+      ids.set(entry.student_id, number)
+      rows.push(entry)
+    } catch (error) {
+      issues.push('Student ' + number + ' — ' + (error instanceof Error ? error.message : 'Invalid entry.'))
+    }
   })
+  if (issues.length) throw new Error(issues.length + ' invalid entries. ' + issues.slice(0, 12).join(' '))
+  return rows
 }

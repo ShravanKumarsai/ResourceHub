@@ -1,3 +1,4 @@
+import { CampusImpact } from './impact'
 import { OperationsSummary } from '@/components/dashboard/operations-summary'
 import { buttonVariants } from '@/components/ui/button'
 import { reportTimestamp } from '@/lib/institution/report'
@@ -57,6 +58,7 @@ export default async function Reports({ searchParams }: {
         Includes overlapping bookings and incidents filed during this period. Durations stop at the period boundaries. Rates use all included bookings.
       </p>
       <OperationsSummary key={window.days} label="Usage summary" items={metrics} />
+      <CampusImpact days={window.days}/>
       <section className="surface-panel p-5">
         <h2 className="text-lg font-semibold">Activity by resource</h2>
         <p className="my-2 text-sm text-ink-muted">Reserved hours reflect scheduled time. Restricted resources are grouped together.</p>

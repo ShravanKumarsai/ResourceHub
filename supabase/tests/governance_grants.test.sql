@@ -108,6 +108,10 @@ insert into reviewed values
   ('resourcehub_private.lab_operations(text, jsonb)','authenticated'),
   ('resourcehub_private.research_hub(text, jsonb)','authenticated'),
   ('resourcehub_private.pilot_admin(text, jsonb)','authenticated'),
+  ('resourcehub_private.campus_setup(text, jsonb)','anon,authenticated'),
+  ('resourcehub_private.service_desk(text, jsonb)','authenticated'),
+  ('resourcehub_private.project_finance(text, jsonb)','authenticated'),
+  ('resourcehub_private.campus_impact(uuid, integer)','authenticated'),
   ('resourcehub_private.scan_evidence(text, jsonb)','service_role');
 
 create temporary view effective_grants as

@@ -38,3 +38,10 @@ test('a malformed, expired or duplicate row invalidates the entire import', () =
   assert.throws(() => readRoster(csv + (student + '\n').repeat(501), date), /500/)
   assert.throws(() => readRoster(csv + 'x'.repeat(262144), date), /256 KB/)
 })
+
+test('study years remain optional and import reports include each problem', () => {
+  const header = rosterHeader + ',academic_year\n'
+  assert.equal(readRoster(header + student + ',3', date)[0].academic_year, 3)
+  assert.throws(() => readRoster(header + student + ',0\n' + student + ',13', date), /2 invalid entries/)
+  assert.throws(() => readRoster(csv + student + '\n' + student, date), /already used by student 1/)
+})

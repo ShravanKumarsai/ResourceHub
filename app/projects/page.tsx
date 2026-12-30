@@ -10,6 +10,7 @@ import { Textarea } from '@/components/ui/textarea'
 import { SectionCard, PageHeader } from '@/components/page-header'
 import { WorkflowForm } from '@/components/app/workflow-form'
 import { formatINR, formatDateTime } from '@/lib/format'
+import { Ledger } from './ledger'
 import { saveProject } from './actions'
 import { balance, type Project, type Team } from './model'
 
@@ -23,8 +24,8 @@ export default async function Projects({searchParams}:{searchParams:Promise<{id?
   if (error?.code==='42501') notFound()
   if (error || !data) return <main className="container-page py-12"><h1>Projects unavailable</h1><Link href="/auth/status">Return to workspaces</Link></main>
   return <main id="main" className="container-page min-h-screen space-y-6 py-8 wrap-anywhere">
-    <nav className="flex flex-wrap gap-x-6 text-sm font-semibold text-link">
-      <Link href="/auth/status">Workspaces</Link><Link href="/projects">All projects</Link><Link href="/access">My applications</Link>
+    <nav className="flex flex-wrap gap-x-6 text-sm font-semibold text-link [&_a]:inline-flex [&_a]:min-h-11 [&_a]:items-center">
+      <Link href="/auth/status">Workspaces</Link><Link href="/projects">All projects</Link><Link href="/access">My applications</Link><Link href="/projects/supervisor">Faculty supervision</Link>
     </nav>
     {id ? <Detail p={data as unknown as Project}/> : <Index team={data as unknown as Team}/>}
   </main>
@@ -75,10 +76,10 @@ function Detail({p}:{p:Project}) {
         <span className="text-xs">{k}</span><strong className={'block text-xl tabular-nums '+(k==='Remaining'?'text-emphasis':'')}>{formatINR(v)}</strong>
       </div>)}
     </div>
-    <p className="text-sm text-ink-muted">Planning estimate only. Usage uses recorded loan hours. No payment is collected. {p.unpriced>0 && p.unpriced+' unpriced sessions excluded.'}</p>
+    <p className="text-sm text-ink-muted">Planning estimate only. Usage uses recorded loan hours. Grant commitments are accounted for separately. {p.unpriced>0 && p.unpriced+' unpriced sessions excluded.'}</p>
     <div className="grid items-start gap-5 lg:grid-cols-2">
       <div className="min-w-0 space-y-5">
-        <SectionCard title="Sessions" actions={<a className="font-semibold text-link underline" href={'/projects/statement?id='+p.id}>Statement CSV</a>}>
+        <SectionCard title="Sessions" actions={<a className="inline-flex min-h-11 items-center font-semibold text-link underline" href={'/projects/statement?id='+p.id}>Statement CSV</a>}>
           {!p.sessions.length && <p className="text-sm">Link your own session to share its times and costs with the team.</p>}
           {p.sessions.map(s=><div className="border-b border-line py-3 text-sm" key={s.id}><strong>{s.name}</strong> · {s.status}<p>{formatDateTime(s.starts_at)} · {s.actual===null && s.planned===null?'No estimate':formatINR(s.actual??s.planned??0)}</p></div>)}
           {p.choices.length>0 && <div className="mt-4"><WorkflowForm action={action('link')} label="Link session">
@@ -86,9 +87,10 @@ function Detail({p}:{p:Project}) {
             {p.choices.some(s=>s.cost!==null && s.cost>balance(p)) && <label className="grid-cols-[auto_1fr] items-center"><input type="checkbox" name="confirm" value="yes"/>Allow this session to exceed the remaining budget</label>}
           </WorkflowForm></div>}
         </SectionCard>
+        <Ledger project={p}/>
         <SectionCard title="Proposal">
           <p className="whitespace-pre-line text-sm">{p.proposal}</p>
-          {p.applications.map(a=><Link className="mt-3 block text-sm text-link" key={a.id} href={'/access?case='+a.id+'#application-'+a.id}>{a.name} · {a.status}</Link>)}
+          {p.applications.map(a=><Link className="mt-3 flex min-h-11 items-center text-sm text-link" key={a.id} href={'/access?case='+a.id+'#application-'+a.id}>{a.name} · {a.status}</Link>)}
         </SectionCard>
       </div>
       <div className="min-w-0 space-y-5">
