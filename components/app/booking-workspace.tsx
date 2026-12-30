@@ -1,14 +1,24 @@
 'use client'
 
+import { useSearchParams } from 'next/navigation'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { createClient } from '@/lib/supabase/client'
 import { firstPage, readPage, type Query, type QueuePage } from '@/app/bookings/workspace'
 
 export function useBookingWorkspace(manager: boolean, initial: QueuePage | null) {
+  const params = useSearchParams()
+  const id = params.get('booking')
+  const target = id && /^[a-f0-9-]{36}$/i.test(id) ? id : ''
   const [page, setPage] = useState(initial)
   const [query, setQuery] = useState(firstPage)
-  const [search, setSearch] = useState('')
+  const [search, setSearch] = useState(target)
+  useEffect(() => { setSearch(target) }, [target])
+  useEffect(() => {
+    if (target && query.search === target && page?.rows.some(row => row.id === target)) {
+      document.getElementById('booking-' + target)?.scrollIntoView({ block: 'center' })
+    }
+  }, [page, target, query.search])
   const [error, setError] = useState(false)
   const [busy, setBusy] = useState(!initial)
   const [version, setVersion] = useState(0)

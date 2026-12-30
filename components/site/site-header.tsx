@@ -36,7 +36,7 @@ export function SiteHeader() {
   const [menuOpen, setMenuOpen] = useState(false)
 
   return (
-    <header className="sticky top-0 z-40 bg-navy text-white [&_:focus-visible]:outline-action">
+    <header className="sticky top-0 z-40 bg-[#242424] text-white [&_:focus-visible]:outline-action">
       <div className="container-page flex h-16 lg:h-[72px] items-center justify-between gap-2">
         <BrandLogo light className="min-h-11" />
 

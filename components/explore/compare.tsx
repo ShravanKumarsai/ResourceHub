@@ -1,5 +1,6 @@
 'use client'
 
+import { selectionTransition } from '@/lib/ui/selection-transition'
 import { useState, useEffect } from 'react'
 import { Copy, Share2, FolderOpen } from 'lucide-react'
 import { MAX_SHORTLIST, shortlistHref } from '@/lib/resources/resource-id'
@@ -29,6 +30,7 @@ export function Compare({ items, setItems, basePath, filters, openings }: {
   setItems: (items: Resource[]) => void
   basePath: string
 }) {
+  const [open, setOpen] = useState(false)
   if (!items.length) return (
     <Link href="/explore/compare" className="text-teal inline-flex min-h-11 items-center gap-2 text-sm font-medium hover:underline">
       <FolderOpen aria-hidden className="size-4" /> Project shortlists
@@ -44,7 +46,7 @@ export function Compare({ items, setItems, basePath, filters, openings }: {
         <Link className="text-teal inline-flex min-h-11 items-center px-1 text-sm font-medium hover:underline"
           href={shortlistHref(ids)}>Save to project</Link>
         <Button variant="ghost" onClick={() => setItems([])}>Clear</Button>
-        <Dialog>
+        <Dialog open={open} onOpenChange={next => selectionTransition(() => setOpen(next))}>
           <DialogTrigger render={<Button disabled={items.length < 2} />}>Compare</DialogTrigger>
           <DialogContent className="max-h-[90dvh] min-w-0 grid-cols-[minmax(0,1fr)] overflow-y-auto sm:max-w-4xl">
             <DialogTitle>Compare resources</DialogTitle>

@@ -1,13 +1,14 @@
 'use client'
 
-import { useId, useRef, useState } from 'react'
+import { createClient } from '@/lib/supabase/client'
+import { firstPage, readPage } from '@/app/bookings/workspace'
+import type { Mine } from '@/app/access/model'
+import { useEffect, useId, useRef, useState } from 'react'
 import { Search } from 'lucide-react'
 import { useRouter } from 'next/navigation'
 import { NAV } from '@/lib/nav'
 import type { Role } from '@/lib/types'
 
-// This list has at most ten workspace destinations. Keep it in the shell so
-// the first tap can focus the field without waiting for another JS bundle.
 export default function WorkspaceSearch({ role, close }: { role: Role; close: () => void }) {
   const [query, setQuery] = useState('')
   const [index, setIndex] = useState(0)
@@ -16,6 +17,32 @@ export default function WorkspaceSearch({ role, close }: { role: Role; close: ()
   const router = useRouter()
   const term = query.trim()
   const needle = term.toLowerCase()
+  const [results, setResults] = useState<{ label: string; href: string }[]>([])
+  useEffect(() => {
+    if (term.length < 2) return
+    const abort = new AbortController()
+    const timer = setTimeout(async () => {
+      const client = createClient()
+      const [bookings, cases, equipment] = await Promise.all([
+        role === 'institution' ? null : readPage(client, role === 'owner', { ...firstPage, search: term }, abort.signal).catch(() => null),
+        client.rpc('case_workflow', { p_action: 'mine', p_data: { page: 1 } }).abortSignal(abort.signal),
+        client.from('resources').select('id,name').eq('listed', true).is('archived_at', null)
+          .ilike('name', '%' + term.replace(/[%_]/g, '') + '%').limit(4).abortSignal(abort.signal),
+      ])
+      if (abort.signal.aborted) return
+      const mine = cases.data as unknown as Mine | null
+      setResults([
+        ...(bookings?.rows || []).slice(0, 4).map(b => ({
+          label: 'Booking · ' + b.resourceName + ' · ' + b.date + ' ' + b.start,
+          href: (role === 'owner' ? '/owner/requests' : '/student/bookings') + '?booking=' + b.id + '#booking-' + b.id,
+        })),
+        ...(mine?.applications || []).filter(a => [a.kind, a.status, a.id, a.details.name].join(' ').toLowerCase().includes(needle))
+          .slice(0, 3).map(a => ({ label: 'Application · ' + a.kind + ' · ' + a.status, href: '/access?case=' + a.id })),
+        ...(equipment.data || []).map(r => ({ label: 'Equipment · ' + r.name, href: (role === 'student' ? '/student/explore/' : '/resources/') + r.id })),
+      ])
+    }, 220)
+    return () => { clearTimeout(timer); abort.abort() }
+  }, [term, needle, role])
   const options = NAV[role].flatMap(group => group.items)
     .filter(item => item.label.toLowerCase().includes(needle))
   options.push({
@@ -23,6 +50,8 @@ export default function WorkspaceSearch({ role, close }: { role: Role; close: ()
     icon: Search,
     href: (role === 'student' ? '/student/explore' : '/explore') + '?q=' + encodeURIComponent(term),
   })
+
+  options.push(...results.map(item => ({ ...item, icon: Search })))
 
   function navigate(href: string) {
     close()
@@ -41,6 +70,7 @@ export default function WorkspaceSearch({ role, close }: { role: Role; close: ()
           aria-label="Find pages or search equipment" placeholder="Find pages or equipment"
           value={query}
           onChange={event => {
+            setResults([])
             setQuery(event.target.value)
             setIndex(0)
             if (list.current) list.current.scrollTop = 0
