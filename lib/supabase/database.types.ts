@@ -272,6 +272,7 @@ export type Database = {
     }
     Views: Record<string, never>
     Functions: {
+      session_planner: { Args: { p_action: string; p_data: Json }; Returns: Json }
       booking_pilot: { Args: { p_action: string; p_data: Json }; Returns: Json }
       research_hub: { Args: { p_action: string; p_data: Json }; Returns: Json }
       lab_operations: { Args: { p_action: string; p_data: Json }; Returns: Json }

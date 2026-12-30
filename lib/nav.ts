@@ -53,6 +53,7 @@ export const NAV: Record<Role, NavGroup[]> = {
     {
       heading: 'Shortcuts',
       items: [
+        { href: '/student/planner', label: 'Session planner', icon: CalendarCheck },
         { href: '/training', label: 'Training passport', icon: ClipboardList },
         { href: '/student/handover', label: 'Collect & return', icon: ArrowLeftRight },
         { href: '/student/incidents', label: 'Report an incident', icon: ShieldAlert },
