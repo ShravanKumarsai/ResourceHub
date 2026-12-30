@@ -27,6 +27,8 @@ const COLUMNS = [
       { href: '/#about', label: 'About' },
       { href: '/#categories', label: 'Equipment categories' },
       { href: '/#how-it-works', label: 'Booking guide' },
+      { href: '/preferences', label: 'Reading & installation' },
+      { href: '/offline', label: 'Saved booking' },
       { href: '/lite', label: 'Low-data catalogue' },
       { href: '/hi', label: 'हिन्दी में खोजें' },
     ],

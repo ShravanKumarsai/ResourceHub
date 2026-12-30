@@ -1,6 +1,7 @@
 'use client'
 
 import { RouteLink as Link } from '@/components/ui/route-link'
+import { OfflineBooking } from './offline-booking'
 import { toast } from 'sonner'
 import { Copy, CalendarClock } from 'lucide-react'
 import { BookingStatusBadge } from '@/components/status-badge'
@@ -64,6 +65,10 @@ export function BookingList<T extends Booking>({
                 </button>
                 {showRequester ? <span>{b.requesterName}</span> : null}
               </p>
+              {role === 'student' && b.status === 'approved' && !b.disruptedAt && !b.underRepair &&
+                <details><summary className="cursor-pointer py-3 text-sm font-medium text-link">Save offline</summary>
+                  <OfflineBooking booking={b} name={resourceName} />
+                </details>}
             </div>
             {renderActions ? <div className="flex flex-wrap items-center gap-2 wrap-anywhere sm:max-w-[45%] sm:justify-end">{renderActions(b)}</div> : null}
           </li>

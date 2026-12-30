@@ -122,6 +122,13 @@ export const NAV: Record<Role, NavGroup[]> = {
   ],
 }
 
+for (const groups of Object.values(NAV)) {
+  groups.push({ heading: 'Preferences', items: [
+    { href: '/preferences', label: 'Reading & installation', icon: Settings2 },
+    { href: '/offline', label: 'Offline reader', icon: Bookmark },
+  ] })
+}
+
 export const ROLE_LABEL: Record<Role, string> = {
   student: 'Student / researcher',
   owner: 'Equipment manager',
