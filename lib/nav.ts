@@ -132,6 +132,7 @@ export const NAV: Record<Role, NavGroup[]> = {
 
 for (const groups of Object.values(NAV)) {
   groups.push({ heading: 'Preferences', items: [
+    { href: '/security', label: 'Security & privacy', icon: ShieldAlert },
     { href: '/preferences', label: 'Reading & installation', icon: Settings2 },
     { href: '/offline', label: 'Offline reader', icon: Bookmark },
   ] })
