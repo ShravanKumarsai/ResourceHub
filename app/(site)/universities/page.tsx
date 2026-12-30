@@ -28,6 +28,9 @@ export default async function Universities({
           description="Join your own campus or find equipment at a university that welcomes visiting students and researchers."
           actions={<Link className={buttonVariants({ variant: 'outline' })} href="/access?kind=institution">Register a university <ArrowUpRight aria-hidden /></Link>}
         />
+        <Link className="inline-flex min-h-11 items-center gap-2 font-medium text-link underline" href="/discover">
+          Compare research capabilities across universities <ArrowUpRight aria-hidden size={16} />
+        </Link>
         <form action="/universities" className="surface-panel grid items-end gap-3 p-4 text-sm font-medium md:grid-cols-[1fr_15rem_auto]">
           <label className="grid gap-2">University, city or department
             <Input type="search" name="q" defaultValue={term} maxLength={100} className="h-11" />
