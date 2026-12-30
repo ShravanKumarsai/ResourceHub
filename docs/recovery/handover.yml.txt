@@ -1,0 +1,63 @@
+name: Handover with local Supabase
+on:
+  push:
+    branches: [main, 'codex/**']
+    paths:
+      - 'pnpm-lock.yaml'
+      - 'app/bookings/**'
+      - 'app/*/handover/**'
+      - 'components/app/*handover*'
+      - 'components/app/inspection-dialog.tsx'
+      - 'components/app/repair-dialog.tsx'
+      - 'components/app/condition-dialog.tsx'
+      - 'components/student/*booking*'
+      - 'components/resource/booking-panel*'
+      - 'e2e/handover*'
+      - 'e2e/mobile.spec.ts'
+      - 'e2e/network.spec.ts'
+      - 'e2e/mobile-preferences.spec.ts'
+      - 'e2e/pilot.spec.ts'
+      - 'app/projects/**'
+      - 'app/operator/**'
+      - 'app/institution/pilot/**'
+      - 'app/*/lab/**'
+      - 'components/owner/lab-controls.tsx'
+      - 'components/app/workflow-form.tsx'
+      - 'e2e/directory.spec.ts'
+      - 'app/**/access/**'
+      - 'app/access/**'
+      - 'app/(site)/universities/**'
+      - 'components/app/app-shell.tsx'
+      - 'components/app/workspace-search.tsx'
+      - 'components/*/*-dashboard.tsx'
+      - 'lib/institution/dashboard-queries.ts'
+      - 'supabase/migrations/**'
+      - '.github/workflows/handover.yml'
+permissions:
+  contents: read
+jobs:
+  student-and-manager:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - uses: pnpm/action-setup@v4
+      - run: pnpm install --frozen-lockfile
+      - uses: supabase/setup-cli@v1
+        with:
+          version: 3.8.0
+      - run: supabase start -x studio,imgproxy,edge-runtime,logflare,vector,realtime,supavisor
+      - run: node e2e/handover-fixture.mjs
+      - run: pnpm build
+      - run: pnpm exec playwright install --with-deps chromium webkit
+      - run: pnpm exec playwright test e2e/directory.spec.ts --workers=1 --retries=0
+      - run: pnpm exec playwright test e2e/handover.spec.ts --workers=1 --retries=0
+      - name: Check phone interactions in Chromium and WebKit
+        run: |
+          pnpm exec playwright test e2e/mobile.spec.ts e2e/pilot.spec.ts e2e/network.spec.ts e2e/mobile-preferences.spec.ts --browser=chromium --workers=1 --retries=0
+          pnpm exec playwright test e2e/mobile.spec.ts e2e/pilot.spec.ts e2e/network.spec.ts e2e/mobile-preferences.spec.ts --browser=webkit --workers=1 --retries=0
+      - if: always()
+        run: supabase stop --no-backup
