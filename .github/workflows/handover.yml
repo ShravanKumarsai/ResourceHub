@@ -3,6 +3,7 @@ on:
   push:
     branches: [main, 'codex/**']
     paths:
+      - 'pnpm-lock.yaml'
       - 'app/bookings/**'
       - 'app/*/handover/**'
       - 'components/app/*handover*'

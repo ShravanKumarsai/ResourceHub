@@ -3,6 +3,8 @@ on:
   push:
     branches: [main, codex/campus-pilot]
     paths:
+      - 'pnpm-lock.yaml'
+      - 'lib/notifications/scan-identity.ts'
       - '.github/workflows/evidence-scan.yml'
       - 'scripts/evidence-worker.py'
       - 'scripts/prepare-evidence.sh'
