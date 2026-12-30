@@ -1,3 +1,4 @@
+import { MissedCollections } from '@/components/owner/lab-controls'
 import type { Metadata } from 'next'
 import { HandoverView, type Session } from '@/components/app/handover-view'
 import { SectionCard } from '@/components/page-header'
@@ -30,7 +31,7 @@ export default async function Page() {
   const { supabase, user } = await requireWorkspaceRole('student')
   const now = new Date()
   // Keep outstanding returns independent of the history limit and of the scheduled end.
-  const [active, recent] = await Promise.all([
+  const [active, recent, absences] = await Promise.all([
     supabase.from('bookings')
       .select('id, institution_id, requester_user_id, starts_at, ends_at, status, resources(name, under_repair), loan:handover_records!handover_records_booking_id_fkey(checked_out_at, check_in_deadline, checkout_verified_at, checkout_rating, checkout_notes)')
       .eq('requester_user_id', user.id)
@@ -44,10 +45,13 @@ export default async function Page() {
       .order('checked_in_at', { ascending: false })
       .limit(5)
       .overrideTypes<Receipt[], { merge: false }>(),
+    supabase.rpc('lab_operations', { p_action: 'absences', p_data: {} }),
   ])
   return (
     <>
       <TrainingTasks />
+      {absences.error ? <p role="alert">Could not load missed collections.</p> :
+        <MissedCollections rows={absences.data as Parameters<typeof MissedCollections>[0]['rows']} />}
       <HandoverView sessions={active.error ? null : active.data} initialTime={now.getTime()} />
       {recent.error ? <p role="alert" className="mt-6 text-sm">Recent returns could not be loaded. Refresh to try again.</p>
         : recent.data.length > 0 && (

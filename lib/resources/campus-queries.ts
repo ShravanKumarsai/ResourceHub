@@ -29,9 +29,20 @@ export const getCampusResources = cache(async (institution?: string): Promise<Ca
   return rows
 })
 
-export const getOwnerAccess = cache(async (): Promise<OwnerAccess> => {
+type OwnedLabel = { id: string; name: string; location: string; listed: boolean }
+type OwnerPage = Pick<OwnerAccess, 'policies' | 'totals'> & {
+  count: number
+  resources: OwnedLabel[]
+  resource: (OwnedLabel & { institutionId: string; institution: string; hourlyRate: number }) | null
+  directory: Directory
+}
+
+export const getOwnerAccess = cache(async (page: number, q: string, resource?: string): Promise<OwnerPage> => {
   const { supabase } = await requireWorkspaceRole('resource_manager')
-  const { data, error } = await supabase.rpc('campus_access', { p_action: 'owner', p_data: {} })
-  if (error || !data) throw new Error('Manager access settings unavailable')
-  return data as unknown as OwnerAccess
+  const [result, listing] = await Promise.all([
+    supabase.rpc('case_workflow', { p_action: 'owner', p_data: { page, q, resource_id: resource } }),
+    supabase.rpc('case_workflow', { p_action: 'directory', p_data: {} }),
+  ])
+  if (!listing.data || !result.data) throw new Error('Manager access settings unavailable')
+  return { ...result.data as unknown as Omit<OwnerPage, 'directory'>, directory: listing.data as unknown as Directory }
 })

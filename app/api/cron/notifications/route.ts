@@ -54,6 +54,9 @@ async function runCron(request: Request) {
       return jsonResponse({ error: 'late_return_processing_unavailable' }, 503)
     }
 
+    const { data: reminders, error: reminderError } = await admin.rpc('case_expiry_reminders')
+    if (reminderError) console.error('Access reminder processing unavailable.')
+
     const { data: scheduledCount, error: scheduleError } = await admin.rpc(
       'queue_scheduled_booking_notifications',
     )
@@ -69,7 +72,7 @@ async function runCron(request: Request) {
         skipped: 0,
         finishErrors: 0,
         lateFlagsCreated,
-        scheduledNotifications: scheduledCount,
+        scheduledNotifications: scheduledCount, accessReminders: reminders,
         deliveryConfigured: false,
       })
     }
@@ -112,7 +115,7 @@ async function runCron(request: Request) {
     return jsonResponse({
       ...summary,
       lateFlagsCreated,
-      scheduledNotifications: scheduledCount,
+      scheduledNotifications: scheduledCount, accessReminders: reminders,
       deliveryConfigured: true,
     })
   } catch {

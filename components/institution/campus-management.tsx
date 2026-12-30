@@ -42,6 +42,17 @@ export function RosterManagement({ campus, rows }: { campus: Campus; rows: Admin
           <span className="font-medium">{row.email}</span><span>{row.student_id} · {row.department}</span>
           <span>{row.valid_until < indiaDate() ? 'Expired ' : 'Through '}{formatDate(row.valid_until)}</span>
           {row.valid_until >= indiaDate() && <InviteStudent campus={campus.id} email={row.email} />}
+          <details className="col-span-full">
+            <summary className="cursor-pointer py-2 font-medium">Remove roster entry</summary>
+            <AccessForm campus={campus.id} action="remove" danger label="Remove entry">
+              <input type="hidden" name="email" value={row.email} />
+              <input type="hidden" name="student_id" value={row.student_id} />
+              <label className="flex min-h-11 items-center gap-2">
+                <input type="checkbox" name="confirmed" required className="size-5 shrink-0 accent-teal" />
+                I understand that current grants and reservations stay active. Review them under Granted access.
+              </label>
+            </AccessForm>
+          </details>
         </li>)}
       </ul> : <p className="mt-2 text-sm text-ink-muted">Your roster is empty.</p>}
     </section>
@@ -76,11 +87,10 @@ export function CampusProfile({ campus }: { campus: Campus }) {
   </section>
 }
 
-export function Partnerships({ campus, names, partnerships }: {
-  campus: string; names: Map<string, string>; partnerships: AdminData['partnerships']
+export function Partnerships({ campus, names, partnerships, unavailable }: {
+  campus: string; names: Map<string, string>; partnerships: AdminData['partnerships']; unavailable: string[]
 }) {
-  const busy = new Set(partnerships.filter(p => p.status === 'pending' || p.status === 'active')
-    .map(p => p.from_id === campus ? p.to_id : p.from_id))
+  const busy = new Set(unavailable)
   const choices = [...names].filter(([id]) => id !== campus && !busy.has(id))
   return <>
     <section className="surface-panel space-y-3 p-4 text-sm sm:p-5">

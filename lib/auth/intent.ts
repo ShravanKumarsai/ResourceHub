@@ -60,13 +60,17 @@ export type AccessIntent = {
   kind: 'student' | 'visit' | 'researcher' | 'institution'
   institution?: string
   resource?: string
+  projectId?: string
+  case?: string
 }
 
 export function accessIntent(input: unknown): AccessIntent | undefined {
   if (!input || typeof input !== 'object') return
-  const { kind, institution, resource } = input as Record<string, unknown>
+  const { kind, institution, resource, projectId, case: caseId } = input as Record<string, unknown>
   if (kind !== 'student' && kind !== 'visit' && kind !== 'researcher' && kind !== 'institution') return
   const result: AccessIntent = { kind }
+  if (typeof caseId === 'string' && uuid.test(caseId)) return { kind, case: caseId }
+  if (kind === 'researcher' && typeof projectId === 'string' && uuid.test(projectId)) result.projectId = projectId
   if (kind !== 'institution' && typeof institution === 'string' && uuid.test(institution)) result.institution = institution
   if ((kind === 'visit' || kind === 'researcher') && typeof resource === 'string' && uuid.test(resource)) result.resource = resource
   return result
@@ -74,5 +78,6 @@ export function accessIntent(input: unknown): AccessIntent | undefined {
 
 export function accessHref(path: '/access' | '/login' | '/register', draft: AccessIntent) {
   const safe = accessIntent(draft)
+  if (path === '/access' && safe?.case) return '/access?case=' + safe.case
   return safe ? path + '?' + new URLSearchParams(safe) : path
 }

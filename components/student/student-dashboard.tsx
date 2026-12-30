@@ -90,7 +90,7 @@ async function BookingOverview() {
         description="Check your next session, review requests or find equipment."
         actions={<>
           <Link href="/access" className={buttonVariants({ variant: 'outline' })}>My applications</Link>
-          <Link href="/student/explore" className={buttonVariants()}><Search aria-hidden /> Explore resources</Link>
+          <Link href="/student/explore" className={buttonVariants({ variant: nextSession ? 'outline' : 'default' })}><Search aria-hidden /> Explore resources</Link>
         </>}
       />
 
@@ -119,7 +119,7 @@ async function BookingOverview() {
               </p>
               {sessionResource?.location && <p className="flex items-center gap-2"><MapPin className="size-4 shrink-0" aria-hidden />{sessionResource.location}</p>}
             </div>
-            {paused && <p className="mt-2 text-sm font-medium text-status-maintenance">Under maintenance · Checkout paused</p>}
+            {paused && <p className="mt-2 text-sm font-medium text-status-maintenance">Under maintenance · Choose another resource or request a new time.</p>}
           </div>
           <Link href={action === 'return' || action === 'checkout' ? `/student/handover#booking-${nextSession.id}` : '/student/bookings'}
             className={buttonVariants({ className: 'group max-sm:w-full' })}>
@@ -127,6 +127,17 @@ async function BookingOverview() {
             <ArrowRight className="size-4 motion-safe:transition-transform motion-safe:group-hover:translate-x-1" aria-hidden />
           </Link>
         </section>
+      )}
+
+      {!nextSession && !bookingError && pending.data?.[0] && (
+        <Link href="/student/bookings" className="group flex min-h-14 items-center gap-3 rounded-xl border border-line bg-card p-4 text-sm hover:border-action">
+          <Clock aria-hidden className="size-5 shrink-0 text-status-pending" />
+          <span className="min-w-0 wrap-anywhere">
+            <strong className="block">Awaiting review · {pendingCount}</strong>
+            Your next request is for {formatDate(pending.data[0].starts_at)} at {indiaTime(pending.data[0].starts_at)} IST. Wait for approval before collecting.
+          </span>
+          <ArrowRight aria-hidden className="ml-auto size-4 shrink-0 text-link motion-safe:transition-transform motion-safe:group-hover:translate-x-1" />
+        </Link>
       )}
 
       <OperationsSummary label="Booking and incident summary" items={statCards} />
@@ -161,7 +172,8 @@ async function BookingOverview() {
 
         <SectionCard title="Quick actions" bodyClassName="grid gap-2">
           {[
-            { href: '/student/explore', label: 'Find a resource' },
+            { href: '/student/explore?access=mine', label: 'Bookable by me today' },
+            { href: '/projects', label: 'Research projects' },
             { href: '/student/handover', label: 'Collect & return' },
             { href: '/student/incidents', label: 'Report an incident' },
           ].map((item) => (

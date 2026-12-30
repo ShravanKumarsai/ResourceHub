@@ -1,7 +1,7 @@
 'use client'
 
 import { RouteLink as Link } from '@/components/ui/route-link'
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { ArrowRight, Eye, EyeOff } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { ProgressButton } from '@/components/app/action-progress'
@@ -28,8 +28,10 @@ export function LoginForm({
   microsoft: boolean
 }) {
   const resource = intent?.resource
-  const [email, setEmail] = useState('')
-  const [password, setPassword] = useState('')
+  // Keep browser autofill intact when a slow phone hydrates after typing.
+  const emailInput = useRef<HTMLInputElement>(null)
+  const [ready, setReady] = useState(false)
+  useEffect(() => { setReady(true) }, [])
   const [visible, setVisible] = useState(false)
   const [recovering, setRecovering] = useState(false)
   const [sent, setSent] = useState(false)
@@ -39,28 +41,40 @@ export function LoginForm({
   const [pending, setPending] = useState(false)
 
   function changeMode() {
-    setPassword('')
     setVisible(false)
     setSent(false)
     setError('')
     setRecovering(!recovering)
   }
 
-  async function signInWithProvider(provider: 'google' | 'azure') {
+  async function signInWithProvider(provider: 'google' | 'azure' | 'sso') {
     if (pending || !configured) return
     setPending(true)
     setError('')
     try {
+      const email = emailInput.current?.value.trim() ?? ''
+      if (provider === 'sso' && (!email.includes('@') || !emailInput.current?.reportValidity())) {
+        setError('Enter your university email address first.')
+        setPending(false)
+        emailInput.current?.focus()
+        return
+      }
       // Use the same exact PKCE callback URL as email signup.
-      const { error, data } = await createClient().auth.signInWithOAuth({
-        provider,
-        options: {
-          redirectTo: new URL('/auth/callback', window.location.origin).href,
-          scopes: provider === 'azure' ? 'email' : undefined,
-          skipBrowserRedirect: true,
-        },
-      })
-      if (error || !data.url) throw error
+      const redirectTo = new URL('/auth/callback', window.location.origin).href
+      const { error, data } = provider === 'sso'
+        ? await createClient().auth.signInWithSSO({
+            domain: email.trim().toLowerCase().split('@')[1],
+            options: { redirectTo, skipBrowserRedirect: true },
+          })
+        : await createClient().auth.signInWithOAuth({
+            provider,
+            options: {
+              redirectTo,
+              scopes: provider === 'azure' ? 'email' : undefined,
+              skipBrowserRedirect: true,
+            },
+          })
+      if (error || !data?.url) throw error
       saveIntent(intent)
       document.cookie = `rh_oauth_access=${application ? encodeURIComponent(new URLSearchParams(application).toString()) : ''}; Path=/auth/callback; Max-Age=${application ? 600 : 0}; SameSite=Lax${location.protocol === 'https:' ? '; Secure' : ''}`
       document.cookie = `rh_oauth_resource=${resource ?? ''}; Path=/auth/callback; Max-Age=${resource ? 600 : 0}; SameSite=Lax${location.protocol === 'https:' ? '; Secure' : ''}`
@@ -78,6 +92,9 @@ export function LoginForm({
     setPending(true)
 
     try {
+      const values = new FormData(event.currentTarget)
+      const email = String(values.get('email') ?? '')
+      const password = String(values.get('password') ?? '')
       const supabase = createClient()
       if (recovering) {
         const { error } = await supabase.auth.resetPasswordForEmail(email.trim(), {
@@ -137,7 +154,7 @@ export function LoginForm({
           If an account matches this email, you’ll receive a reset link. Open it in this browser.
         </p>
       ) : (
-        <form onSubmit={onSubmit} className="mt-6 space-y-5">
+        <form method="post" onSubmit={onSubmit} className="mt-6 space-y-5">
           {!recovering && (google || microsoft) && (
             <div className="grid gap-2">
               {google && (
@@ -163,8 +180,7 @@ export function LoginForm({
               maxLength={254}
               required
               className="h-11"
-              value={email}
-              onChange={(event) => setEmail(event.target.value)}
+              ref={emailInput}
             />
           </div>
           {!recovering ? (
@@ -183,8 +199,6 @@ export function LoginForm({
                   autoComplete="current-password"
                   className="h-11 pr-11"
                   required
-                  value={password}
-                  onChange={(event) => setPassword(event.target.value)}
                 />
                 <button
                   type="button"
@@ -202,8 +216,12 @@ export function LoginForm({
               {error || 'Sign-in is unavailable until the site administrator connects Supabase.'}
             </p>
           ) : null}
+          {process.env.NEXT_PUBLIC_CAMPUS_SSO === 'true' && !recovering && (
+            <Button type="button" variant="outline" className="w-full" disabled={!ready || pending || !configured}
+              onClick={() => signInWithProvider('sso')}>Use university SSO</Button>
+          )}
           <ProgressButton
-            type="submit" size="lg" className="w-full" pending={pending} disabled={!configured}
+            type="submit" size="lg" className="w-full" pending={pending} disabled={!ready || !configured}
             pendingLabel={recovering ? 'Sending link…' : 'Signing in…'}
           >
             {recovering ? 'Send reset link' : 'Log in'} <ArrowRight aria-hidden />

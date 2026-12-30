@@ -2,7 +2,7 @@ import { OperationsSummary } from '@/components/dashboard/operations-summary'
 import { BookingStatusBadge } from '@/components/status-badge'
 import { PENDING_REVIEW } from '@/lib/handover'
 import { RouteLink as Link } from '@/components/ui/route-link'
-import { AlertTriangle, ArrowRight, CalendarClock, ClipboardList, Layers, Settings2, ShieldAlert, Wrench } from 'lucide-react'
+import { AlertTriangle, ArrowRight, CalendarClock, ClipboardList, Layers, PackageCheck, Settings2, ShieldAlert, Wrench } from 'lucide-react'
 import { formatDate, indiaDate, INDIA_ZONE } from '@/lib/format'
 import { dayAfter } from '@/lib/resources/schedule'
 import { getProfileName } from '@/lib/auth/identity'
@@ -102,9 +102,43 @@ export async function OwnerDashboard() {
         description="Review requests and today’s sessions in India Standard Time."
         actions={<>
           <Link href="/owner/access" className={buttonVariants({ variant: 'outline' })}><Settings2 aria-hidden />Access & pricing</Link>
-          <Link href="/owner/resources/new" className={buttonVariants()}><ClipboardList aria-hidden /> Add resource</Link>
+          <Link href="/owner/resources/new" className={buttonVariants({ variant: inspections.count || paused ? 'outline' : 'default' })}><ClipboardList aria-hidden /> Add resource</Link>
         </>}
       />
+
+      <section className="surface-panel p-4 sm:p-5">
+        <h2 className="font-semibold">Today · {formatDate(today, { weekday: true })} IST</h2>
+        <div className="mt-3 grid gap-2 text-sm sm:grid-cols-2 xl:grid-cols-4">
+          {[
+            { label: 'Pickups', icon: ClipboardList, count: sessionsResult.error ? null : sessionsToday.filter(b => b.status === 'approved').length, url: '/owner/handover' },
+            { label: 'Returns due', icon: PackageCheck, count: sessionsResult.error ? null : sessions.filter(b => b.status === 'in_use' && Date.parse(b.ends_at) > now.getTime() && indiaDate(b.ends_at) === today).length, url: '/owner/handover' },
+            { label: 'Overdue', icon: AlertTriangle, count: sessionsResult.error ? null : overdue.length, url: '/owner/handover' },
+            { label: 'Maintenance', icon: Wrench, count: resourcesResult.error ? null : paused, url: '/owner/handover?review=repairs' },
+          ].map(({ label, count, url, icon: Icon }) => (
+            <Link key={label} href={url} className="group flex min-h-12 items-center justify-between gap-2 rounded-lg bg-canvas p-3 motion-safe:transition-colors hover:bg-teal-soft">
+              <Icon aria-hidden className="size-4 shrink-0 text-ink-muted" />{label}
+              <strong className="ml-auto tabular-nums">{count ?? '—'}</strong>
+              <ArrowRight size={15} aria-hidden className="shrink-0 text-link motion-safe:transition-transform motion-safe:group-hover:translate-x-0.5" />
+            </Link>
+          ))}
+        </div>
+        {overdue.slice(0,3).map(row => <Link key={row.id} href={`/owner/handover?bookingId=${row.id}`} className="mt-2 flex min-h-11 items-center text-sm text-status-rejected underline wrap-anywhere">
+          {(row.resources as { name?: string } | null)?.name} · session ended {formatDateTime(row.ends_at)}
+        </Link>)}
+      </section>
+      {paused > 0 && (
+        <Link href="/owner/handover?review=repairs" className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-status-maintenance-bg px-5 py-4 text-sm font-medium text-status-maintenance">
+          <span className="flex items-center gap-2"><Wrench size={16} aria-hidden />{paused} {paused === 1 ? 'resource' : 'resources'} under maintenance</span>
+          <span className="inline-flex items-center gap-2">Review repairs <ArrowRight size={16} aria-hidden /></span>
+        </Link>
+      )}
+      {inspections.error && <DashboardQueryError title="Handover reviews could not be loaded" />}
+      {inspections.count ? (
+        <Link href="/owner/handover?review=pending" className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-teal/20 bg-teal-soft px-5 py-4 text-sm font-medium text-navy">
+          <span>{inspections.count} {inspections.count === 1 ? 'handover needs' : 'handovers need'} your review</span>
+          <span className="inline-flex items-center gap-2">Review handovers <ArrowRight size={16} aria-hidden /></span>
+        </Link>
+      ) : null}
 
       <OperationsSummary label="Resource manager overview" items={[
         {
@@ -129,39 +163,6 @@ export async function OwnerDashboard() {
         },
       ]} />
 
-      {paused > 0 && (
-        <Link href="/owner/handover?review=repairs" className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-status-maintenance-bg px-5 py-4 text-sm font-medium text-status-maintenance">
-          <span className="flex items-center gap-2"><Wrench size={16} aria-hidden />{paused} {paused === 1 ? 'resource' : 'resources'} under maintenance</span>
-          <span className="inline-flex items-center gap-2">Review repairs <ArrowRight size={16} aria-hidden /></span>
-        </Link>
-      )}
-      {inspections.error && <DashboardQueryError title="Handover reviews could not be loaded" />}
-      {inspections.count ? (
-        <Link href="/owner/handover?review=pending" className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-teal/20 bg-teal-soft px-5 py-4 text-sm font-medium text-navy">
-          <span>{inspections.count} {inspections.count === 1 ? 'handover needs' : 'handovers need'} your review</span>
-          <span className="inline-flex items-center gap-2">Review handovers <ArrowRight size={16} aria-hidden /></span>
-        </Link>
-      ) : null}
-
-      <section className="surface-panel p-4 sm:p-5">
-        <h2 className="font-semibold">Today · {formatDate(today, { weekday: true })} IST</h2>
-        <div className="mt-3 grid gap-2 text-sm sm:grid-cols-3">
-          {[
-            { label: 'Overdue sessions', count: sessionsResult.error ? null : overdue.length, url: '/owner/handover' },
-            { label: 'Collection windows', count: sessionsResult.error ? null : sessionsToday.filter(b => b.status === 'approved').length, url: '/owner/handover' },
-            { label: 'Maintenance holds', count: resourcesResult.error ? null : paused, url: '/owner/handover?review=repairs' },
-          ].map(({ label, count, url }) => (
-            <Link key={label} href={url} className="group flex min-h-12 items-center justify-between gap-2 rounded-lg bg-canvas p-3 transition-colors hover:bg-teal-soft">
-              {label}
-              <strong className="ml-auto tabular-nums">{count ?? '—'}</strong>
-              <ArrowRight size={15} aria-hidden className="shrink-0 text-link motion-safe:transition-transform motion-safe:group-hover:translate-x-0.5" />
-            </Link>
-          ))}
-        </div>
-        {overdue.slice(0,3).map(row => <Link key={row.id} href={`/owner/handover?bookingId=${row.id}`} className="mt-2 flex min-h-11 items-center text-sm text-status-rejected underline wrap-anywhere">
-          {(row.resources as { name?: string } | null)?.name} · session ended {formatDateTime(row.ends_at)}
-        </Link>)}
-      </section>
       {profileResult.error ? <DashboardQueryError title="Your profile could not be loaded" /> : null}
       {resourcesResult.error ? <DashboardQueryError title="Your resource inventory could not be loaded" /> : null}
       {(requestsResult.error || sessionsResult.error) && <DashboardQueryError title="Booking activity could not be loaded" />}

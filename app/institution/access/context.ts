@@ -9,9 +9,9 @@ export async function accessContext() {
   return verified ? session : null
 }
 
-export async function adminData({ supabase, institution }: NonNullable<Awaited<ReturnType<typeof accessContext>>>) {
-  const { data, error } = await supabase.rpc('campus_access', {
-    p_action: 'admin', p_data: { institution_id: institution.id },
+export async function adminData({ supabase, institution }: NonNullable<Awaited<ReturnType<typeof accessContext>>>, view = 'requests', page = 1, id?: string) {
+  const { data, error } = await supabase.rpc('case_workflow', {
+    p_action: 'admin', p_data: { institution_id: institution.id, view, page, id },
   })
   return error || !data ? null : data as AdminData
 }

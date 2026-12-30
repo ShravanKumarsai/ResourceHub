@@ -36,7 +36,7 @@ export async function GET(request: NextRequest) {
     )
     if (error || !data.user) return redirectTo('/login?auth_error=1')
     if (recovery) return redirectTo('/reset-password')
-    if (data.session?.provider_token || ['google', 'azure'].includes(data.user.app_metadata.provider ?? '')) {
+    if (data.user.app_metadata.provider?.startsWith?.('sso:') || data.session?.provider_token || ['google', 'azure'].includes(data.user.app_metadata.provider ?? '')) {
       const resource = request.cookies.get('rh_oauth_resource')?.value
       const draft = accessIntent(Object.fromEntries(new URLSearchParams(request.cookies.get('rh_oauth_access')?.value)))
       const response = redirectTo(draft ? accessHref('/access', draft) : withResource('/auth/workspace', resource))

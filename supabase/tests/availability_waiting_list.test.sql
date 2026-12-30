@@ -419,6 +419,11 @@ SELECT throws_ok($$select public.request_resource_booking('00000000-0000-4000-80
   '23P01','This time is held for a waiting-list offer.','Direct requests cannot skip a hold');
 SELECT ok(not has_function_privilege('authenticated','public.process_waiting_list_expiry()','EXECUTE'),
   'Only the scheduler may run expiration');
+UPDATE public.waiting_list_entries SET offer_expires_at=now()+interval '2 minutes' WHERE status='offered';
+SELECT public.process_waiting_list_expiry();
+SELECT public.process_waiting_list_expiry();
+SELECT is((select count(*) from public.notifications where dedupe_key like 'unseen-offer:%' and institution_id='00000000-0000-4000-8000-000000009815'),
+  1::bigint,'Unread offer nearing expiry alerts manager once');
 UPDATE public.waiting_list_entries SET offer_expires_at = now() - interval '1 second' WHERE status = 'offered';
 SELECT public.process_waiting_list_expiry();
 SELECT is((SELECT status FROM public.list_my_resource_waiting_list()),'offered','Expiring an offer advances the queue');

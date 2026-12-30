@@ -19,3 +19,15 @@ With a 120 ms delay per Supabase call, the earlier build at e84be28 issued 20 ba
 - RouteLink disables viewport prefetch. ResourceLink waits for pointer dwell or keyboard focus. The desktop landing test in e2e/public.spec.ts guards against bringing back automatic requests.
 - React cache shares verified identity only inside one server render. Leave membership, MFA, row-level security and booking conflict checks in place. Keep private schedules out of shared caches.
 - Vercel functions run in arn1 alongside the current Supabase region in Stockholm. If the database moves, review vercel.json and verify the compute region in x-vercel-id on a dynamic response.
+
+## Opt-in campus measurements
+
+Open **Campus speed test** in the public footer. Choose India, Outside India or Unspecified, then start the local test. In the same tab, load each target URL directly, interact with a control and background the tab before returning. Reload for each trial. The test groups document-level readings by the initial route family, viewport width category and chosen region. Client-side transitions stay in the original document’s reading. Capture at least 20 trials per group and compare similar network conditions. Tiny groups are diagnostic only.
+
+Use the footer to download rounded timings or stop and clear. No analytics endpoint receives readings. The last 100 documents remain in this tab’s session storage. The summary uses nearest-rank p75, excludes missing readings and targets LCP ≤ 2,500 ms, INP ≤ 200 ms and CLS ≤ 0.1.
+
+## Email delivery and unread offers
+
+Apply the delivery receipts migration first. Configure the server-only environment variable `RESEND_WEBHOOK_SECRET` using the signing secret for a Resend endpoint at `/api/notifications/receipt`. Subscribe to `email.delivered`, `email.bounced` and `email.complained`. The endpoint needs the existing service-role configuration. Leave the secret unset to disable receipts. Use a different signing secret and test inbox in staging. Only the latest event type and timestamp are stored alongside the existing provider message ID. A delivered status indicates receiving mail-server acceptance. Confirm arrival on a consenting participant’s phone separately.
+
+Run the existing notification scheduler every minute. An unread offer within three minutes of expiry creates a deduplicated alert for the current active resource manager. Institution reports display queue age, failed or delayed jobs, delivered emails, bounces and complaints. An in-app read, an email receipt and a claimed booking are separate signals.

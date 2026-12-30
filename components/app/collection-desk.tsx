@@ -6,12 +6,17 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { formatDateTime } from '@/lib/format'
 
-type Request = { id: string; resource: string; student: string; tag: string | null; expires: string }
+type Request = { id: string; resourceId: string; resource: string; student: string; tag: string | null; expires: string }
 
-export function CollectionDesk() {
+export function CollectionDesk({ asset }: { asset?: string }) {
+  const [selected, setSelected] = useState(asset)
+  const [search, setSearch] = useState('')
   const [requests, setRequests] = useState<Request[]>([])
   const [busy, setBusy] = useState(false)
   const [message, setMessage] = useState('')
+
+  const visible = requests.filter(item => (!selected || selected === item.resourceId) &&
+    (item.tag || '').toLowerCase().includes(search.trim().toLowerCase()))
 
   async function refresh(id?: string, reference?: string) {
     setBusy(true)
@@ -37,8 +42,13 @@ export function CollectionDesk() {
       <h2 className="font-semibold">Supervised collections</h2>
       <Button variant="outline" disabled={busy} onClick={() => void refresh()}>Refresh requests</Button>
     </div>
-    {!busy && !message && !requests.length && <p className="text-ink-muted">No students waiting for release.</p>}
-    {requests.map(item => <form key={item.id} className="space-y-2 border-t pt-3" onSubmit={e => {
+    <div className="flex flex-wrap items-end gap-2">
+      {selected ? <p className="py-3">Showing only the scanned unit.</p> :
+        <label>Find by asset tag<Input type="search" value={search} onChange={e => setSearch(e.target.value)} /></label>}
+      {(selected || search) && <Button variant="outline" onClick={() => { setSearch(''); setSelected(undefined) }}>Show all units</Button>}
+    </div>
+    {!busy && !message && !visible.length && <p className="text-ink-muted">No matching students waiting for release.</p>}
+    {visible.map(item => <form key={item.id} className="space-y-2 border-t pt-3" onSubmit={e => {
       e.preventDefault()
       void refresh(item.id, String(new FormData(e.currentTarget).get('reference')))
     }}>

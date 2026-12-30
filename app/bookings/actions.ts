@@ -1,5 +1,6 @@
 'use server'
 
+import type { BookingTerms } from '@/lib/resources/campus'
 import { verifyEvidence } from '@/lib/uploads/server'
 import { revalidatePath } from 'next/cache'
 import { parseUtcDate, sessionPhase } from './schedule'
@@ -10,6 +11,7 @@ const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3
 
 function toRpcErrorMessage(error: { message?: string; code?: string }) {
   const message = error?.message ?? ''
+  if (message === 'Unit blocked for calibration or turnaround.') return 'Calibration or turnaround blocks this unit. Choose a later time or a different unit.'
   if (message === 'Maintenance is scheduled for this time.') return 'This resource is under maintenance for the selected time. Check the schedule for updates.'
   if (message === 'Safety clearance required.') return 'Safety clearance required. Contact the equipment manager before booking.'
   if (message === 'This time is held for a waiting-list offer.') return 'This time is held for a waiting-list offer. Choose another slot.'
@@ -51,6 +53,9 @@ export async function submitBookingRequest(input: {
   idempotencyKey: string
   replaces?: string
   extraWeeks?: string[]
+  projectId?: string
+  overBudget?: boolean
+  expected: BookingTerms[]
 }) {
   const { supabase, user } = await requireWorkspaceRole('student')
 
@@ -79,25 +84,31 @@ export async function submitBookingRequest(input: {
       extra.some(key => typeof key !== 'string' || !UUID_PATTERN.test(key))) {
     return { error: 'Select one to three sessions.' }
   }
-  // Keep all capacity, conflict and permission checks in one database transaction.
-  const rpcArgs = {
-    p_resource_id: input.resourceId,
-    p_starts_at: input.startsAt,
-    p_ends_at: input.endsAt,
-    p_purpose: purpose,
+  if (!Array.isArray(input.expected) || input.expected.length !== extra.length + 1) {
+    return { error: 'Review the rate for each session before booking.' }
   }
-  const { data, error } = input.replaces
-    ? await supabase.rpc('reschedule_resource_booking_once', { ...rpcArgs, p_key: input.idempotencyKey, p_booking_id: input.replaces })
-    : extra.length
-      ? await supabase.rpc('request_weekly_sessions', { ...rpcArgs, p_keys: [input.idempotencyKey, ...extra] })
-      : await supabase.rpc('request_resource_booking', { ...rpcArgs, p_idempotency_key: input.idempotencyKey })
-
+  const { data, error } = await supabase.rpc('booking_pilot', {
+    p_action: 'book',
+    p_data: {
+      resource: input.resourceId, starts: input.startsAt, ends: input.endsAt,
+      purpose, replaces: input.replaces ?? null, keys: [input.idempotencyKey, ...extra],
+      expected: input.expected, project_id: input.projectId, over_budget: input.overBudget === true ? 'yes' : 'no',
+    },
+  })
   if (error) {
+    if (error.message.includes('budget warning')) return { error: 'Project funds changed. Reopen the project selector and review your budget.' }
+    if (error.message === 'Booking quote changed.') {
+      const updated = JSON.parse(error.details || 'null') as BookingTerms[] | null
+      if (updated?.length === input.expected.length) {
+        return { error: 'Your rate or access changed. Review the new terms before submitting.', updated }
+      }
+      return { error: 'Your access changed. Refresh this page to check your approved dates.' }
+    }
     const reason = error.message === 'Clock change in series.' ? 'A clock change affects the selected time.' : toRpcErrorMessage(error)
     return { error: extra.length ? 'Could not reserve the weekly series. ' + reason : reason }
   }
 
-  if (!data) return { error: 'No reference returned. Check My bookings before trying again.' }
+  if (typeof data !== 'string' || !data) return { error: 'No reference returned. Check My bookings before trying again.' }
   revalidatePath('/student/handover')
   revalidatePath('/student/bookings')
   revalidatePath('/student/dashboard')

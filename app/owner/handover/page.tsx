@@ -4,6 +4,7 @@ import { ManagerHandoverHistory } from '@/components/app/manager-handover-histor
 
 export const metadata: Metadata = { title: 'Handover history' }
 
-export default function Page() {
-  return <><CollectionDesk /><ManagerHandoverHistory /></>
+export default async function Page({ searchParams }: { searchParams: Promise<{ asset?: string }> }) {
+  const { asset } = await searchParams
+  return <><CollectionDesk key={asset} asset={asset} /><ManagerHandoverHistory /></>
 }

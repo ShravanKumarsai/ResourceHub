@@ -134,6 +134,8 @@ function Breadcrumbs({ role }: { role: Role }) {
     bookings: 'My bookings',
     handover: role === 'owner' ? 'Handover' : 'Collect & return',
     incidents: role === 'owner' ? 'Incidents' : role === 'institution' ? 'Institution incidents' : 'Incident reports',
+    pilot: 'Campus readiness',
+    lab: role === 'owner' ? 'Lab operations' : 'Calibration',
     reports: 'Reports',
     settings: 'Booking rules',
     saved: 'Saved',

@@ -3,6 +3,7 @@ import { reviewStage, type Application } from '@/app/institution/access/model'
 import { formatDate, indiaDate } from '@/lib/format'
 import { NativeSelect } from '@/components/ui/native-select'
 import { Textarea } from '@/components/ui/textarea'
+import { CaseHistory } from './case-history'
 import { AccessForm } from './access-form'
 import { institutionDateTime } from './ist'
 
@@ -53,21 +54,27 @@ export function ApplicationReview({ app, campus, self, names }: {
         className="inline-flex min-h-11 items-center gap-2 font-medium text-link underline">
         <FileDown className="size-4" aria-hidden /> Download supporting PDF
       </a>}
-      {stage && app.user_id === self ? <p className="text-ink-muted">Another administrator must review your request.</p> :
+      <CaseHistory application={app} />
+      {app.independent && stage !== 'revoke' ? <p>Another administrator must decide this appeal.</p> :
+        stage && app.user_id === self ? <p className="text-ink-muted">Another administrator must review your request.</p> :
         stage && !(expired && stage === 'revoke') && <AccessForm campus={campus} action="review" id={app.id}
           danger={stage === 'revoke'} label={stage === 'revoke' ? 'Revoke access' : 'Save decision'}>
           {stage === 'revoke' ? <>
             <input type="hidden" name="decision" value="revoke" />
-            <p className="text-status-rejected">Revoking access may affect upcoming bookings. Review them after saving.</p>
+            <p className="text-status-rejected">Check upcoming bookings before revoking access. Contact the equipment manager if a reservation needs to change.</p>
+            {!!app.at_risk?.length && <ul className="rounded-lg bg-canvas p-3">
+              {app.at_risk.map(b => <li key={b.id}>{b.name} · {institutionDateTime(b.starts_at)}</li>)}
+            </ul>}
           </> : <label className="block">Decision
             <NativeSelect name="decision" required defaultValue="" className="mt-1 h-11">
               <option value="" disabled>Choose a decision</option>
               {!expired && <option value={stage}>{stage === 'endorse' ? 'Endorse for host review' :
                 student ? 'Approve enrollment' : 'Approve equipment access'}</option>}
+              <option value="correct">Request a correction</option>
               <option value="reject">Reject application</option>
             </NativeSelect>
           </label>}
-          <label className="block">Note to applicant{stage === 'revoke' ? '' : ' (required for rejection)'}
+          <label className="block">Note to applicant{stage === 'revoke' ? '' : ' (required for corrections or rejection)'}
             <Textarea name="note" className="mt-1" required={stage === 'revoke'} maxLength={500} />
           </label>
           <label className="flex min-h-11 items-center gap-3">

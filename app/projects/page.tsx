@@ -1,0 +1,119 @@
+import { notFound } from 'next/navigation'
+import { ArrowUpRight, BookOpen } from 'lucide-react'
+import { requireAuthenticatedUser } from '@/lib/auth/server'
+import { isUuid } from '@/lib/auth/access'
+import { RouteLink as Link } from '@/components/ui/route-link'
+import { buttonVariants } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
+import { NativeSelect } from '@/components/ui/native-select'
+import { Textarea } from '@/components/ui/textarea'
+import { SectionCard, PageHeader } from '@/components/page-header'
+import { WorkflowForm } from '@/components/app/workflow-form'
+import { formatINR, formatDateTime } from '@/lib/format'
+import { saveProject } from './actions'
+import { balance, type Project, type Team } from './model'
+
+export const metadata = { title:'Research projects' }
+
+export default async function Projects({searchParams}:{searchParams:Promise<{id?:string}>}) {
+  const {supabase} = await requireAuthenticatedUser()
+  const {id} = await searchParams
+  if (id && !isUuid(id)) notFound()
+  const {data,error}=await supabase.rpc('research_hub',{p_action:id?'detail':'mine',p_data:id?{id}:{}})
+  if (error?.code==='42501') notFound()
+  if (error || !data) return <main className="container-page py-12"><h1>Projects unavailable</h1><Link href="/auth/status">Return to workspaces</Link></main>
+  return <main id="main" className="container-page min-h-screen space-y-6 py-8 wrap-anywhere">
+    <nav className="flex flex-wrap gap-x-6 text-sm font-semibold text-link">
+      <Link href="/auth/status">Workspaces</Link><Link href="/projects">All projects</Link><Link href="/access">My applications</Link>
+    </nav>
+    {id ? <Detail p={data as unknown as Project}/> : <Index team={data as unknown as Team}/>}
+  </main>
+}
+function Index({team}:{team:Team}) {
+  return <>
+    <PageHeader title="Research projects" description="Plan your work, request sponsorship and track session costs in rupees."/>
+    <div className="grid items-start gap-5 lg:grid-cols-2">
+      <div className="min-w-0 space-y-5">
+        <SectionCard title="My projects">
+          {team.projects.map(p=><Link key={p.id} className="flex min-h-16 items-center gap-3 border-b border-line py-3 font-semibold hover:text-link" href={'/projects?id='+p.id}>
+            <BookOpen aria-hidden className="shrink-0 text-link" size={20}/><span className="flex-1">{p.name}<span className="block text-xs font-normal text-ink-muted">{p.lead?'Project lead':'Team member'}</span></span><ArrowUpRight aria-hidden size={16}/>
+          </Link>)}
+          {!team.projects.length && <p>Create your first project or accept an invitation from a colleague.</p>}
+        </SectionCard>
+        {team.requests.map(r=><SectionCard key={r.id} title={r.name}>
+          <p className="text-sm">{r.from || 'A colleague'} invited you as a {r.capacity}. {r.capacity==='supervisor' && 'Endorsement requires campus staff access and MFA. '}Accepting shares project costs and session details with you. Equipment permissions require separate approval.</p>
+          <p className="my-4 whitespace-pre-line text-sm">{r.proposal}</p>
+          <WorkflowForm action={saveProject.bind(null,'respond',r.id)} label="Record decision">
+            <NativeSelect name="decision" required defaultValue=""><option value="">Choose a response</option><option value="accepted">{r.capacity==='supervisor'?'Endorse project':'Join project'}</option><option value="declined">Decline</option></NativeSelect>
+          </WorkflowForm>
+        </SectionCard>)}
+        <SectionCard title="Research profile">
+          <WorkflowForm action={saveProject.bind(null,'profile','')} label="Save profile">
+            <label>Affiliation<Input name="affiliation" maxLength={160} defaultValue={team.profile.affiliation || ''}/></label>
+            <label>ORCID iD · self-reported<Input name="orcid" placeholder="0000-0000-0000-0000" defaultValue={team.profile.orcid || ''}/></label>
+            <label>Experience<Textarea name="experience" maxLength={2000} defaultValue={team.profile.experience || ''}/></label>
+          </WorkflowForm>
+        </SectionCard>
+      </div>
+      <SectionCard title="New project">
+        <WorkflowForm action={saveProject.bind(null,'create','')} label="Create project">
+          <label>Title<Input name="name" minLength={3} maxLength={160} required/></label>
+          <label>Proposal<Textarea name="proposal" minLength={20} maxLength={4000} rows={5} required/></label>
+          <label>Funding source<Input name="funding" maxLength={240}/></label>
+          <label>Planning budget (₹)<Input type="number" name="budget" min={0} step="0.01" required/></label>
+        </WorkflowForm>
+      </SectionCard>
+    </div>
+  </>
+}
+function Detail({p}:{p:Project}) {
+  const action=(op:string)=>saveProject.bind(null,op,p.id)
+  return <>
+    <PageHeader title={p.name} description={p.funding || 'Research project'} actions={<Link href={'/access?kind=researcher&projectId='+p.id} className={buttonVariants()}>Apply for equipment</Link>}/>
+    <div className="grid grid-cols-2 gap-4 rounded-xl bg-navy p-5 text-white md:grid-cols-5">
+      {Object.entries({Budget:p.budget,Planned:p.planned,Usage:p.actual,Adjustments:p.adjustments,Remaining:balance(p)}).map(([k,v])=><div key={k}>
+        <span className="text-xs">{k}</span><strong className={'block text-xl tabular-nums '+(k==='Remaining'?'text-emphasis':'')}>{formatINR(v)}</strong>
+      </div>)}
+    </div>
+    <p className="text-sm text-ink-muted">Planning estimate only. Usage uses recorded loan hours. No payment is collected. {p.unpriced>0 && p.unpriced+' unpriced sessions excluded.'}</p>
+    <div className="grid items-start gap-5 lg:grid-cols-2">
+      <div className="min-w-0 space-y-5">
+        <SectionCard title="Sessions" actions={<a className="font-semibold text-link underline" href={'/projects/statement?id='+p.id}>Statement CSV</a>}>
+          {!p.sessions.length && <p className="text-sm">Link your own session to share its times and costs with the team.</p>}
+          {p.sessions.map(s=><div className="border-b border-line py-3 text-sm" key={s.id}><strong>{s.name}</strong> · {s.status}<p>{formatDateTime(s.starts_at)} · {s.actual===null && s.planned===null?'No estimate':formatINR(s.actual??s.planned??0)}</p></div>)}
+          {p.choices.length>0 && <div className="mt-4"><WorkflowForm action={action('link')} label="Link session">
+            <label>Share my session with this team<NativeSelect name="booking" required defaultValue=""><option value="">Select a booking</option>{p.choices.map(s=><option key={s.id} value={s.id}>{s.name} · {formatDateTime(s.starts_at)} · {s.cost===null?'Unpriced':formatINR(s.cost)}</option>)}</NativeSelect></label>
+            {p.choices.some(s=>s.cost!==null && s.cost>balance(p)) && <label className="grid-cols-[auto_1fr] items-center"><input type="checkbox" name="confirm" value="yes"/>Allow this session to exceed the remaining budget</label>}
+          </WorkflowForm></div>}
+        </SectionCard>
+        <SectionCard title="Proposal">
+          <p className="whitespace-pre-line text-sm">{p.proposal}</p>
+          {p.applications.map(a=><Link className="mt-3 block text-sm text-link" key={a.id} href={'/access?case='+a.id+'#application-'+a.id}>{a.name} · {a.status}</Link>)}
+        </SectionCard>
+      </div>
+      <div className="min-w-0 space-y-5">
+        {p.lead && <SectionCard title="Team and sponsorship">
+          {p.people.map(person=><div key={person.id} className="my-3 space-y-2 border-b border-line pb-3 text-sm">{person.address} · {person.capacity} · {person.decision}
+            {['pending','accepted'].includes(person.decision) && <WorkflowForm action={action('revoke')} label="Revoke invitation or access" danger><input type="hidden" name="invite" value={person.id}/></WorkflowForm>}
+          </div>)}
+          <WorkflowForm action={action('invite')} label="Invite to project">
+            <p>Invitations appear in Projects for the verified email address. Members see the proposal, session times and costs. Only an active manager or campus administrator with MFA can endorse a project. Sponsorship does not authorize equipment use.</p>
+            <label>Recipient email<Input type="email" name="email" required maxLength={254}/></label>
+            <label>Role<NativeSelect name="capacity"><option value="collaborator">Collaborator</option><option value="supervisor">Supervisor</option></NativeSelect></label>
+          </WorkflowForm>
+        </SectionCard>}
+        <SectionCard title="Budget details">
+          {p.lead && <WorkflowForm action={action('budget')} label="Update budget">
+            <label>Budget (₹)<Input name="budget" type="number" min={0} step="0.01" defaultValue={p.budget} required/></label>
+          </WorkflowForm>}
+          {p.costs.map(c=><p key={c.id} className="my-3 text-sm">{c.label} · {formatINR(c.amount)}</p>)}
+          {p.lead && <div className="mt-5 border-t border-line pt-4"><WorkflowForm action={action('cost')} label="Record adjustment">
+            <input type="hidden" value={crypto.randomUUID()} name="key"/>
+            <label>Consumable or correction<Input name="label" minLength={3} maxLength={160} required/></label>
+            <label>Amount in ₹ (negative for credits)<Input name="amount" type="number" step="0.01" required/></label>
+          </WorkflowForm></div>}
+        </SectionCard>
+      </div>
+    </div>
+  </>
+}

@@ -1,3 +1,4 @@
+import { VitalObserver } from '@/components/site/vital-observer'
 import { AppConnection } from '@/components/site/app-connection'
 import type { Metadata, Viewport } from 'next'
 import { GeistSans } from 'geist/font/sans'
@@ -31,6 +32,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       <body className="min-h-dvh font-sans antialiased">
         <TooltipProvider>
           <AppConnection />
+          <VitalObserver />
           {children}
           <Toaster position="top-right" />
         </TooltipProvider>

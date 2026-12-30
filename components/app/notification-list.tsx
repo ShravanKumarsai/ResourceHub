@@ -38,6 +38,14 @@ function HandoverNotificationDetails({ details, recipientId }: { details: Json; 
 
   const isHandover = details.type === 'handover_summary'
   const student = details.studentId === recipientId
+  if (details.type === 'campus_access') {
+    const href = isUuid(details.applicationId) ? '/access?case=' + details.applicationId : '/access'
+    return <Link href={href} className="mt-2 inline-flex text-sm font-medium underline">View application</Link>
+  }
+  if (details.type === 'access_review') {
+    const href = details.url === '/owner/requests' ? '/owner/requests' : '/student/bookings'
+    return <Link href={href} className="mt-2 inline-flex text-sm font-medium underline">Review booking access</Link>
+  }
   if (details.type === 'handover_review') {
     return <Link href={details.student ? '/student/incidents' : '/owner/incidents'} className="mt-2 inline-flex text-sm font-medium underline">View incident</Link>
   }

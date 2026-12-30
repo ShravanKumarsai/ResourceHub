@@ -3,6 +3,7 @@ on:
   push:
     branches: [main, 'codex/**']
     paths:
+      - 'pnpm-lock.yaml'
       - 'app/bookings/**'
       - 'app/*/handover/**'
       - 'components/app/*handover*'
@@ -13,6 +14,13 @@ on:
       - 'components/resource/booking-panel*'
       - 'e2e/handover*'
       - 'e2e/mobile.spec.ts'
+      - 'e2e/pilot.spec.ts'
+      - 'app/projects/**'
+      - 'app/operator/**'
+      - 'app/institution/pilot/**'
+      - 'app/*/lab/**'
+      - 'components/owner/lab-controls.tsx'
+      - 'components/app/workflow-form.tsx'
       - 'e2e/directory.spec.ts'
       - 'app/**/access/**'
       - 'app/access/**'
@@ -47,7 +55,7 @@ jobs:
       - run: pnpm exec playwright test e2e/handover.spec.ts --workers=1 --retries=0
       - name: Check phone interactions in Chromium and WebKit
         run: |
-          pnpm exec playwright test e2e/mobile.spec.ts --browser=chromium --workers=1 --retries=0
-          pnpm exec playwright test e2e/mobile.spec.ts --browser=webkit --workers=1 --retries=0
+          pnpm exec playwright test e2e/mobile.spec.ts e2e/pilot.spec.ts --browser=chromium --workers=1 --retries=0
+          pnpm exec playwright test e2e/mobile.spec.ts e2e/pilot.spec.ts --browser=webkit --workers=1 --retries=0
       - if: always()
         run: supabase stop --no-backup

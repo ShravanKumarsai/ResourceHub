@@ -34,6 +34,7 @@ interface Institution {
 }
 
 interface InstitutionDashboardProps {
+  reviews: { overdue: number; endorsements: number; conflicts: number } | null
   pages: Pages
   institution: Institution
   pendingCount: number | null
@@ -51,6 +52,7 @@ interface InstitutionDashboardProps {
 
 export function InstitutionDashboard({
   institution,
+  reviews,
   pages,
   membershipCounts,
   resourceCount,
@@ -86,6 +88,21 @@ export function InstitutionDashboard({
             </Link>
           </div>
         </div>
+
+        {reviews && (reviews.overdue + reviews.endorsements + reviews.conflicts > 0) && (
+          <nav aria-label="Access needing attention" className="mt-5 flex flex-wrap items-center gap-x-5 rounded-xl border border-line bg-card px-4 py-2 text-sm">
+            <span className="inline-flex min-h-11 items-center gap-2 font-semibold text-status-pending"><Clock3 size={16} aria-hidden /> Needs attention</span>
+            {[
+              [reviews.overdue, 'overdue applications', 'requests'],
+              [reviews.endorsements, 'overdue endorsements', 'visits'],
+              [reviews.conflicts, 'booking access conflicts', 'grants'],
+            ].map(([count,label,view]) => Number(count) > 0 && (
+              <Link key={view} href={'/institution/access?view=' + view} className="inline-flex min-h-11 items-center gap-2 font-medium text-link hover:underline">
+                {count} {label}<ArrowRight size={15} aria-hidden />
+              </Link>
+            ))}
+          </nav>
+        )}
 
         {!hasCampusName(institution.name) && (
           <div className="mt-5 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-line bg-teal-soft p-4 text-sm">

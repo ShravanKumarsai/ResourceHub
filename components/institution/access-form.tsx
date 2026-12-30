@@ -6,11 +6,12 @@ import { manageAccess } from '@/app/institution/access/actions'
 import { maxRosterBytes, readRoster, rosterHeader } from '@/app/institution/access/model'
 import { ProgressButton } from '@/components/app/action-progress'
 import { Input } from '@/components/ui/input'
+import { createClient } from '@/lib/supabase/client'
 import { indiaDate } from '@/lib/format'
 
 export function AccessForm({ campus, action, label, id, children, disabled, danger, onSaved }: {
   campus: string
-  action: 'review' | 'profile' | 'roster' | 'partner' | 'partnership'
+  action: 'remove' | 'review' | 'profile' | 'roster' | 'partner' | 'partnership'
   label: string
   id?: string
   children: ReactNode
@@ -50,8 +51,10 @@ export function AccessForm({ campus, action, label, id, children, disabled, dang
   </form>
 }
 
+type Change = { email: string; category: 'add' | 'omitted' | 'transfer' | 'update'; bookings: number }
+
 export function RosterUpload({ campus }: { campus: string }) {
-  const [preview, setPreview] = useState<{ csv: string; rows: ReturnType<typeof readRoster> }>()
+  const [preview, setPreview] = useState<{ csv: string; changes: Change[]; rows: ReturnType<typeof readRoster> }>()
   const [error, setError] = useState('')
   const [reading, setReading] = useState(false)
   return <AccessForm campus={campus} action="roster" label="Import roster" disabled={!preview || reading} onSaved={() => setPreview(undefined)}>
@@ -70,7 +73,12 @@ export function RosterUpload({ campus }: { campus: string }) {
           try {
             if (file.size > maxRosterBytes) throw new Error('Use a file up to 256 KB.')
             const csv = await file.text()
-            setPreview({ csv, rows: readRoster(csv, indiaDate()) })
+            const rows = readRoster(csv, indiaDate())
+            const { data, error } = await createClient().rpc('case_workflow', {
+              p_action: 'preview', p_data: { institution_id: campus, rows },
+            })
+            if (error || !Array.isArray(data)) throw new Error('Could not compare this list with the current roster. Try again.')
+            setPreview({ csv, rows, changes: data as Change[] })
           } catch (e) {
             setError(e instanceof Error ? e.message : 'Could not read this file.')
           } finally {
@@ -79,12 +87,18 @@ export function RosterUpload({ campus }: { campus: string }) {
         }} />
     </label>
     {error && <p role="alert" className="text-status-rejected">{error}</p>}
+    {reading && <p role="status">Comparing with saved students…</p>}
     {preview && <div className="rounded-lg bg-canvas p-3 text-xs leading-5">
       <input type="hidden" name="csv" value={preview.csv} />
       <p role="status" className="font-semibold">{preview.rows.length} ready to import</p>
+      <p>Students omitted from the file stay on the roster. Review grants before suspending any access.</p>
+      <ul className="my-2 max-h-48 overflow-y-auto">
+        {preview.changes.map(r => <li key={r.email}><strong className="capitalize">{r.category}</strong> · {r.email} · {r.bookings} upcoming bookings</li>)}
+      </ul>
+      <details><summary className="cursor-pointer">All submitted entries</summary>
       <ul className="mt-2 max-h-48 overflow-y-auto">
         {preview.rows.map(r => <li key={r.email}>{r.email} · {r.student_id} · {r.department} · {r.valid_until}</li>)}
-      </ul>
+      </ul></details>
       <label className="mt-2 flex min-h-11 items-center gap-2">
         <input type="checkbox" required className="size-5 shrink-0 accent-teal" />
         I checked the entries and understand this updates existing matches.

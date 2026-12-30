@@ -72,7 +72,7 @@ function RequestCard({
   const competing = booking.overlaps?.filter(other => other.status === 'pending') ?? []
   const override = competing.some(other => other.earlier)
   const missing = note.trim().length < 5
-  const blocked = reviewing || booking.underRepair || started || conflicts.length > 0 || !booking.cleared || (override && missing)
+  const blocked = reviewing || !!booking.accessReview || booking.underRepair || started || conflicts.length > 0 || !booking.cleared || (override && missing)
   const hint = override ? 'Required for decline or out-of-order approval · 5 characters minimum' : 'Required for decline · 5 characters minimum'
 
   return (
@@ -145,6 +145,7 @@ function RequestCard({
 
         <div className="mx-5 mb-4 space-y-2 rounded-xl bg-canvas p-3 text-sm">
           <p>{booking.cleared ? 'Training requirements met through session end' : 'Training clearance needed'} · {Math.max(0,Math.floor((now-Date.parse(booking.createdAt))/60000))} min waiting</p>
+          {booking.accessReview && <p className="text-status-pending">Access changed. Ask the applicant to renew access before you approve.</p>}
           <p>Review before {formatDateTime(booking.startsAt)}.</p>
           {competing.length > 0 && <>
             <p className="font-medium">Overlapping requests · oldest first</p>
@@ -392,6 +393,9 @@ export function OwnerRequests({ initial }: { initial: QueuePage | null }) {
                 resourceNameMap={resourceNames}
                 renderActions={(booking) => (
                   <>
+                    {booking.accessReview && <p className="max-w-xs text-sm text-status-pending">
+                      Checkout paused. Coordinate access renewal or an alternative by {formatDateTime(booking.accessReview.deadline)}.
+                    </p>}
                     {booking.accessKind && <p className="text-sm">{kindLabels[booking.accessKind]}{booking.resourceRate != null && ' · ' + formatPrice(booking.resourceRate)}</p>}
                     {booking.status === 'approved' && booking.autoMove && booking.preferredStart &&
                       <p className="text-sm">Priority move requested · {formatDateTime(booking.preferredStart)}{booking.backups?.length ? ` + ${booking.backups.length} ${booking.backups.length === 1 ? 'backup' : 'backups'}` : ''}</p>}

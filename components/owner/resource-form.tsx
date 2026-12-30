@@ -442,12 +442,12 @@ export function ResourceForm({
           <Field id="rf-safety" label="Safety requirements">
             <Textarea id="rf-safety" rows={4} value={safety} onChange={(e) => setSafety(e.target.value)} />
           </Field>
-          <Field id="rf-usecases" label="Typical use cases">
-            <Textarea id="rf-usecases" rows={4} value={useCases} onChange={(e) => setUseCases(e.target.value)} />
+          <Field id="rf-usecases" label="Typical use cases and search synonyms">
+            <Textarea placeholder="One per line, e.g. surface imaging or SEM" id="rf-usecases" rows={4} value={useCases} onChange={(e) => setUseCases(e.target.value)} />
           </Field>
           <div className="md:col-span-2">
             <Field id="rf-instructions" label="Usage instructions">
-              <Textarea id="rf-instructions" rows={4} value={instructions} onChange={(e) => setInstructions(e.target.value)} />
+              <Textarea placeholder="Add a line beginning Sample prep: to show it in comparisons" id="rf-instructions" rows={4} value={instructions} onChange={(e) => setInstructions(e.target.value)} />
             </Field>
           </div>
         </div>

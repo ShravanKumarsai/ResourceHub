@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { applicationData, applicationStage, acceptsApplication, validEvidence } from './model.ts'
+import { applicationData, applicationStage, renewalStart, acceptsApplication, validEvidence } from './model.ts'
 
 test('enrollment fields do not carry over into visiting or researcher applications', () => {
   const form = new FormData()
@@ -50,4 +50,19 @@ test('only PDF uploads within the private bucket limit pass preflight', async ()
   assert.equal(await validEvidence(file('%PDF-1.7')), true)
   assert.equal(await validEvidence(file('wrong')), false)
   assert.equal(await validEvidence(file('%PDF-' + ' '.repeat(5*1024*1024))), false)
+})
+
+test('corrections reopen the same case and renewals start after the last covered day', () => {
+  assert.equal(applicationStage({status:'correction',kind:'student'},'2027-01-01'),'Changes requested')
+  assert.equal(renewalStart('2026-12-31','2026-12-30'),'2027-01-01')
+  assert.equal(renewalStart('2026-12-31','2027-01-04'),'2027-01-04')
+  assert.equal(renewalStart('2028-02-28','2028-02-27'),'2028-02-29')
+})
+
+test('project links stay with researcher proposals and cannot carry a decision', () => {
+  const form = new FormData()
+  form.set('project_id', 'project')
+  form.set('status', 'approved')
+  assert.deepEqual(applicationData('researcher',form).details,{ project_id:'project' })
+  assert.deepEqual(applicationData('student',form).details,{})
 })
