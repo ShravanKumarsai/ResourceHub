@@ -230,3 +230,208 @@ end;
 revoke all on function public.service_desk(text,jsonb) from public,anon,authenticated,service_role;
 grant execute on function public.service_desk(text,jsonb) to authenticated;
 notify pgrst,'reload schema';
+
+-- Courses are opt-in and versioned. The existing per-unit clearance remains
+-- authoritative for bookings, approval, pool reservations and handover.
+create table resourcehub_private.safety_courses (
+  resource_id uuid references public.resources on delete cascade,
+  version integer check(version>0),
+  instructions text not null check(length(instructions) between 12 and 2000),
+  video text check(video ~ '^https://[a-zA-Z0-9.-]+(/[^[:space:]]*)?$' and length(video)<=500),
+  question text not null check(length(question) between 8 and 300),
+  correct boolean not null,
+  published_at timestamptz not null default now(),
+  primary key(resource_id,version)
+);
+create table resourcehub_private.safety_attempts (
+  resource_id uuid,
+  version integer,
+  member_id uuid references public.institution_memberships on delete cascade,
+  acknowledged_at timestamptz not null default now(),
+  passed boolean not null,
+  partner_unit uuid references public.resources on delete set null,
+  foreign key(resource_id,version) references resourcehub_private.safety_courses on delete cascade,
+  primary key(resource_id,version,member_id)
+);
+create index safety_member on resourcehub_private.safety_attempts(member_id);
+create index safety_partner_unit on resourcehub_private.safety_attempts(partner_unit);
+alter table resourcehub_private.safety_courses enable row level security;
+alter table resourcehub_private.safety_attempts enable row level security;
+revoke all on resourcehub_private.safety_courses,resourcehub_private.safety_attempts from public,anon,authenticated,service_role;
+
+-- Even a review on the older manager form must check the current course.
+create function resourcehub_private.require_safety_pass()
+returns trigger language plpgsql security definer set search_path='' as $$
+declare current_version integer;
+begin
+  select max(version) into current_version from resourcehub_private.safety_courses where resource_id=new.resource_id;
+  if current_version is not null and not exists(select from resourcehub_private.safety_attempts
+    where resource_id=new.resource_id and member_id=new.member_id and version=current_version and passed)
+    then raise exception 'The student must pass the current procedure check.'; end if;
+  return new;
+end $$;
+create trigger require_safety_pass before insert or update of decision,valid_until on resourcehub_private.asset_clearance
+  for each row when(new.decision='verified') execute function resourcehub_private.require_safety_pass();
+
+create function resourcehub_private.refresh_course()
+returns trigger language plpgsql security definer set search_path='' as $$
+begin
+  -- Edits to the underlying equipment instructions also invalidate old acknowledgements.
+  insert into resourcehub_private.safety_courses(resource_id,version,instructions,video,question,correct)
+    select resource_id,version+1,instructions,video,question,correct from resourcehub_private.safety_courses
+      where resource_id=new.id order by version desc limit 1;
+  return new;
+end $$;
+create trigger refresh_course after update of training,safety on public.resources
+  for each row when(old.training is distinct from new.training or old.safety is distinct from new.safety)
+  execute function resourcehub_private.refresh_course();
+
+create function resourcehub_private.reset_training()
+returns trigger language plpgsql security definer set search_path='' as $$
+begin
+  insert into public.notifications(recipient_id,institution_id,title,body,details)
+    select distinct m.user_id,r.institution_id,'Training updated',r.name||' · Review the latest procedure before collection.',
+      jsonb_build_object('url','/training?id='||r.id)
+    from public.resources r join public.institution_memberships m on m.institution_id=r.institution_id and m.status='active'
+    where r.id=new.resource_id and (exists(select from resourcehub_private.asset_clearance c where c.resource_id=r.id and c.member_id=m.id)
+      or exists(select from public.bookings b where b.resource_id=r.id and b.requester_membership_id=m.id
+        and b.status in ('pending','approved') and b.ends_at>now()));
+  update resourcehub_private.asset_clearance set decision='pending',reviewer=null,valid_until=null
+    where resource_id=new.resource_id and decision='verified';
+  return new;
+end $$;
+create trigger reset_training after insert on resourcehub_private.safety_courses
+  for each row execute function resourcehub_private.reset_training();
+
+create function resourcehub_private.partner_certificates(target public.resources,learner uuid)
+returns table(id uuid,source text,expires timestamptz) language sql stable set search_path='' as $$
+  select r.id,i.name||' · '||r.name,c.valid_until
+    from resourcehub_private.asset_clearance c
+    join public.institution_memberships m on m.id=c.member_id and m.user_id=learner and m.status='active'
+    join public.resources r on r.id=c.resource_id and r.institution_id=m.institution_id
+    join public.institutions i on i.id=r.institution_id and i.is_active
+    where r.archived_at is null and r.listed and r.institution_id<>target.institution_id and r.category=target.category
+      and c.decision='verified' and c.valid_until>now() and c.reviewer<>learner
+      and resourcehub_private.partnered(i.id,target.institution_id)
+$$;
+revoke all on function resourcehub_private.require_safety_pass(),resourcehub_private.reset_training(),
+  resourcehub_private.refresh_course(),resourcehub_private.partner_certificates(public.resources,uuid)
+  from public,anon,authenticated,service_role;
+
+create function resourcehub_private.safety_desk(p_action text,p_data jsonb)
+returns jsonb language plpgsql security definer set search_path='' as $$
+declare
+  actor uuid:=auth.uid();
+  unit_id uuid:=(p_data->>'id')::uuid;
+  unit public.resources;
+  manager boolean;
+  member uuid;
+  course resourcehub_private.safety_courses;
+  certificate uuid;
+  ticket uuid;
+  target_member uuid;
+  deadline timestamptz;
+  success boolean;
+begin
+  if actor is null or p_action is null then raise exception 'Sign in required.' using errcode='42501'; end if;
+  if p_action='list' then
+    return coalesce((select jsonb_agg(jsonb_build_object('id',r.id,'name',r.name,'campus',i.name,
+      'status',case when r.owner_user_id=actor then 'Manage' when c.valid_until<=now() then 'Expired'
+        else coalesce(c.decision,'View safety rules') end,'expires',c.valid_until) order by i.name,r.name)
+      from public.resources r join public.institutions i on i.id=r.institution_id
+      join public.institution_memberships m on m.institution_id=r.institution_id and m.user_id=actor and m.status='active'
+      left join resourcehub_private.asset_clearance c on c.resource_id=r.id and c.member_id=m.id
+      where r.archived_at is null and ((r.listed and resourcehub_private.has_active_resource_role(i.id,'student'))
+        or (r.owner_user_id=actor and resourcehub_private.has_active_resource_role(i.id,'resource_owner')))),'[]');
+  end if;
+  if p_action<>'read' then perform pg_advisory_xact_lock(hashtextextended('resource-booking:'||unit_id::text,0)); end if;
+  select * into unit from public.resources where id=unit_id and archived_at is null for share;
+  if not found then raise exception 'Unit unavailable.' using errcode='42501'; end if;
+  manager:=coalesce(unit.owner_user_id=actor and resourcehub_private.has_active_resource_role(unit.institution_id,'resource_owner'),false);
+  select m.id into member from public.institution_memberships m where m.institution_id=unit.institution_id and m.status='active'
+    and m.user_id=actor and resourcehub_private.has_active_resource_role(m.institution_id,'student');
+  if not manager and (member is null or not unit.listed or unit.owner_user_id=actor) then
+    raise exception 'Training unavailable.' using errcode='42501'; end if;
+  select * into course from resourcehub_private.safety_courses where resource_id=unit.id order by version desc limit 1;
+  if p_action='read' then
+    return jsonb_build_object('name',unit.name,'manager',manager,'training',unit.training,'safety',unit.safety,
+      'required',resourcehub_private.asset_review_required(unit),
+      'course',case when course.version is not null then to_jsonb(course)-'correct' end,
+      'clearance',(select jsonb_build_object('decision',c.decision,'until',c.valid_until)
+        from resourcehub_private.asset_clearance c where c.resource_id=unit.id and c.member_id=member),
+      'passed',exists(select from resourcehub_private.safety_attempts a where a.resource_id=unit.id and a.member_id=member and a.version=course.version and a.passed),
+      'partners',case when not manager then (select jsonb_agg(to_jsonb(pc)) from resourcehub_private.partner_certificates(unit,actor) pc) end,
+      'reviews',case when manager then (select jsonb_agg(jsonb_build_object('id',m.id,'name',p.display_name,'partner',pc.source,
+        'expires',pc.expires,'decision',c.decision,'until',c.valid_until) order by c.requested_at)
+        from resourcehub_private.asset_clearance c join public.institution_memberships m on m.id=c.member_id and m.status='active'
+        join public.profiles p on p.id=m.user_id
+        join resourcehub_private.safety_attempts a on a.member_id=m.id and a.resource_id=unit.id and a.version=course.version and a.passed
+        left join lateral resourcehub_private.partner_certificates(unit,m.user_id) pc on pc.id=a.partner_unit
+        where c.resource_id=unit.id and m.institution_id=unit.institution_id and m.user_id<>actor) end,
+      'bookings',case when not manager then (select jsonb_agg(jsonb_build_object('id',b.id,'time',b.starts_at) order by b.starts_at desc)
+        from public.bookings b where b.resource_id=unit.id and b.requester_user_id=actor and b.status in ('in_use','approved','completed')) end);
+  elsif p_action='hazard' then
+    ticket:=public.report_resource_incident_with_evidence(unit.id,(p_data->>'booking')::uuid,'critical',
+      'Urgent safety report',p_data->>'note','{}'::text[],(p_data->>'key')::uuid);
+    insert into public.notifications(recipient_id,institution_id,title,body,details,dedupe_key)
+      select m.user_id,unit.institution_id,'Urgent safety report',unit.name||' · Review the critical incident immediately.',
+        jsonb_build_object('url','/institution/incidents'),'urgent:'||ticket||':'||m.user_id
+      from public.institution_memberships m join public.institution_membership_roles g on g.membership_id=m.id
+      where m.institution_id=unit.institution_id and m.status='active' and g.role='institution_admin' on conflict do nothing;
+    return to_jsonb(ticket);
+  elsif p_action='publish' and manager then
+    if p_data->>'confirm' is distinct from 'yes' or coalesce(btrim(array_to_string(unit.training,'')),'')=''
+      or coalesce(btrim(array_to_string(unit.safety,'')),'')='' then raise exception 'Add training and safety instructions on the listing first.'; end if;
+    if (p_data->>'version')::integer is distinct from coalesce(course.version,0) then raise exception 'Reload the newest procedure.'; end if;
+    insert into resourcehub_private.asset_rules(resource_id,mandatory) values(unit.id,true) on conflict(resource_id) do update set mandatory=true;
+    insert into resourcehub_private.safety_courses(resource_id,version,instructions,video,question,correct)
+      values(unit.id,coalesce(course.version,0)+1,btrim(p_data->>'note'),nullif(btrim(p_data->>'video'),''),
+        btrim(p_data->>'question'),(p_data->>'correct')::boolean);
+  elsif course.version is null or course.version is distinct from (p_data->>'version')::int then
+    raise exception 'Refresh to review the current procedure.';
+  elsif p_action='assess' and not manager and p_data->>'confirm'='yes' and p_data->>'answer' in ('true','false') then
+    certificate:=nullif(p_data->>'partner','')::uuid;
+    if certificate is not null and not exists(select from resourcehub_private.partner_certificates(unit,actor) pc where pc.id=certificate)
+      then raise exception 'Partner certificate unavailable.'; end if;
+    if exists(select from resourcehub_private.asset_clearance where resource_id=unit.id and member_id=member
+      and ((decision='declined' and requested_at>now()-interval '1 hour') or (decision='verified' and valid_until>now() and reviewer is not null)))
+      then raise exception 'Your clearance is current or a recent decision is still in effect.'; end if;
+    success:=course.correct=(p_data->>'answer')::boolean;
+    insert into resourcehub_private.safety_attempts(resource_id,version,member_id,passed,partner_unit)
+      values(unit.id,course.version,member,success,certificate)
+      on conflict(resource_id,version,member_id) do update set passed=excluded.passed,acknowledged_at=now(),partner_unit=excluded.partner_unit
+        where safety_attempts.acknowledged_at<now()-interval '1 minute';
+    if not found then raise exception 'Wait one minute before attempting again.'; end if;
+    if not success then return 'false'; end if;
+    insert into resourcehub_private.asset_clearance(resource_id,member_id) values(unit.id,member)
+      on conflict(resource_id,member_id) do update set decision='pending',requested_at=now(),reviewer=null,valid_until=null;
+    insert into public.notifications(recipient_id,institution_id,title,body,details)
+      values(unit.owner_user_id,unit.institution_id,'Practical review requested',unit.name||' · A student passed the procedure check.',
+        jsonb_build_object('url','/training?id='||unit.id));
+  elsif manager and p_action in ('verify','recognise','decline') then
+    target_member:=(p_data->>'member')::uuid;
+    deadline:=(p_data->>'until')::timestamptz;
+    if p_action<>'decline' and p_data->>'confirm' is distinct from 'yes' then raise exception 'Confirm the practical review.'; end if;
+    if p_action='recognise' and not exists(select from public.institution_memberships m
+      join resourcehub_private.safety_attempts a on a.member_id=m.id and a.resource_id=unit.id and a.version=course.version and a.passed
+      join lateral resourcehub_private.partner_certificates(unit,m.user_id) pc on pc.id=a.partner_unit
+      where m.id=target_member and pc.expires>=deadline) then raise exception 'Check the partner certificate and expiry.'; end if;
+    perform public.equipment_operations(unit.id,case when p_action='decline' then 'decline' else 'verify' end,
+      jsonb_build_object('member',target_member,'until',deadline));
+    insert into public.notifications(recipient_id,institution_id,title,body,details)
+      select m.user_id,unit.institution_id,'Safety review',unit.name||case when p_action='decline' then ' · Clearance declined.' else ' · Clearance verified.' end,
+        jsonb_build_object('url','/training?id='||unit.id) from public.institution_memberships m where m.id=target_member;
+  else raise exception 'Operation unavailable.' using errcode='42501'; end if;
+  insert into resourcehub_private.asset_log(resource_id,actor,action,subject) values(unit.id,actor,'safety_'||p_action,coalesce(target_member,member));
+  return 'true';
+end $$;
+revoke all on function resourcehub_private.safety_desk(text,jsonb) from public,anon,authenticated,service_role;
+grant execute on function resourcehub_private.safety_desk(text,jsonb) to authenticated;
+create function public.safety_desk(p_action text,p_data jsonb)
+returns jsonb language sql security invoker set search_path=''
+begin atomic
+  select resourcehub_private.safety_desk(p_action,p_data);
+end;
+revoke all on function public.safety_desk(text,jsonb) from public,anon,authenticated,service_role;
+grant execute on function public.safety_desk(text,jsonb) to authenticated;
+notify pgrst,'reload schema';
