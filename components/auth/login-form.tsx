@@ -85,6 +85,30 @@ export function LoginForm({
     }
   }
 
+  function completeSignIn() {
+    saveIntent(intent)
+    const params = new URLSearchParams()
+    if (initialWorkspace) params.set('workspace', initialWorkspace)
+    if (resource) params.set('resource', resource)
+    // Discard prefetched data from the previous session before entering a workspace.
+    window.location.replace(application ? accessHref('/access', application) : params.size ? `/auth/workspace?${params}` : '/auth/workspace')
+  }
+
+  async function signInWithPasskey() {
+    if (pending || !configured || process.env.NEXT_PUBLIC_RESOURCEHUB_PASSKEYS !== 'true') return
+    setPending(true)
+    setError('')
+    try {
+      const { data, error } = await createClient().auth.signInWithPasskey()
+      if (error || !data?.session) throw error
+      completeSignIn()
+    } catch {
+      setError('Passkey sign-in was cancelled or unavailable. Try again or use another sign-in method.')
+    } finally {
+      setPending(false)
+    }
+  }
+
   async function onSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault()
     if (pending || !configured) return
@@ -125,12 +149,7 @@ export function LoginForm({
         return
       }
 
-      saveIntent(intent)
-      const params = new URLSearchParams()
-      if (initialWorkspace) params.set('workspace', initialWorkspace)
-      if (resource) params.set('resource', resource)
-      // Discard prefetched data from the previous session before entering a workspace.
-      window.location.replace(application ? accessHref('/access', application) : params.size ? `/auth/workspace?${params}` : '/auth/workspace')
+      completeSignIn()
     } catch {
       setError('Could not reach the authentication service. Please try again.')
     } finally {
@@ -155,6 +174,13 @@ export function LoginForm({
         </p>
       ) : (
         <form method="post" onSubmit={onSubmit} className="mt-6 space-y-5">
+          {process.env.NEXT_PUBLIC_RESOURCEHUB_PASSKEYS === 'true' && !recovering && ready &&
+            window.isSecureContext && !!window.PublicKeyCredential && (
+              <Button type="button" variant="outline" className="w-full" size="lg"
+                disabled={pending || !configured} onClick={() => void signInWithPasskey()}>
+                Sign in with a passkey
+              </Button>
+            )}
           {!recovering && (google || microsoft) && (
             <div className="grid gap-2">
               {google && (
