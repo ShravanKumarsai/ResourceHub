@@ -149,8 +149,7 @@ export function ApplicationForm({ draft, homes, directory, initial, correction, 
         p_action: correction ? 'resubmit' : 'apply', p_data: correction ? { ...data, id: correction } : data,
       })
       if (result.error) {
-        // Storage policies permit only the applicant's unlinked upload to be removed.
-        if (typeof data.document_path === 'string') await client.storage.from(evidence).remove([data.document_path])
+        // Unattached uploads remain quarantined for retention review.
         setError(result.error.code === '23505' ? 'An application is already awaiting review. Check your history.' :
           result.error.code === 'P0001' ? result.error.message : 'Check your details and eligibility, then try again.')
         return

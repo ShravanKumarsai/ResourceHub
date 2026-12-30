@@ -1,0 +1,55 @@
+name: Private evidence scanner
+on:
+  push:
+    branches: [main, codex/campus-pilot]
+    paths:
+      - '.github/workflows/evidence-scan.yml'
+      - 'scripts/evidence-worker.py'
+      - 'scripts/prepare-evidence.sh'
+      - 'app/api/internal/evidence/**'
+  workflow_dispatch:
+  schedule:
+    - cron: '7,22,37,52 * * * *'
+
+permissions: {}
+concurrency:
+  group: private-evidence-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  preflight:
+    if: github.ref != 'refs/heads/main'
+    permissions:
+      contents: read
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+          sparse-checkout: scripts
+      - name: Check current signatures and safe fixtures without production access
+        run: |
+          bash scripts/prepare-evidence.sh
+          python3 -I scripts/evidence-worker.py --preflight
+
+  scan:
+    if: github.ref == 'refs/heads/main' && github.repository == 'ShravanKumarsai/ResourceHub'
+    permissions:
+      contents: read
+      id-token: write
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+          sparse-checkout: scripts
+      - name: Check private queue without downloading files
+        id: queue
+        run: python3 -I scripts/evidence-worker.py --queue
+      - name: Validate scanner and process the current queue
+        if: steps.queue.outputs.pending == 'true' || github.event_name != 'schedule'
+        run: |
+          bash scripts/prepare-evidence.sh
+          python3 -I scripts/evidence-worker.py --scan

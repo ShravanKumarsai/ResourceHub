@@ -32,8 +32,14 @@ values('50000000-0000-4000-8000-000000000001','10000000-0000-4000-8000-000000000
  'applicant4@network.test',current_date,current_date+10,'{"department":"Physics","student_id":"S4"}',
  '10000000-0000-4000-8000-000000000004/50000000-0000-4000-8000-000000000001.pdf');
 insert into storage.objects(id,bucket_id,name,version) select id,'access-evidence',document_path,'1' from resourcehub_private.access_applications where email='applicant4@network.test';
+insert into storage.objects(id,bucket_id,name,version,created_at)
+values('50000000-0000-4000-8000-000000000003','access-evidence',
+  '10000000-0000-4000-8000-000000000004/50000000-0000-4000-8000-000000000003.pdf','1',now()-interval '8 days');
 set local role authenticated;
 select pg_temp.identity(4);
+select is((select count(*) from storage.objects where bucket_id='access-evidence'
+  and id in ('50000000-0000-4000-8000-000000000001','50000000-0000-4000-8000-000000000003')),0::bigint,
+  'Neither a submitted nor an orphaned PDF can be read before scanning');
 select set_config('test.project',public.research_hub('create','{"name":"Imaging","proposal":"Study surface patterns of polymers","budget":500}')#>>'{}',true);
 create function pg_temp.project(op text, data jsonb default '{}') returns jsonb language sql as $$
   select public.research_hub(op,data||jsonb_build_object('id',current_setting('test.project')))
@@ -89,18 +95,45 @@ set local role service_role;
 select lives_ok($$select public.scan_evidence('pending','{}')$$,'Worker can retrieve pending objects');
 select is(public.scan_evidence('verdict','{"id":"50000000-0000-4000-8000-000000000001","generation":"bad","clean":true}'),'false'::jsonb,'Reject stale generation');
 select is(public.scan_evidence('verdict','{"id":"50000000-0000-4000-8000-000000000001","generation":"1","clean":true}'),'true'::jsonb,'Exact generation scanned');
-select lives_ok($$select public.scan_evidence('retention','{}')$$,'Retention inventory is read only');
+select is(public.scan_evidence('verdict','{"id":"50000000-0000-4000-8000-000000000001","generation":"1","clean":false}'),'false'::jsonb,'Duplicate worker cannot overwrite a verdict');
+select is(public.scan_evidence('verdict','{"id":"50000000-0000-4000-8000-000000000003","generation":"1","clean":true}'),'true'::jsonb,'Scan unattached fixture');
+select ok(public.scan_evidence('retention','{}') @> '[{"id":"50000000-0000-4000-8000-000000000003","orphan":true}]'::jsonb,'Inventory includes old orphan without deleting it');
 set local role authenticated;
+select pg_temp.identity(2,'aal1');
+select throws_ok($$select pg_temp.pilot('document')$$,'42501',null,'Clean file still requires MFA');
 select pg_temp.identity(2);
-select is(pg_temp.pilot('document'),'true'::jsonb,'Authorized reviewer can open clean evidence');
+select is(pg_temp.pilot('document')#>>'{}','10000000-0000-4000-8000-000000000004/50000000-0000-4000-8000-000000000001.pdf',
+  'Verified reviewer receives the authorized path for server-side signing');
+select is((select count(*) from storage.objects where bucket_id='access-evidence' and id='50000000-0000-4000-8000-000000000001'),0::bigint,
+  'Authorization never gives the reviewer direct Storage signing privileges');
 select pg_temp.identity(4);
 select is((select count(*) from storage.objects where bucket_id='access-evidence' and id='50000000-0000-4000-8000-000000000001'),1::bigint,'Applicant can download own scanned PDF');
+select is((select count(*) from storage.objects where bucket_id='access-evidence' and id='50000000-0000-4000-8000-000000000003'),0::bigint,'No direct read of orphaned even after a clean verdict');
 select pg_temp.identity(2);
 select is(pg_temp.pilot('hold'),'true'::jsonb,'Hold dispute evidence');
 select pg_temp.identity(1);
 select throws_ok($$select pg_temp.pilot('document')$$,'42501',null,'Other campus cannot read');
 reset role;
 select is((select count(*) from resourcehub_private.pilot_history where action='document' and target='50000000-0000-4000-8000-000000000001'),1::bigint,'One successful authorization recorded');
+-- A new object generation is quarantined until separately scanned.
+update storage.objects set version='2' where id='50000000-0000-4000-8000-000000000001';
+set local role authenticated;
+select pg_temp.identity(2);
+select throws_ok($$select pg_temp.pilot('document')$$,'P0002',null,'Previously clean verdict cannot release different bytes');
+set local role service_role;
+select is(public.scan_evidence('verdict','{"id":"50000000-0000-4000-8000-000000000001","generation":"2","clean":false}'),'true'::jsonb,'New generation can receive its own verdict');
+select is(public.scan_evidence('verdict','{"id":"50000000-0000-4000-8000-000000000001","generation":"2","clean":true}'),'false'::jsonb,'Rejected evidence cannot be cleared by a second verdict');
+set local role authenticated;
+select pg_temp.identity(2);
+select throws_ok($$select pg_temp.pilot('document')$$,'P0002',null,'No review link for quarantined object');
+select pg_temp.identity(4);
+select is((select count(*) from storage.objects where bucket_id='access-evidence' and id='50000000-0000-4000-8000-000000000001'),0::bigint,'Applicant cannot sign a rejected file');
+reset role;
+update resourcehub_private.access_applications set document_path=null where id='50000000-0000-4000-8000-000000000001';
+update storage.objects set created_at=now()-interval '8 days' where id='50000000-0000-4000-8000-000000000001';
+select is(resourcehub_private.access_file('10000000-0000-4000-8000-000000000004/50000000-0000-4000-8000-000000000001.pdf',true),false,'Owner cannot delete orphan after replacement');
+select ok(not (public.scan_evidence('retention','{}') @> '[{"id":"50000000-0000-4000-8000-000000000001"}]'::jsonb),
+  'A hold survives a new scan and replacement, even after the retention period');
 -- A booking over budget must roll back until the borrower explicitly accepts.
 insert into public.institution_memberships(id,institution_id,user_id,status,verified_at,reviewed_at) values
  ('30000000-0000-4000-8000-000000000004','20000000-0000-4000-8000-000000000002','10000000-0000-4000-8000-000000000004','active',now(),now());

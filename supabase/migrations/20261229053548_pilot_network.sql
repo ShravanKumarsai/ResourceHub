@@ -213,9 +213,6 @@ create table resourcehub_private.document_checks (
   object_id uuid primary key, generation text not null, clean boolean not null,
   scanned_at timestamptz not null default now(), held boolean not null default false
 );
-create table resourcehub_private.document_permissions (
-  reviewer uuid, object_id uuid, expires timestamptz not null, primary key(reviewer,object_id)
-);
 alter table resourcehub_private.research_profiles enable row level security;
 revoke all on resourcehub_private.research_profiles from public,anon,authenticated,service_role;
 alter table resourcehub_private.research_projects enable row level security;
@@ -234,42 +231,36 @@ alter table resourcehub_private.pilot_history enable row level security;
 revoke all on resourcehub_private.pilot_history from public,anon,authenticated,service_role;
 alter table resourcehub_private.document_checks enable row level security;
 revoke all on resourcehub_private.document_checks from public,anon,authenticated,service_role;
-alter table resourcehub_private.document_permissions enable row level security;
-revoke all on resourcehub_private.document_permissions from public,anon,authenticated,service_role;
 
--- Supabase Storage must match the exact generation scanned. An uploader
--- can remove their own unattached object without opening it to reviewers.
+-- Only the applicant can directly read a submitted, clean object. A reviewer
+-- must request a fresh server-signed URL after the campus and MFA checks.
+-- Orphans stay private for retention review, including replaced files on hold.
 create or replace function resourcehub_private.access_file(path text, removal boolean)
 returns boolean language plpgsql stable security definer set search_path='' as $$
-declare a resourcehub_private.access_applications;
 begin
-  if auth.uid() is null then return false; end if;
-  select * into a from resourcehub_private.access_applications where document_path=path;
-  if split_part(path,'/',1)=auth.uid()::text then
-    return a.id is null or (not removal and exists(select from storage.objects o
-      join resourcehub_private.document_checks c on c.object_id=o.id where o.name=path and o.bucket_id='access-evidence'
-      and c.clean and c.generation=coalesce(o.version,o.updated_at::text)));
-  end if;
-  return not removal and resourcehub_private.staff_assured(true) and a.status<>'withdrawn' and
-    (resourcehub_private.is_institution_admin(a.home_id) or
-     ((a.kind<>'visit' or a.endorsed_by is not null) and resourcehub_private.is_institution_admin(a.institution_id)))
-    and exists(select from storage.objects o join resourcehub_private.document_checks c on c.object_id=o.id
-      join resourcehub_private.document_permissions p on p.object_id=o.id
-      where o.name=path and o.bucket_id='access-evidence' and c.clean
-       and c.generation=coalesce(o.version,o.updated_at::text) and p.reviewer=auth.uid() and p.expires>now());
+  if removal is not false or auth.uid() is null then return false; end if;
+  return exists(
+    select from resourcehub_private.access_applications a
+    join storage.objects o on o.bucket_id='access-evidence' and o.name=a.document_path
+    join resourcehub_private.document_checks c on c.object_id=o.id
+    where a.document_path=path and a.user_id=auth.uid() and split_part(path,'/',1)=auth.uid()::text
+      and c.clean and c.generation=coalesce(nullif(o.version,''),extract(epoch from o.updated_at)::text)
+  );
 end $$;
 create function resourcehub_private.scan_evidence(p_action text,p_data jsonb)
 returns jsonb language plpgsql security definer set search_path='' as $$
 begin
   if p_action='pending' then
-    return to_jsonb(array(select jsonb_build_object('id',o.id,'path',o.name,'generation',coalesce(o.version,o.updated_at::text))
+    return to_jsonb(array(select jsonb_build_object('id',o.id,'path',o.name,'generation',coalesce(nullif(o.version,''),extract(epoch from o.updated_at)::text))
       from storage.objects o where bucket_id='access-evidence' and not exists(select from resourcehub_private.document_checks c
-        where c.object_id=o.id and c.generation=coalesce(o.version,o.updated_at::text)) order by created_at limit 25));
+        where c.object_id=o.id and c.generation=coalesce(nullif(o.version,''),extract(epoch from o.updated_at)::text)) order by created_at limit 25));
   elsif p_action='verdict' and jsonb_typeof(p_data->'clean')='boolean' then
-    insert into resourcehub_private.document_checks(object_id,generation,clean)
+    insert into resourcehub_private.document_checks as prior(object_id,generation,clean)
       select o.id,p_data->>'generation',(p_data->>'clean')::boolean from storage.objects o
-      where bucket_id='access-evidence' and o.id=(p_data->>'id')::uuid and coalesce(o.version,o.updated_at::text)=p_data->>'generation'
-      on conflict(object_id) do update set generation=excluded.generation,clean=excluded.clean,scanned_at=now();
+      where bucket_id='access-evidence' and o.id=(p_data->>'id')::uuid and coalesce(nullif(o.version,''),extract(epoch from o.updated_at)::text)=p_data->>'generation'
+      for share of o
+      on conflict(object_id) do update set generation=excluded.generation,clean=excluded.clean,scanned_at=now()
+        where prior.generation is distinct from excluded.generation;
     return to_jsonb(found);
   elsif p_action='retention' then
     -- Dry-run inventory only. Never remove evidence without the institution's authorization.
@@ -386,15 +377,16 @@ begin
       update resourcehub_private.review_delegations set revoked_at=now() where id=item returning * into d;
       after_value:=to_jsonb(d);
     when 'document','hold','release' then
-      select * into strict a from resourcehub_private.access_applications where id=item and institution_id=cid and (kind<>'visit' or endorsed_by is not null or home_id=cid)
-        or id=item and home_id=cid and p_action='document';
+      select * into strict a from resourcehub_private.access_applications
+        where id=item and ((institution_id=cid and (kind<>'visit' or endorsed_by is not null))
+          or (p_action='document' and home_id=cid))
+          and (p_action<>'document' or status<>'withdrawn') for share;
       select o.id into strict obj from storage.objects o join resourcehub_private.document_checks dc on dc.object_id=o.id
-        where o.name=a.document_path and bucket_id='access-evidence' and dc.generation=coalesce(o.version,o.updated_at::text) and (p_action<>'document' or dc.clean);
-      if p_action='document' then
-        insert into resourcehub_private.document_permissions values(actor,obj,now()+interval '15 seconds')
-          on conflict(reviewer,object_id) do update set expires=excluded.expires;
-        if resourcehub_private.access_file(a.document_path,false) is not true then raise exception 'Review unavailable.'; end if;
-      else
+        where o.name=a.document_path and o.bucket_id='access-evidence'
+          and dc.generation=coalesce(nullif(o.version,''),extract(epoch from o.updated_at)::text)
+          and (p_action<>'document' or (dc.clean and split_part(a.document_path,'/',1)=a.user_id::text))
+        for share of o;
+      if p_action<>'document' then
         update resourcehub_private.document_checks set held=p_action='hold' where object_id=obj and held<>(p_action='hold');
         if not found then raise exception 'Reload the hold list.'; end if;
         before_value:=to_jsonb(p_action='release'); after_value:=to_jsonb(p_action='hold');
@@ -404,6 +396,7 @@ begin
   end if;
   insert into resourcehub_private.pilot_history(actor,action,target,campus,prior,result,reason)
     values(actor,p_action,item,cid,before_value,after_value,why);
+  if p_action='document' then return to_jsonb(a.document_path); end if;
   return 'true';
 end $$;
 create function public.pilot_admin(p_action text,p_data jsonb)
