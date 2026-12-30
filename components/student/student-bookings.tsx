@@ -160,8 +160,8 @@ export function StudentBookings({ initial }: { initial: QueuePage | null }) {
 
       {paging}
       {page && <SectionCard>
-        {shown.length ? (
           {search && <Button variant="outline" onClick={() => setSearch('')}>Show all bookings</Button>}
+        {shown.length ? (
           <BookingList
             bookings={shown}
             role="student"
