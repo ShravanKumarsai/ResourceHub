@@ -5,6 +5,7 @@ import { redirect } from 'next/navigation'
 import { requireAuthenticatedUser } from '@/lib/auth/server'
 import { isUuid } from '@/lib/auth/access'
 import type { Feedback } from '@/components/app/workflow-form'
+import { finance } from './finance-api'
 import { validOrcid } from './model'
 
 export async function saveProject(op: string, id: string, previous: Feedback, form: FormData): Promise<Feedback> {
@@ -23,4 +24,26 @@ export async function saveProject(op: string, id: string, previous: Feedback, fo
   revalidatePath('/projects')
   if (op==='create' && isUuid(result.data)) redirect('/projects?id='+result.data)
   return {message:op==='invite'?'Invitation saved. Ask the recipient to open Projects with this email.':'Changes saved.'}
+}
+
+
+export async function recordFinance(
+  action: 'allocate' | 'submit' | 'event' | 'approve' | 'decline' | 'settle',
+  id: string,
+  campus: string,
+  previous: Feedback,
+  form: FormData,
+): Promise<Feedback> {
+  const values: Record<string, string> = { id, campus }
+  for (const key of ['centre', 'amount', 'kind', 'date', 'description', 'booking', 'key', 'receipt']) {
+    const value = form.get(key)
+    if (typeof value === 'string') values[key] = value.trim()
+  }
+  const { error } = await finance(action, values)
+  if (error?.code === '23505') return { error: 'This session, entry or receipt is already on file.' }
+  if (error) return { error: error.code === 'P0001' ? error.message : 'Check the details and your permissions, then retry.' }
+  revalidatePath('/projects')
+  revalidatePath('/projects/supervisor')
+  revalidatePath('/institution/finance')
+  return { message: 'Saved.' }
 }
