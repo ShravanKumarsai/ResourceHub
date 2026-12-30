@@ -46,7 +46,7 @@ export default async function Equipment({ searchParams }: { searchParams: Promis
 }
 
 function Service({ id, unit }: { id: string; unit: Passport }) {
-  const save = saveDesk.bind(null, 'service_desk', id)
+  const save = (action: string) => saveDesk.bind(null, 'service_desk', id, action)
   const job = unit.job
   return <>
     <section className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4" aria-label="Equipment passport">

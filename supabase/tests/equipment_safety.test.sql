@@ -98,5 +98,27 @@ select set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000009602'
 select lives_ok($$select public.service_desk('accept',jsonb_build_object('id','00000000-0000-4000-8000-000000009631','job',current_setting('test.order_id'),'cost','345','technician','00000000-0000-4000-8000-000000009606','report','Lenses calibrated','confirm','yes'))$$,'Manager accepts');
 select ok(not (public.service_desk('read','{"id":"00000000-0000-4000-8000-000000009631"}')->>'held')::boolean,'Release after independent check');
 reset role;
+
+update public.resources set training=array['Read instructions'],safety=array['Wear goggles'] where id='00000000-0000-4000-8000-000000009631';
+set local role authenticated;
+select lives_ok($$select public.safety_desk('publish','{"id":"00000000-0000-4000-8000-000000009631","version":"0","note":"Use protective goggles","question":"Wear goggles while using this equipment.","correct":"true","confirm":"yes"}')$$,'Manager publishes a versioned procedure');
+select set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000009601',true);
+select ok(not ((public.safety_desk('read','{"id":"00000000-0000-4000-8000-000000009631"}')->'course') ? 'correct'),'Quiz key stays private');
+select throws_ok($$select public.safety_desk('read','{"id":"00000000-0000-4000-8000-000000009632"}')$$,'42501',null,'Another campus cannot inspect training');
+select lives_ok($$select public.equipment_operations('00000000-0000-4000-8000-000000009631','request','{}')$$,'Legacy review request is recorded');
+select set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000009602',true);
+select throws_ok($$select public.equipment_operations('00000000-0000-4000-8000-000000009631','verify',
+  jsonb_build_object('member','00000000-0000-4000-8000-000000009621','until',now()+interval '30 days'))$$,
+  'P0001',null,'Legacy review requires current pass');
+select set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000009601',true);
+select lives_ok($$select public.safety_desk('assess','{"id":"00000000-0000-4000-8000-000000009631","version":"1","answer":"true","confirm":"yes"}')$$,'Passing student requests practical review');
+select set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000009602',true);
+select lives_ok($$select public.safety_desk('verify',jsonb_build_object('id','00000000-0000-4000-8000-000000009631','version',1,
+  'member','00000000-0000-4000-8000-000000009621','until',now()+interval '30 days','confirm','yes'))$$,
+  'Independent practical verification');
+reset role;
+select is((select decision from resourcehub_private.asset_clearance where resource_id='00000000-0000-4000-8000-000000009631'),'verified','Current certificate is active');
+update public.resources set safety=array['Wear goggles and gloves'] where id='00000000-0000-4000-8000-000000009631';
+select is((select decision from resourcehub_private.asset_clearance where resource_id='00000000-0000-4000-8000-000000009631'),'pending','Changed instructions invalidate earlier clearance');
 select * from finish();
 rollback;

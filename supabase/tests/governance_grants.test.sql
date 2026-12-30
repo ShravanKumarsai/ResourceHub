@@ -112,6 +112,7 @@ insert into reviewed values
   ('resourcehub_private.service_desk(text, jsonb)','authenticated'),
   ('resourcehub_private.project_finance(text, jsonb)','authenticated'),
   ('resourcehub_private.campus_impact(uuid, integer)','authenticated'),
+  ('resourcehub_private.safety_desk(text, jsonb)','authenticated'),
   ('resourcehub_private.scan_evidence(text, jsonb)','service_role');
 
 create temporary view effective_grants as

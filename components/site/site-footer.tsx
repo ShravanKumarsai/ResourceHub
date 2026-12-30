@@ -6,6 +6,7 @@ const COLUMNS = [
   {
     title: 'Platform',
     links: [
+      { href: '/discover', label: 'Research discovery' },
       { href: '/explore', label: 'Explore resources' },
       { href: '/#how-it-works', label: 'How it works' },
       { href: '/register', label: 'Create an account' },
