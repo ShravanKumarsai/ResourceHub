@@ -5,6 +5,7 @@ import { AlertTriangle, ChevronLeft, ChevronRight } from 'lucide-react'
 import { loadManagedHandoverHistory, type HandoverHistoryFilters, type ManagerHandover } from '@/app/bookings/handover-history'
 import { PageHeader } from '@/components/page-header'
 import { Button } from '@/components/ui/button'
+import { Dialog, DialogContent, DialogDescription, DialogTitle, DialogTrigger } from '@/components/ui/dialog'
 import { NativeSelect } from '@/components/ui/native-select'
 import { formatDateTime } from '@/lib/format'
 import { ServiceNotes } from './service-notes'
@@ -28,6 +29,53 @@ const INITIAL_FILTERS: HandoverHistoryFilters = {
 
 function formatAt(value: string | null) {
   return value ? formatDateTime(value) : 'Not recorded'
+}
+
+function PrivatePhoto({ url, label }: { url: string; label: string }) {
+  const [photo, setPhoto] = useState<string | null>(null)
+  useEffect(() => {
+    const controller = new AbortController()
+    let preview: string | undefined
+    async function load() {
+      // The evidence route rechecks access and validates the bytes, then serves a
+      // download. Preview only its verified raster formats in this open dialog.
+      const response = await fetch(url, {
+        cache: 'no-store', signal: controller.signal, mode: 'same-origin', redirect: 'error',
+      })
+      const format = response.headers.get('content-disposition')?.match(/\.(jpg|png|webp)"$/)?.[1]
+      if (!response.ok || !format) {
+        await response.body?.cancel()
+        throw new Error('Photo unavailable')
+      }
+      const file = await response.blob()
+      if (controller.signal.aborted) return
+      preview = URL.createObjectURL(file.slice(0, file.size, format === 'jpg' ? 'image/jpeg' : 'image/' + format))
+      setPhoto(preview)
+    }
+    load().catch(() => { if (!controller.signal.aborted) setPhoto('') })
+    return () => {
+      controller.abort()
+      if (preview) URL.revokeObjectURL(preview)
+    }
+  }, [url])
+  if (!photo) return <p className="p-3 text-xs" role="status">{photo === null ? 'Loading photo…' : 'Preview unavailable. Open the original attachment instead.'}</p>
+  // eslint-disable-next-line @next/next/no-img-element -- Private object URL must stay on this device.
+  return <img src={photo} alt={label} className="h-full w-full object-contain" onError={() => setPhoto('')} />
+}
+
+function PhotoColumn({ label, report }: { label: string; report: NonNullable<ManagerHandover['checkOut']> }) {
+  const [index, setIndex] = useState(0)
+  const current = report.evidence[index] ?? report.evidence[0]
+  return <figure className="grid min-w-0 content-start gap-2">
+    <figcaption className="text-sm font-medium">{label} · {report.rating.replace(/_/g, ' ')}</figcaption>
+    <div className="grid h-[32dvh] place-items-center overflow-hidden rounded-lg bg-canvas sm:h-[48dvh]">
+      <PrivatePhoto key={current.path} url={current.url} label={label + ' condition photo ' + (index + 1)} />
+    </div>
+    {report.evidence.length > 1 && <NativeSelect aria-label={label + ' attachment'} value={index} onChange={e => setIndex(Number(e.target.value))}>
+      {report.evidence.map(({ path }, i) => <option key={path} value={i}>File {i + 1} of {report.evidence.length}</option>)}
+    </NativeSelect>}
+    <a className="text-link text-xs underline" href={current.url}>Download {label.toLowerCase()} file</a>
+  </figure>
 }
 
 function conditionDetails(label: string, value: ManagerHandover['checkOut'], review: ManagerHandover['checkoutReview']) {
@@ -154,6 +202,17 @@ function HandoverCard({ record, now, inspect, repair }: { record: ManagerHandove
         {conditionDetails('Collection', record.checkOut, record.checkoutReview)}
         {conditionDetails('Return', record.checkIn, record.returnReview)}
       </div>
+      {!!record.checkOut?.evidence.length && !!record.checkIn?.evidence.length && <Dialog>
+        <DialogTrigger render={<Button className="mt-3" variant="outline" />}>Compare condition photos</DialogTrigger>
+        <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-4xl">
+          <DialogTitle>Compare condition photos</DialogTitle>
+          <DialogDescription>Compare the same area at collection and return. Documents are download only.</DialogDescription>
+          <div className="grid grid-cols-2 gap-3">
+            <PhotoColumn label="Collection" report={record.checkOut} />
+            <PhotoColumn label="Return" report={record.checkIn} />
+          </div>
+        </DialogContent>
+      </Dialog>}
       {record.checkedInAt && !record.checkoutReview && <p className="mt-3 text-xs text-ink-muted">Checkout was not verified before the return.</p>}
       {record.repairStartedAt ? (
         <section className={`mt-4 rounded-lg p-4 text-sm ${record.repairFinishedAt ? 'bg-status-approved-bg text-status-approved' : 'bg-status-maintenance-bg text-status-maintenance'}`}>

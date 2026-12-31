@@ -1,3 +1,5 @@
+import { Suspense } from 'react'
+import { LabAlerts } from '@/app/equipment/alerts'
 import { OperationsSummary } from '@/components/dashboard/operations-summary'
 import { BookingStatusBadge } from '@/components/status-badge'
 import { PENDING_REVIEW } from '@/lib/handover'
@@ -122,6 +124,11 @@ export async function OwnerDashboard() {
             </Link>
           ))}
         </div>
+        <div className="mt-2 flex flex-wrap gap-x-5 text-sm font-medium text-link">
+          <Link href="/equipment#map" className="inline-flex min-h-11 items-center hover:underline">Floor plans and service</Link>
+          <Link href="/owner/lab" className="inline-flex min-h-11 items-center hover:underline">Calibration and labels</Link>
+        </div>
+        <Suspense fallback={<p className="text-sm text-ink-muted">Checking workshop alerts…</p>}><LabAlerts/></Suspense>
         {overdue.slice(0,3).map(row => <Link key={row.id} href={`/owner/handover?bookingId=${row.id}`} className="mt-2 flex min-h-11 items-center text-sm text-status-rejected underline wrap-anywhere">
           {(row.resources as { name?: string } | null)?.name} · session ended {formatDateTime(row.ends_at)}
         </Link>)}
