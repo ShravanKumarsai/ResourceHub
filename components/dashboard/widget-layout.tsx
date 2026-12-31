@@ -4,7 +4,6 @@ import { Children, useEffect, useState, type ReactNode } from 'react'
 import { ArrowDown, ArrowUp, Settings2 } from 'lucide-react'
 import { Dialog, DialogContent, DialogDescription, DialogTitle, DialogTrigger } from '@/components/ui/dialog'
 import { Button } from '@/components/ui/button'
-import { selectionTransition } from '@/lib/ui/selection-transition'
 
 type Layout = { order: number[]; hidden: number[] }
 
@@ -30,7 +29,8 @@ export function WidgetLayout({ label, labels, children }: { label: string; label
   function move(index: number, by: number) {
     const order = [...layout.order]
     order.splice(index + by, 0, ...order.splice(index, 1))
-    selectionTransition(() => save({ ...layout, order }))
+    // Persist before a user can dismiss the sheet or reload on mobile.
+    save({ ...layout, order })
   }
   const visible = layout.order.filter(i => !layout.hidden.includes(i))
   const columns = ['','grid-cols-1','grid-cols-2','grid-cols-1 sm:grid-cols-3','grid-cols-2 xl:grid-cols-4','grid-cols-2 xl:grid-cols-5']
