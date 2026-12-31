@@ -93,6 +93,13 @@ test('research projects retain grants and experiments across reload', async ({ p
   await page.reload()
   await expect(page.getByText(/CHEM · .* available/)).toBeVisible()
   await expect(page.getByText('Prepare microscope samples', { exact: true })).toBeVisible()
+  await page.locator('#notebook summary').filter({hasText:'Add milestone'}).click()
+  await page.getByLabel('Milestone description').fill('Collect diffraction data')
+  await page.getByLabel('Due date (IST)').fill('2030-01-30')
+  await page.getByRole('button', {name:'Save milestone'}).click()
+  await expect(page.getByText('Collect diffraction data', {exact:true})).toBeVisible()
+  await page.getByRole('button', {name:'Mark complete'}).click()
+  await expect(page.locator('#notebook').getByText(/^Completed /)).toBeVisible()
   await fits(page)
 })
 
