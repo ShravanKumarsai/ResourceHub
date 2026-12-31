@@ -1,5 +1,6 @@
 import { ArrowUpRight, type LucideIcon } from 'lucide-react'
 import { RouteLink as Link } from '@/components/ui/route-link'
+import { WidgetLayout } from './widget-layout'
 import { cn } from '@/lib/utils'
 
 type Metric = {
@@ -12,12 +13,7 @@ type Metric = {
 
 export function OperationsSummary({ label, items }: { label: string; items: Metric[] }) {
   return (
-    <ul aria-label={label} className={cn(
-      'grid gap-px overflow-hidden rounded-2xl border border-navy bg-navy text-white motion-safe:animate-in motion-safe:fade-in motion-safe:slide-in-from-bottom-1 motion-safe:duration-150 motion-safe:ease-out',
-      items.length === 3 ? 'grid-cols-1 sm:grid-cols-3' : 'grid-cols-2',
-      items.length === 4 && 'xl:grid-cols-4',
-      items.length === 5 && 'xl:grid-cols-5',
-    )}>
+    <WidgetLayout title={label} labels={items.map(item=>item.label)}>
       {items.map(({ label, value, detail, icon: Icon, href }) => {
         const body = <>
           <div className="flex items-center gap-2">
@@ -36,13 +32,13 @@ export function OperationsSummary({ label, items }: { label: string; items: Metr
         )
         const interactive = cn(base, 'group hover:bg-white/10 active:bg-white/15 focus-visible:outline-emphasis focus-visible:-outline-offset-4 motion-safe:transition-colors motion-safe:duration-100')
         return (
-          <li key={label} className={cn('min-w-0 shadow-[0_0_0_1px_#ffffff26]', items.length === 5 && 'last:col-span-2 xl:last:col-span-1')}>
+          <li key={label} className="min-w-0 bg-navy">
             {!href ? <div className={base}>{body}</div>
               : href.startsWith('#') ? <a href={href} className={interactive}>{body}</a>
               : <Link href={href} className={interactive}>{body}</Link>}
           </li>
         )
       })}
-    </ul>
+    </WidgetLayout>
   )
 }

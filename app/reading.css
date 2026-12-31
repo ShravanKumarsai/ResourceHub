@@ -1,0 +1,15 @@
+html[data-large-text] { font-size: 118.75%; }
+html[data-large-text] :is(input, select, textarea) { font-size: 1rem; }
+html[data-large-text] :is(p, li, label, summary, button, a) { overflow-wrap: anywhere; }
+html[data-quiet] { scroll-behavior: auto; }
+html[data-quiet] *,
+html[data-quiet] *::before,
+html[data-quiet] *::after {
+  scroll-behavior: auto !important;
+  transition-duration: 0.01ms !important;
+  transition-delay: 0ms !important;
+  animation-delay: 0ms !important;
+  animation-duration: 0.01ms !important;
+  animation-iteration-count: 1 !important;
+}
+html[data-data-saver] .rh-optional-layout { grid-template-columns: 1fr; }

@@ -102,6 +102,7 @@ export async function manageAccess(form: FormData) {
   if (error?.code === '23505') return { error: 'A matching record already exists. Check the details.' }
   if (error) return { error: 'Could not save changes. Check the details and current status before trying again.' }
   revalidatePath('/institution/access')
+  revalidatePath('/institution/onboarding')
   if (action === 'review') {
     revalidatePath('/institution/dashboard')
     revalidatePath('/institution')

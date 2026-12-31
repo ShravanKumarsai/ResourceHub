@@ -48,10 +48,10 @@ const DATE_FILTERS = [
   { value: 'this-month', label: 'This month' },
 ] as const
 
-export function StudentBookings({ initial }: { initial: QueuePage | null }) {
+export function StudentBookings({ initial, initialSearch }: { initialSearch?:string; initial: QueuePage | null }) {
   const [change, setChange] = useState<{ booking: Booking; mode: 'time' | 'resource' } | null>(null)
   const [cancelingId, setCancelingId] = useState<string | null>(null)
-  const { rows: shown, now, page, filter, query, paging, counts, resourceNames, refresh, busy } = useBookingWorkspace(false, initial)
+  const { rows: shown, now, page, filter, query, paging, counts, resourceNames, refresh, busy } = useBookingWorkspace(false, initial, initialSearch)
   const { period: dateFilter, status: statusFilter } = query
   const total = Object.values(counts).reduce((a, b) => a + b, 0)
   const queued = useMemo(() => (page?.waiting ?? []).filter(w =>
@@ -119,12 +119,14 @@ export function StudentBookings({ initial }: { initial: QueuePage | null }) {
         description="Offers, returns and sessions due now appear first. All times are in IST."
         actions={
           <div className="flex flex-wrap gap-2"><CalendarFeed />
+          <Link href="/student/planner" className={buttonVariants({variant: "outline"})}>Find a slot</Link>
           <Link href="/student/explore" className={buttonVariants()}>
             <CalendarPlus aria-hidden /> New booking
           </Link></div>
         }
       />
 
+      {initialSearch && <Link href="/student/bookings" className="inline-flex min-h-11 items-center text-sm font-medium text-link underline">Clear booking search · Show all</Link>}
       {hasOffer && waitingList()}
       {change && <BookingChange booking={change.booking} initial={change.mode} name={resourceNames[change.booking.resourceId] ?? 'Resource'}
         close={() => setChange(null)} saved={() => { setChange(null); refresh() }} />}

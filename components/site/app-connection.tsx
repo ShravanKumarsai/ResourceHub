@@ -2,11 +2,13 @@
 
 import { useEffect, useState } from 'react'
 import { usePathname } from 'next/navigation'
+import { useReadingSettings } from './reading-settings'
 import { WifiOff } from 'lucide-react'
 
 export function AppConnection() {
   const [offline, setOffline] = useState(false)
-  const hindi = usePathname() === '/hi'
+  const settings = useReadingSettings()
+  const hindi = usePathname() === '/hi' || settings.hindi
 
   useEffect(() => {
     if (process.env.NODE_ENV === 'production' && window.isSecureContext && 'serviceWorker' in navigator) {

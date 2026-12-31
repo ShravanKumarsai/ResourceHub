@@ -24,3 +24,17 @@ export async function saveProject(op: string, id: string, previous: Feedback, fo
   if (op==='create' && isUuid(result.data)) redirect('/projects?id='+result.data)
   return {message:op==='invite'?'Invitation saved. Ask the recipient to open Projects with this email.':'Changes saved.'}
 }
+
+export async function updateLedger(op:string, scope:{project?:string;campus?:string;id?:string}, _:Feedback, form:FormData):Promise<Feedback>{
+  const {supabase}=await requireAuthenticatedUser()
+  const fields:Record<string,string>={}
+  for(const key of ['booking','kind','summary','date','fund','allocation','centre','receipt']){
+    const value=form.get(key)
+    if(typeof value==='string') fields[key]=value.trim()
+  }
+  const {error}=await supabase.rpc('project_ledger',{p_action:op,p_data:{...fields,...scope}})
+  if(error) return {error:error.code==='23505'?'This session, reference or cost centre is already recorded.':error.code==='P0001'?error.message:'Review your entries, role and two-step verification.'}
+  revalidatePath('/projects')
+  revalidatePath('/institution/finance')
+  return {message:'Recorded.'}
+}

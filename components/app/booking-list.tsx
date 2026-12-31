@@ -1,8 +1,10 @@
 'use client'
 
 import { RouteLink as Link } from '@/components/ui/route-link'
+import { useRef, useState } from 'react'
+import { OfflineBooking } from './offline-booking'
 import { toast } from 'sonner'
-import { Copy, CalendarClock } from 'lucide-react'
+import { Copy, CalendarClock, Download } from 'lucide-react'
 import { BookingStatusBadge } from '@/components/status-badge'
 import { formatDate } from '@/lib/format'
 import type { Booking, Role } from '@/lib/types'
@@ -20,12 +22,32 @@ export function BookingList<T extends Booking>({
   showRequester?: boolean
   resourceNameMap?: Record<string, string>
 }) {
+  const [offlineId, setOfflineId] = useState('')
+  const swipe = useRef<{ x: number; y: number; id: string } | null>(null)
+  const eligible = (b: Booking) => role === 'student' && b.status === 'approved' && !b.expired && !b.underRepair && !b.disruptedAt
+  const selected = bookings.find(b => b.id === offlineId && eligible(b))
   return (
+    <>
     <ul className="divide-line-muted divide-y">
       {bookings.map((b) => {
         const resourceName = resourceNameMap[b.resourceId] ?? 'Unknown resource'
         return (
-          <li id={`booking-${b.id}`} key={b.id} className="flex flex-col gap-3 py-4 first:pt-0 last:pb-0 sm:flex-row sm:items-center">
+          <li id={`booking-${b.id}`} key={b.id}
+            onTouchStart={event => {
+              swipe.current = null
+              if (!eligible(b) || event.touches.length !== 1 || (event.target as HTMLElement).closest('button, a, input, select, textarea')) return
+              const { clientX: x, clientY: y } = event.touches[0]
+              swipe.current = { x, y, id: b.id }
+            }}
+            onTouchCancel={() => { swipe.current = null }}
+            onTouchEnd={event => {
+              const start = swipe.current
+              swipe.current = null
+              if (start?.id !== b.id || !eligible(b) || event.touches.length) return
+              const { clientX: x, clientY: y } = event.changedTouches[0]
+              if (start.x - x > 75 && Math.abs(start.y - y) < 30) setOfflineId(b.id)
+            }}
+            className="flex flex-col gap-3 py-4 first:pt-0 last:pb-0 sm:flex-row sm:items-center">
             <div className="bg-surface text-navy flex h-12 w-14 shrink-0 flex-col items-center justify-center rounded-md">
               <span className="text-[11px] leading-3 font-medium uppercase">
                 {formatDate(b.date, { year: false }).split(' ')[1]}
@@ -64,11 +86,19 @@ export function BookingList<T extends Booking>({
                 </button>
                 {showRequester ? <span>{b.requesterName}</span> : null}
               </p>
+              {eligible(b) && <button type="button" onClick={() => setOfflineId(b.id)}
+                className="inline-flex min-h-11 items-center gap-2 text-sm font-medium text-link hover:underline">
+                <Download size={15} aria-hidden /> Save offline
+                <span className="text-xs text-ink-muted sm:hidden" aria-hidden>or swipe left</span>
+              </button>}
             </div>
             {renderActions ? <div className="flex flex-wrap items-center gap-2 wrap-anywhere sm:max-w-[45%] sm:justify-end">{renderActions(b)}</div> : null}
           </li>
         )
       })}
     </ul>
+    {selected && <OfflineBooking booking={selected} resource={resourceNameMap[selected.resourceId] ?? 'Unknown resource'}
+      close={() => setOfflineId('')} />}
+    </>
   )
 }

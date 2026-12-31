@@ -172,7 +172,7 @@ test('Role selection works with a keyboard and keeps the account form on screen'
 test('Phone navigation, search and footer work at 320px', async ({ page }) => {
   await page.setViewportSize({width:320, height:660})
   await page.goto('/', {waitUntil:'networkidle'})
-  await expect(page.locator('header').first()).toHaveCSS('background-color', 'rgb(14, 14, 13)')
+  await expect(page.locator('header').first()).toHaveCSS('background-color', 'rgb(36, 36, 36)')
   const form = page.getByRole('search', {name:'Find resources'})
   const field = form.getByRole('textbox')
   const clear = form.getByRole('button', {name:'Clear search'})

@@ -49,34 +49,34 @@
   --color-sidebar-ring: var(--sidebar-ring);
 
   /* Graphite surfaces, orange actions, and darker burnt orange for small links. */
-  --color-action: #ff721e;
+  --color-action: #f97316;
   --color-action-hover: #ff8a40;
   --color-link: #9c3606;
   --color-emphasis: #ff944f;
   --color-lime: var(--color-emphasis);
-  --color-navy: #0e0e0d;
+  --color-navy: #242424;
   --color-navy-deep: #090908;
   --color-teal: var(--color-link);
   --color-teal-soft: #ffede0;
-  --color-canvas: #f8f8f5;
+  --color-canvas: #f8f8f6;
   --color-surface: #efefeb;
-  --color-ink: #171715;
+  --color-ink: #202020;
   --color-ink-muted: #5f5f59;
   --color-line: #deded9;
   --color-line-muted: #e8e8e4;
 
   --color-status-pending: #804609;
   --color-status-pending-bg: #fff1d5;
-  --color-status-approved: #116046;
+  --color-status-approved: #116036;
   --color-status-approved-bg: #def7ea;
   --color-status-rejected: #a52738;
   --color-status-rejected-bg: #ffebee;
   --color-status-completed: #47586e;
   --color-status-completed-bg: #efefeb;
-  --color-status-info: #174d99;
+  --color-status-info: #1d4ed8;
   --color-status-info-bg: #e4efff;
-  --color-status-maintenance: #654197;
-  --color-status-maintenance-bg: #f1e9ff;
+  --color-status-maintenance: #b91c1c;
+  --color-status-maintenance-bg: #ffebee;
   --color-status-critical: #941b33;
 
   --radius-sm: 4px;
@@ -91,34 +91,34 @@
 :root {
   color-scheme: light;
   --background: #ffffff;
-  --foreground: #171715;
+  --foreground: #202020;
   --card: #ffffff;
-  --card-foreground: #171715;
+  --card-foreground: #202020;
   --popover: #ffffff;
-  --popover-foreground: #171715;
+  --popover-foreground: #202020;
   --primary: var(--color-navy);
   --primary-foreground: #ffffff;
   --secondary: #efefeb;
-  --secondary-foreground: #171715;
-  --muted: #f8f8f5;
+  --secondary-foreground: #202020;
+  --muted: #f8f8f6;
   --muted-foreground: #5f5f59;
   --accent: #ffede0;
-  --accent-foreground: #171715;
+  --accent-foreground: #202020;
   --destructive: #a52738;
   --border: #deded9;
   --input: #878780;
   --ring: #9c3606;
-  --chart-1: #171715;
+  --chart-1: #202020;
   --chart-2: #9c3606;
-  --chart-3: #116046;
+  --chart-3: #116036;
   --chart-4: #804609;
-  --chart-5: #654197;
+  --chart-5: #b91c1c;
   --radius: 0.5rem;
-  --sidebar: var(--color-navy);
+  --sidebar: #191919;
   --sidebar-foreground: #ffffff;
   --sidebar-primary: var(--color-action);
-  --sidebar-primary-foreground: #171715;
-  --sidebar-accent: #232321;
+  --sidebar-primary-foreground: #202020;
+  --sidebar-accent: #303030;
   --sidebar-accent-foreground: #ffffff;
   --sidebar-border: #2b2b29;
   --sidebar-ring: var(--color-emphasis);
@@ -165,7 +165,7 @@
     @apply text-ink-muted text-xs;
   }
   .surface-panel {
-    @apply rounded-xl border border-line bg-white shadow-[0_2px_4px_#17171505,0_6px_18px_#17171504];
+    @apply rounded-xl border border-line bg-white shadow-[0_2px_4px_#20202005,0_6px_18px_#20202004];
   }
   .soft-divider {
     @apply border-b border-line-muted;
@@ -281,4 +281,44 @@
     .workspace-destination:not([aria-current]):hover svg { transform: translateX(2px); }
   }
   .workspace-bar :is(button,a):active { transform: scale(.96); }
+}
+
+/* A small motif uses the relevant empty-state icon without a new image request. */
+.empty-mark::before, .empty-mark::after {
+  content: ""; position: absolute; width: .75rem; height: .75rem;
+  border: 2px solid var(--color-action); border-radius: .22rem;
+  left: -.95rem; bottom: .1rem; transform: rotate(-18deg);
+}
+.empty-mark::after { left: auto; right: -.85rem; top: -.3rem; transform: rotate(16deg); background: var(--color-action); }
+
+@media (max-width: 639px) {
+  [data-slot="dialog-content"]:not(:has([role="combobox"])) {
+    top: auto; bottom: 0; translate: -50% 0; max-width: 100%;
+    max-height: 92dvh; border-radius: 1.15rem 1.15rem 0 0;
+    padding-bottom: calc(1.25rem + env(safe-area-inset-bottom));
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  @keyframes panel-in { from { opacity: .3; transform: translateY(5px); } }
+  @keyframes status-in { from { box-shadow: 0 0 0 3px #f9731626; } }
+  @keyframes lookup-in { from { opacity: .65; transform: scaleX(.96); } }
+  main > .surface-panel, main > .space-y-6 > .surface-panel, .metric-strip > li { animation: panel-in 180ms ease-out; }
+  :is(.metric-strip,.stagger-grid) > :nth-child(2) { animation-delay: 24ms; animation-fill-mode: backwards; }
+  :is(.metric-strip,.stagger-grid) > :nth-child(3) { animation-delay: 48ms; animation-fill-mode: backwards; }
+  :is(.metric-strip,.stagger-grid) > :nth-child(4) { animation-delay: 72ms; animation-fill-mode: backwards; }
+  [data-status] { animation: status-in 320ms ease-out; }
+  [role=dialog] label:has([role=combobox]) { animation: lookup-in 160ms ease-out; }
+  .compare-dock { animation: panel-in 180ms ease-out; }
+  .compare-window[data-open] { transform-origin: top center; }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  html:not([data-quiet]) .planner-days [aria-pressed="true"] { view-transition-name: planner-day; }
+  html:not([data-quiet]) .compare-dock:not(:has([aria-expanded="true"])),
+  html:not([data-quiet]) .compare-window[data-open] { view-transition-name: comparison; }
+  ::view-transition-group(planner-day), ::view-transition-group(comparison) {
+    animation-duration: 180ms;
+    animation-timing-function: cubic-bezier(.2,.7,.2,1);
+  }
+  ::view-transition-old(root), ::view-transition-new(root) { animation-duration: 120ms; }
 }

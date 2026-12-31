@@ -83,20 +83,35 @@ function fields(line: string) {
   })
 }
 
-export function readRoster(csv: string, today: string) {
+export function validateRoster(csv: string, today: string) {
   if (new TextEncoder().encode(csv).length > maxRosterBytes) throw new Error('Use a UTF-8 CSV up to 256 KB.')
-  const lines = csv.trim().split(/\r\n?|\n/).filter(line => line.trim())
+  const lines = csv.trim().split(/\r\n?|\n/)
   if (fields(lines.shift() ?? '').join(',').toLowerCase() !== rosterHeader) throw new Error('Use the column names and order in the CSV template.')
   if (!lines.length || lines.length > 500) throw new Error('Include 1 to 500 students per import.')
   const addresses = new Set<string>()
   const ids = new Set<string>()
-  return lines.map((line, index) => {
-    const [email, student_id, department, valid_until] = fields(line)
-    const label = 'Student ' + (index + 1)
-    const entry = rosterEntry({ email, student_id, department, valid_until }, today, label)
-    if (addresses.has(entry.email) || ids.has(entry.student_id)) throw new Error(label + ' repeats an email or ID.')
-    addresses.add(entry.email)
-    ids.add(entry.student_id)
-    return entry
+  const errors: string[] = []
+  const rows: RosterEntry[] = []
+  lines.forEach((line, index) => {
+    if (!line.trim()) return
+    const label = 'Row ' + (index + 2)
+    try {
+      const [email, student_id, department, valid_until] = fields(line)
+      const entry = rosterEntry({ email, student_id, department, valid_until }, today, label)
+      if (addresses.has(entry.email) || ids.has(entry.student_id)) throw new Error(label + ' repeats an email or ID.')
+      addresses.add(entry.email)
+      ids.add(entry.student_id)
+      rows.push(entry)
+    } catch (e) {
+      const message = e instanceof Error ? e.message : 'Invalid student.'
+      errors.push(message.startsWith(label) ? message : label + ' · ' + message)
+    }
   })
+  return { rows, errors }
+}
+
+export function readRoster(csv: string, today: string) {
+  const { rows, errors } = validateRoster(csv, today)
+  if (errors.length) throw new Error(errors.join('\n'))
+  return rows
 }

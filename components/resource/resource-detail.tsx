@@ -6,8 +6,6 @@ import { Suspense } from 'react'
 import type { Resource } from '@/lib/types'
 import { ScheduleProvider, WeekSchedule } from './week-schedule'
 import { RecordVisit } from '@/components/explore/recent'
-import { AssetOperations } from '@/components/resource/asset-operations'
-import { readEquipment } from '@/lib/asset-operations'
 import { notFound } from 'next/navigation'
 import { RouteLink as Link } from '@/components/ui/route-link'
 import { ArrowLeft, CalendarClock, ChevronRight, MapPin, ShieldAlert, UserRound } from 'lucide-react'
@@ -321,12 +319,22 @@ async function InitialSchedule({ resource }: { resource: Resource }) {
 // The weekly schedule can start loading while equipment checks run.
 // No booking form is rendered until those checks succeed.
 async function BookingControls({ resource, quote }: { resource: Resource; quote: Quote }) {
-  const rules = await readEquipment(resource.id).catch(() => null)
-  if (!rules) return <p role="alert">Unable to verify equipment rules. Reload before booking.</p>
+  // Use the same clearance decision as the planner and checkout. A local
+  // practical result alone cannot establish that the current SOP was accepted.
+  const { supabase } = await getResourceViewer()
+  const { data, error } = await supabase.rpc('equipment_safety', { p_action: 'training', p_data: { id: resource.id } })
+  if (error || !data) return <p role="alert">Unable to verify equipment rules. Reload before booking.</p>
+  const rules = data as { required: boolean; qualified: boolean; passed: boolean; status?: string }
   return (
     <div className="space-y-3">
-      {rules.required && <AssetOperations id={resource.id} initial={rules} />}
-      {(!rules.required || resource.approval === 'Owner approval' || (rules.ready && rules.status === 'verified')) &&
+      {rules.required && <section id="training" className="surface-panel space-y-2 p-5 text-sm scroll-mt-24">
+        <h2 className="font-semibold">Training clearance</h2>
+        <p>{rules.qualified ? 'Current qualification verified. It must remain valid through the session.'
+          : !rules.passed ? 'Complete the latest safety procedure and quiz before collection.'
+          : rules.status === 'pending' ? 'Practical assessment pending.' : 'Complete a practical assessment before approval and collection.'}</p>
+        <Link href={'/training?id=' + resource.id} className="inline-flex min-h-11 items-center text-link underline">Open training passport</Link>
+      </section>}
+      {(!rules.required || resource.approval === 'Owner approval' || rules.qualified) &&
         <BookingPanel resource={resource} bookingsHref="/student/bookings" quote={quote} />}
     </div>
   )

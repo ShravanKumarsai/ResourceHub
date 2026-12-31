@@ -135,3 +135,7 @@ See the [security and rollout notes](docs/SECURITY_REVIEW.md) and [product revie
 ## University network
 
 See [institutional access operations](supabase/operations/institutional-access.md) for first-administrator verification, enrollment, visiting student endorsements, research applications, equipment permissions and pricing.
+
+## University network upgrade
+
+See the [upgrade and configuration guide](docs/NETWORK_UPGRADE.md), [campus workflows](docs/CAMPUS_WORKFLOWS.md), [mobile access](docs/MOBILE_ACCESS.md) and [recovery drill](docs/RECOVERY_DRILL.md) for the six migrations after the campus pilot, dashboard controls, equipment safety, project finance and staged verification.

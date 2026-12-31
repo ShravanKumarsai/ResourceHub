@@ -1,5 +1,6 @@
 'use client'
 
+import { RouteLink as Link } from '@/components/ui/route-link'
 import { CollectionShift } from '@/components/app/collection-desk'
 import { useState, type FormEvent } from 'react'
 import { useRouter } from 'next/navigation'
@@ -54,7 +55,8 @@ export function AssetOperations({id,initial,owner=false}:{id:string;initial:Oper
     try {
       const {data:result,error}=await createClient().rpc('equipment_operations',{p_id:id,p_action:action,p_payload:payload})
       if (error || !result) {
-        setMessage(error?.message.startsWith('This overlaps') ? 'This overlaps an approved booking or another maintenance window.' :
+        setMessage(error?.message.includes('latest safety quiz') ? 'The student must acknowledge the latest procedure and pass its quiz in Training before verification.' :
+          error?.message.startsWith('This overlaps') ? 'This overlaps an approved booking or another maintenance window.' :
           action==='request' ? 'Could not submit. After a declined review, allow one hour before trying again.' : 'Could not save. Check the dates and your access, then try again.')
         return
       }
@@ -87,6 +89,10 @@ export function AssetOperations({id,initial,owner=false}:{id:string;initial:Oper
   </section>
   return <details className="surface-panel mb-5 p-5" id="equipment-controls" open={!!data.required || undefined}>
     <summary className="cursor-pointer font-semibold">Equipment label, training &amp; maintenance</summary>
+    <div className="mt-3 flex flex-wrap gap-x-5 text-sm font-medium text-link underline">
+      <Link className="inline-flex min-h-11 items-center" href={'/equipment?id='+id}>Equipment passport and service</Link>
+      <Link className="inline-flex min-h-11 items-center" href={'/training?id='+id}>Safety procedures and assessments</Link>
+    </div>
     <div className="mt-5 grid gap-6 text-sm lg:grid-cols-2">
       <section className="space-y-4">
         <h2 className="flex items-center gap-2 font-semibold"><ShieldCheck aria-hidden size={18}/>Asset controls</h2>

@@ -224,7 +224,7 @@ for (const role of ['student','owner','institution'] as const) {
     await page.waitForURL('**/' + role + '/dashboard')
     const main = page.locator('main#main')
     const rail = page.getByRole('navigation', { name: 'Main', exact: true })
-    await expect(rail.locator('[aria-current=page]')).toHaveCSS('background-color','rgb(255, 114, 30)')
+    await expect(rail.locator('[aria-current=page]')).toHaveCSS('background-color','rgb(249, 115, 22)')
     await expect(main.locator('h1').first()).toHaveCSS('animation-name','workspace-heading')
     await page.getByRole('button', { name: 'Collapse sidebar' }).click()
     await page.getByRole('button', { name: 'Expand sidebar' }).click()
@@ -247,7 +247,7 @@ for (const role of ['student','owner','institution'] as const) {
     await page.keyboard.press('Escape')
     await expect(palette).toBeHidden()
     const shortcuts = page.getByRole('navigation', { name: /shortcuts$/i })
-    await expect(shortcuts).toHaveCSS('background-color', 'rgb(14, 14, 13)')
+    await expect(shortcuts).toHaveCSS('background-color', 'rgb(25, 25, 25)')
     await expect(shortcuts.getByRole('link')).toHaveCount(5)
     for (const link of await shortcuts.getByRole('link').all()) {
       expect(await link.evaluate(el => el.scrollWidth <= el.clientWidth && el.clientHeight >= 44)).toBe(true)

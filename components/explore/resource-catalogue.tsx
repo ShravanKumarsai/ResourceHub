@@ -257,7 +257,7 @@ export function ResourceCatalogue({
   // intact until new results arrive or the comparison selection changes.
   const openings = result?.openings
   const cards = useMemo(() => !resources?.length ? null : (
-    <div className={resources.length === 1 ? 'mt-5' : 'mt-5 grid gap-5 sm:grid-cols-2 xl:grid-cols-3'}>
+    <div className={resources.length === 1 ? 'mt-5' : 'stagger-grid mt-5 grid gap-5 sm:grid-cols-2 xl:grid-cols-3'}>
       {resources.map((r) => {
         const params = plannedTimes(initialFilters, openings?.[r.id])
         if (query) params.set('from',query)

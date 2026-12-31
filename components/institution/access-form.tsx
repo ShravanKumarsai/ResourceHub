@@ -86,7 +86,11 @@ export function RosterUpload({ campus }: { campus: string }) {
           }
         }} />
     </label>
-    {error && <p role="alert" className="text-status-rejected">{error}</p>}
+    {error && <div role="alert" className="text-status-rejected">
+      <p className="max-h-40 overflow-auto whitespace-pre-line">{error}</p>
+      <a className="inline-flex min-h-11 items-center text-link underline" download="roster-validation.txt"
+        href={'data:text/plain;charset=utf-8,' + encodeURIComponent(error)}>Download validation report</a>
+    </div>}
     {reading && <p role="status">Comparing with saved students…</p>}
     {preview && <div className="rounded-lg bg-canvas p-3 text-xs leading-5">
       <input type="hidden" name="csv" value={preview.csv} />

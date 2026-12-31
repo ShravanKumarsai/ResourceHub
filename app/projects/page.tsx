@@ -1,3 +1,4 @@
+import { Ledger } from './ledger'
 import { notFound } from 'next/navigation'
 import { ArrowUpRight, BookOpen } from 'lucide-react'
 import { requireAuthenticatedUser } from '@/lib/auth/server'
@@ -23,8 +24,8 @@ export default async function Projects({searchParams}:{searchParams:Promise<{id?
   if (error?.code==='42501') notFound()
   if (error || !data) return <main className="container-page py-12"><h1>Projects unavailable</h1><Link href="/auth/status">Return to workspaces</Link></main>
   return <main id="main" className="container-page min-h-screen space-y-6 py-8 wrap-anywhere">
-    <nav className="flex flex-wrap gap-x-6 text-sm font-semibold text-link">
-      <Link href="/auth/status">Workspaces</Link><Link href="/projects">All projects</Link><Link href="/access">My applications</Link>
+    <nav className="flex flex-wrap gap-x-6 text-sm font-semibold text-link [&_a]:inline-flex [&_a]:min-h-11 [&_a]:items-center">
+      <Link href="/auth/status">Workspaces</Link><Link href="/projects">All projects</Link><Link href="/projects/supervisor">Faculty supervision</Link><Link href="/access">My applications</Link>
     </nav>
     {id ? <Detail p={data as unknown as Project}/> : <Index team={data as unknown as Team}/>}
   </main>
@@ -69,13 +70,14 @@ function Index({team}:{team:Team}) {
 function Detail({p}:{p:Project}) {
   const action=(op:string)=>saveProject.bind(null,op,p.id)
   return <>
+    <a href="#timeline" className="text-sm font-semibold text-link">Experiment timeline and grant accounts ↓</a>
     <PageHeader title={p.name} description={p.funding || 'Research project'} actions={<Link href={'/access?kind=researcher&projectId='+p.id} className={buttonVariants()}>Apply for equipment</Link>}/>
     <div className="grid grid-cols-2 gap-4 rounded-xl bg-navy p-5 text-white md:grid-cols-5">
       {Object.entries({Budget:p.budget,Planned:p.planned,Usage:p.actual,Adjustments:p.adjustments,Remaining:balance(p)}).map(([k,v])=><div key={k}>
         <span className="text-xs">{k}</span><strong className={'block text-xl tabular-nums '+(k==='Remaining'?'text-emphasis':'')}>{formatINR(v)}</strong>
       </div>)}
     </div>
-    <p className="text-sm text-ink-muted">Planning estimate only. Usage uses recorded loan hours. No payment is collected. {p.unpriced>0 && p.unpriced+' unpriced sessions excluded.'}</p>
+    <p className="text-sm text-ink-muted">Planning estimate only. Usage uses recorded loan hours. Approved invoices are tracked separately below. {p.unpriced>0 && p.unpriced+' unpriced sessions excluded.'}</p>
     <div className="grid items-start gap-5 lg:grid-cols-2">
       <div className="min-w-0 space-y-5">
         <SectionCard title="Sessions" actions={<a className="font-semibold text-link underline" href={'/projects/statement?id='+p.id}>Statement CSV</a>}>
@@ -115,5 +117,6 @@ function Detail({p}:{p:Project}) {
         </SectionCard>
       </div>
     </div>
+    <div id="timeline"><Ledger p={p}/></div>
   </>
 }

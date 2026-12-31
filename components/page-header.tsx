@@ -68,7 +68,7 @@ export function EmptyState({
 }) {
   return (
     <div className="border-line bg-white flex flex-col items-center rounded-xl border px-6 py-12 text-center">
-      <div className="bg-navy text-emphasis flex size-12 items-center justify-center rounded-xl">
+      <div className="empty-mark bg-navy text-emphasis relative flex size-12 items-center justify-center rounded-xl">
         <Icon className="size-5" aria-hidden />
       </div>
       <h3 className="mt-4 text-lg font-semibold tracking-[-.035em]">{title}</h3>

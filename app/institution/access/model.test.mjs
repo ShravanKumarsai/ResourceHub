@@ -38,3 +38,7 @@ test('a malformed, expired or duplicate row invalidates the entire import', () =
   assert.throws(() => readRoster(csv + (student + '\n').repeat(501), date), /500/)
   assert.throws(() => readRoster(csv + 'x'.repeat(262144), date), /256 KB/)
 })
+test('one report includes all row errors and omits private values', () => {
+  assert.throws(() => readRoster(csv + [student, student, 'broken,row', 'B@example.org,002,Math,2025-12-31'].join('\n'), date),
+    error => /Row 3 repeats.*\nRow 4 .*\nRow 5 needs/.test(error.message) && !error.message.includes('@'))
+})

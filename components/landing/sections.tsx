@@ -1,3 +1,4 @@
+import { OptionalPhoto } from '@/components/site/reading-settings'
 import Image from 'next/image'
 import { RouteLink as Link } from '@/components/ui/route-link'
 import {
@@ -104,8 +105,8 @@ export function ResourceShowcaseLoading() {
 export function ForInstitutions() {
   return (
     <section id="institutions" className="container-page scroll-mt-20 py-14 md:py-20">
-      <div className="grid items-center gap-8 lg:grid-cols-2 lg:gap-16">
-        <div className="relative aspect-[1.85] overflow-hidden rounded-xl bg-surface">
+      <div className="rh-optional-layout grid items-center gap-8 lg:grid-cols-2 lg:gap-16">
+        <OptionalPhoto><div className="relative aspect-[1.85] overflow-hidden rounded-xl bg-surface">
           <Image
             alt="University fabrication workshop"
             fill
@@ -115,7 +116,7 @@ export function ForInstitutions() {
             loading="lazy"
             fetchPriority="low"
           />
-        </div>
+        </div></OptionalPhoto>
         <div id="about" className="max-w-lg scroll-mt-24">
           <p className="eyebrow">For institutions</p>
           <h2 className="mt-3 text-3xl font-semibold sm:text-[38px]">Share your lab with researchers.</h2>

@@ -53,6 +53,9 @@ export interface CampusResource {
   availability: 'available' | 'limited' | 'unavailable'
   under_repair: boolean
   training: string[]
+  description?: string
+  use_cases?: string[]
+  highlights?: string[]
 }
 
 export type Pricing = Pick<ResourcePolicy, 'mode' | 'department' | 'visitor_rate' | 'partner_rate'>

@@ -12,7 +12,7 @@ export async function TrainingTasks({ manager = false }: { manager?: boolean }) 
       <h2 className="flex items-center gap-2 font-semibold"><ShieldAlert size={18} aria-hidden />Training required</h2>
       {data.map(item => (
         <Link key={item.resource_id} className="block py-1 underline underline-offset-4"
-          href={manager ? '/owner/resources/' + item.resource_id + '#equipment-controls' : '/student/explore/' + item.resource_id + '#training'}>
+          href={'/training?id=' + item.resource_id}>
           {item.title} · {item.action_needed}
         </Link>
       ))}

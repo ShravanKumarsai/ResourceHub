@@ -49,7 +49,7 @@ function Badge({ tone, children, className, icon: Icon = TONE_ICON[tone] }: {
 
 const BOOKING_TONE: Record<BookingStatus, Tone> = {
   pending: 'pending',
-  approved: 'approved',
+  approved: 'info',
   'in-use': 'info',
   completed: 'completed',
   rejected: 'rejected',
@@ -58,7 +58,7 @@ const BOOKING_TONE: Record<BookingStatus, Tone> = {
 
 export function BookingStatusBadge({ status, className }: { status: BookingStatus; className?: string }) {
   return (
-    <Badge icon={status === 'cancelled' ? CircleX : undefined} tone={BOOKING_TONE[status]} className={className}>
+    <Badge icon={status === 'cancelled' ? CircleX : status === 'approved' ? CircleCheck : undefined} tone={BOOKING_TONE[status]} className={className}>
       {BOOKING_STATUS_LABEL[status]}
     </Badge>
   )

@@ -1,3 +1,4 @@
+import { Network } from './network'
 import { notFound } from 'next/navigation'
 import { requireAuthenticatedUser } from '@/lib/auth/server'
 import { WorkflowForm } from '@/components/app/workflow-form'
@@ -19,6 +20,7 @@ export default async function Operator(){
   const {applications,unverified,delivery}=data as unknown as Queue
   return <main id="main" className="container-page space-y-6 py-10 wrap-anywhere">
     <PageHeader title="University verification" description="Contact the registrar using an independently sourced number. Confirm the applicant’s authority, domain and support contact. Do not rely on the submitted website."/>
+    <Network/>
     <p role={delivery.delayed||delivery.failures?'alert':'status'} className="rounded-xl border border-line p-4 text-sm">Last seven days · {delivery.failures} failed deliveries · {delivery.delayed} queued over five minutes. Provider acceptance does not confirm arrival.</p>
     <h2 className="text-xl font-semibold">New universities ({applications.length})</h2>
     {applications.map(a=><SectionCard key={a.id} title={a.name}>

@@ -2,6 +2,7 @@
 
 import { useState } from 'react'
 import Image from 'next/image'
+import { useReadingSettings } from '@/components/site/reading-settings'
 
 const PLACEHOLDER = '/images/resource-placeholder.svg'
 
@@ -15,6 +16,10 @@ export function ResourceImage({
   priority?: boolean
 }) {
   const [failed, setFailed] = useState<string>()
+  const { dataSaver, hindi } = useReadingSettings()
+  if (dataSaver) return <span lang={hindi ? 'hi' : 'en'} className="absolute inset-0 grid place-items-center bg-surface text-center text-xs text-ink-muted">
+    {hindi ? 'डेटा बचाने के लिए फ़ोटो छिपाई गई' : 'Photo skipped · Low data'}
+  </span>
   const url = src && failed !== src ? src : PLACEHOLDER
 
   return (

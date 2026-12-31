@@ -85,6 +85,28 @@ export function LoginForm({
     }
   }
 
+  function enterWorkspace(){
+      saveIntent(intent)
+      const params = new URLSearchParams()
+      if (initialWorkspace) params.set('workspace', initialWorkspace)
+      if (resource) params.set('resource', resource)
+      // Discard prefetched data from the previous session before entering a workspace.
+      window.location.replace(application ? accessHref('/access', application) : params.size ? `/auth/workspace?${params}` : '/auth/workspace')
+  }
+
+  async function passkey(){
+    if(pending || !configured) return
+    setPending(true)
+    setError('')
+    try {
+      const {error}=await createClient().auth.signInWithPasskey()
+      if(error) throw error
+      enterWorkspace()
+    } catch {
+      setError('Passkey sign-in did not complete. Try again or use email.')
+    } finally { setPending(false) }
+  }
+
   async function onSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault()
     if (pending || !configured) return
@@ -125,12 +147,7 @@ export function LoginForm({
         return
       }
 
-      saveIntent(intent)
-      const params = new URLSearchParams()
-      if (initialWorkspace) params.set('workspace', initialWorkspace)
-      if (resource) params.set('resource', resource)
-      // Discard prefetched data from the previous session before entering a workspace.
-      window.location.replace(application ? accessHref('/access', application) : params.size ? `/auth/workspace?${params}` : '/auth/workspace')
+      enterWorkspace()
     } catch {
       setError('Could not reach the authentication service. Please try again.')
     } finally {
@@ -155,6 +172,8 @@ export function LoginForm({
         </p>
       ) : (
         <form method="post" onSubmit={onSubmit} className="mt-6 space-y-5">
+          {process.env.NEXT_PUBLIC_RESOURCEHUB_PASSKEYS==='true' && ready && !recovering && typeof window!=='undefined' && window.PublicKeyCredential &&
+            <Button type="button" className="w-full" size="lg" variant="outline" disabled={pending||!configured} onClick={passkey}>Sign in with passkey</Button>}
           {!recovering && (google || microsoft) && (
             <div className="grid gap-2">
               {google && (

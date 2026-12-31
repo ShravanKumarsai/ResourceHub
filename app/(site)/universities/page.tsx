@@ -6,7 +6,9 @@ import { buttonVariants } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { NativeSelect } from '@/components/ui/native-select'
 import { directoryResults } from '@/lib/resources/campus'
-import { getDirectory } from '@/lib/resources/campus-queries'
+import { CampusMap } from '@/components/site/campus-map'
+import { coordinates } from '@/lib/resources/research'
+import { getDirectory, getResearchDirectory } from '@/lib/resources/campus-queries'
 
 export const metadata: Metadata = {
   title: 'Universities',
@@ -16,7 +18,7 @@ export const metadata: Metadata = {
 export default async function Universities({
   searchParams,
 }: { searchParams: Promise<{ q?: string; audience?: string }> }) {
-  const [params, directory] = await Promise.all([searchParams, getDirectory().catch(() => null)])
+  const [params, directory, research] = await Promise.all([searchParams, getDirectory().catch(() => null), getResearchDirectory().catch(() => null)])
   const term = typeof params.q === 'string' ? params.q.trim().slice(0, 100) : ''
   const audience = params.audience === 'visit' || params.audience === 'researcher' ? params.audience : ''
   const results = directory ? directoryResults(directory, term, audience) : []
@@ -28,6 +30,11 @@ export default async function Universities({
           description="Join your own campus or find equipment at a university that welcomes visiting students and researchers."
           actions={<Link className={buttonVariants({ variant: 'outline' })} href="/access?kind=institution">Register a university <ArrowUpRight aria-hidden /></Link>}
         />
+        <Link href="/discover" className="inline-flex min-h-11 items-center gap-2 font-medium text-link underline">Compare research capabilities across campuses <ArrowUpRight aria-hidden size={16} /></Link>
+        <CampusMap campuses={results.flatMap(({ campus }) => {
+          const point = coordinates(research?.brands.find(b => b.institution_id === campus.id))
+          return point ? [{ id: campus.id, name: campus.name, ...point }] : []
+        })} />
         <form action="/universities" className="surface-panel grid items-end gap-3 p-4 text-sm font-medium md:grid-cols-[1fr_15rem_auto]">
           <label className="grid gap-2">University, city or department
             <Input type="search" name="q" defaultValue={term} maxLength={100} className="h-11" />

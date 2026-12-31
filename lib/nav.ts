@@ -1,5 +1,5 @@
 import {
-  Activity,
+  Activity, GraduationCap, Landmark, Wrench, Compass, LockKeyhole, NotebookTabs,
   ArrowLeftRight,
   Bookmark,
   Building2,
@@ -29,6 +29,18 @@ export interface NavGroup {
   items: NavItem[]
 }
 
+const preferences: NavGroup = {
+  heading: 'Personal',
+  items: [
+    { href: '/security', label: 'Security & privacy', icon: LockKeyhole },
+    { href: '/preferences', label: 'Display & language', icon: Settings2 },
+  ],
+}
+const safety = { href: '/training', label: 'Training passport', icon: GraduationCap }
+const maintenance = { href: '/equipment', label: 'Equipment service', icon: Wrench }
+const research = { href: '/projects', label: 'Research projects', icon: FlaskConical }
+const supervision = { href: '/projects/supervisor', label: 'Faculty supervision', icon: NotebookTabs }
+
 export const NAV: Record<Role, NavGroup[]> = {
   student: [
     {
@@ -42,10 +54,19 @@ export const NAV: Record<Role, NavGroup[]> = {
       ],
     },
     {
+      heading: 'Plan',
+      items: [
+        { href: '/student/planner', label: 'Session planner', icon: CalendarCheck },
+        { href: '/discover', label: 'Research discovery', icon: Compass },
+        safety,
+        { href: '/offline', label: 'Offline bookings', icon: Bookmark },
+      ],
+    },
+    {
       heading: 'Institutions',
       items: [
         { href: '/universities', label: 'Universities', icon: Building2 },
-        { href: '/projects', label: 'Research projects', icon: FlaskConical },
+        research,
         { href: '/access', label: 'My applications', icon: ClipboardList },
       ],
     },
@@ -57,6 +78,7 @@ export const NAV: Record<Role, NavGroup[]> = {
         { href: '/student/activity', label: 'Activity history', icon: Activity },
       ],
     },
+    preferences,
   ],
   owner: [
     {
@@ -85,12 +107,15 @@ export const NAV: Record<Role, NavGroup[]> = {
       heading: 'Account',
       items: [{ href: '/owner/profile', label: 'Account', icon: UserRound }],
     },
+    { heading: 'Research', items: [research, supervision, maintenance, safety] },
+    preferences,
   ],
   institution: [
     {
       heading: 'Workspace',
       items: [
         { href: '/institution/dashboard', label: 'Overview', icon: LayoutDashboard },
+        { href: '/institution/onboarding', label: 'University setup', icon: Landmark },
         { href: '/institution', label: 'Members', icon: UsersRound },
       ],
     },
@@ -108,6 +133,7 @@ export const NAV: Record<Role, NavGroup[]> = {
         { href: '/institution/activity', label: 'Activity history', icon: Activity },
         { href: '/institution/lab', label: 'Calibration', icon: FlaskConical },
         { href: '/institution/pilot', label: 'Campus readiness', icon: ShieldAlert },
+        { href: '/institution/finance', label: 'Finance review', icon: Landmark },
         { href: '/institution/reports', label: 'Reports', icon: ChartColumn },
         { href: '/institution/settings', label: 'Booking rules', icon: Settings2 },
       ],
@@ -119,6 +145,8 @@ export const NAV: Record<Role, NavGroup[]> = {
         { href: '/institution/dashboard#settings', label: 'Institution details', icon: Building2 },
       ],
     },
+    { heading: 'Research', items: [research, supervision, maintenance, safety] },
+    preferences,
   ],
 }
 

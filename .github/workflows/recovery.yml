@@ -1,0 +1,33 @@
+name: Isolated recovery drill
+on:
+  schedule:
+    - cron: '42 2 * * 0'
+  workflow_dispatch:
+  push:
+    branches: [main, 'codex/**']
+    paths:
+      - '.github/workflows/recovery.yml'
+      - 'scripts/recovery-drill.mjs'
+      - 'supabase/migrations/**'
+permissions:
+  contents: read
+jobs:
+  restore:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - uses: pnpm/action-setup@v4
+      - run: pnpm install --frozen-lockfile
+      - uses: supabase/setup-cli@v1
+        with:
+          version: 3.8.0
+      - run: supabase start -x studio,imgproxy,edge-runtime,logflare,vector,realtime,supavisor
+      - run: node scripts/recovery-drill.mjs
+      - if: always()
+        run: supabase stop --no-backup

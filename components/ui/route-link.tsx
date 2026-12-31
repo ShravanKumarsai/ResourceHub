@@ -38,6 +38,7 @@ export function ResourceLink({ href, ...props }: ComponentProps<typeof Link> & {
   }
   function warm() {
     cancel()
+    if (document.documentElement.hasAttribute('data-data-saver')) return
     timer.current = window.setTimeout(() => router.prefetch(href), 120)
   }
   useEffect(() => cancel, [href])

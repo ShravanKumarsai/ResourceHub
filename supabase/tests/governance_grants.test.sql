@@ -5,6 +5,15 @@ create extension if not exists pgtap with schema extensions;
 select plan(4);
 create temporary table reviewed(signature text primary key, audience text not null) on commit drop;
 
+insert into reviewed values
+  ('resourcehub_private.campus_setup(text, jsonb)','authenticated'),
+  ('resourcehub_private.research_directory()','anon,authenticated'),
+  ('resourcehub_private.session_planner(text, jsonb)','authenticated'),
+  ('resourcehub_private.equipment_safety(text, jsonb)','authenticated'),
+  ('resourcehub_private.project_ledger(text, jsonb)','authenticated'),
+  ('resourcehub_private.safety_center(text, jsonb)','authenticated'),
+  ('resourcehub_private.campus_impact(uuid, integer)','authenticated');
+
 -- Service processes only. Scheduler claims, expiry, overdue actions and opt-in calendar feed.
 insert into reviewed values
   ('public.booking_calendar_feed(text)','service_role'),

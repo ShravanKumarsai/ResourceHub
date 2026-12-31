@@ -17,6 +17,8 @@ export default function manifest(): MetadataRoute.Manifest {
       { src: '/resourcehub-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
     ],
     shortcuts: [
+      { name: 'My bookings', url: '/student/bookings' },
+      { name: 'Offline reference', url: '/offline' },
       { name: 'Explore equipment', url: '/explore' },
       { name: 'Low-data catalogue', url: '/lite' },
       { name: 'उपकरण खोजें', url: '/hi' },

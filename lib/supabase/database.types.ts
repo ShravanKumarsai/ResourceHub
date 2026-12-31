@@ -273,12 +273,18 @@ export type Database = {
     Views: Record<string, never>
     Functions: {
       booking_pilot: { Args: { p_action: string; p_data: Json }; Returns: Json }
+      session_planner: { Args: { p_action: string; p_data: Json }; Returns: Json }
       research_hub: { Args: { p_action: string; p_data: Json }; Returns: Json }
+      project_ledger: { Args: { p_action: string; p_data: Json }; Returns: Json }
+      safety_center: { Args: { p_action: string; p_data: Json }; Returns: Json }
+      campus_impact: { Args: { p_campus: string; p_days: number }; Returns: Json }
       lab_operations: { Args: { p_action: string; p_data: Json }; Returns: Json }
       case_workflow: { Args: { p_action: string; p_data: Json }; Returns: Json }
       pilot_admin: { Args: { p_action: string; p_data: Json }; Returns: Json }
       scan_evidence: { Args: { p_action: string; p_data: Json }; Returns: Json }
       case_expiry_reminders: { Args: Record<never, never>; Returns: number }
+      campus_setup: { Args: { p_action: string; p_data: Json }; Returns: Json }
+      research_directory: { Args: Record<never, never>; Returns: Json }
       campus_access: { Args: { p_action: string; p_data: Json }; Returns: Json }
       booking_workspace: { Args: {p_manager:boolean; p_status:string; p_period:string; p_search:string; p_after:Json}; Returns: Json }
       booking_choice_preview: { Args: {p_resource_id:string; p_starts:string[]; p_ends:string[]}; Returns: {slot:number;state:string;cleared:boolean;expiry:string|null;repair:boolean}[] }
@@ -293,6 +299,7 @@ export type Database = {
       catalogue_fit: { Args: { p_resource: string; p_day: string | null; p_from: string | null; p_until: string | null; p_minutes: number }; Returns: Json }
       catalogue_window: { Args: { p_resource: string; p_day: string; p_from: string | null; p_until: string | null; p_minutes: number }; Returns: Json }
       equipment_operations: { Args: { p_id: string; p_action?: string; p_payload?: Json }; Returns: Json }
+      equipment_safety: { Args: { p_action: string; p_data: Json }; Returns: Json }
       process_waiting_list_expiry: { Args: Record<PropertyKey, never>; Returns: number }
       booking_hours: { Args: { p_institution_id: string }; Returns: {opening_hour: number; closing_hour: number; step_minutes: number; hold_minutes: number}[] }
       set_booking_hours: { Args: { p_institution_id: string; p_open: number; p_close: number; p_step: number; p_hold: number }; Returns: undefined }

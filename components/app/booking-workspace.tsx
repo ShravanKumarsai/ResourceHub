@@ -5,10 +5,11 @@ import { Button } from '@/components/ui/button'
 import { createClient } from '@/lib/supabase/client'
 import { firstPage, readPage, type Query, type QueuePage } from '@/app/bookings/workspace'
 
-export function useBookingWorkspace(manager: boolean, initial: QueuePage | null) {
+export function useBookingWorkspace(manager: boolean, initial: QueuePage | null, initialSearch='') {
   const [page, setPage] = useState(initial)
-  const [query, setQuery] = useState(firstPage)
-  const [search, setSearch] = useState('')
+  const [original] = useState(()=>({...firstPage,search:initialSearch}))
+  const [query, setQuery] = useState(original)
+  const [search, setSearch] = useState(initialSearch)
   const [error, setError] = useState(false)
   const [busy, setBusy] = useState(!initial)
   const [version, setVersion] = useState(0)
@@ -46,7 +47,7 @@ export function useBookingWorkspace(manager: boolean, initial: QueuePage | null)
 
   useEffect(() => {
     lastRead.current = Date.now()
-    if (initial && query === firstPage && !version) return
+    if (initial && query === original && !version) return
     const abort = new AbortController()
     async function load() {
       setBusy(true)
@@ -68,7 +69,7 @@ export function useBookingWorkspace(manager: boolean, initial: QueuePage | null)
     }
     void load()
     return () => abort.abort()
-  }, [query, version, manager, initial, filter])
+  }, [query, version, manager, initial, filter, original])
 
   useEffect(() => {
     if (!page) return
