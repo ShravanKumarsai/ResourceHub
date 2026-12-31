@@ -77,7 +77,7 @@ function RequestCard({
 
   return (
     <>
-      <article
+      <article id={'booking-' + booking.id}
         className={`surface-panel wrap-anywhere overflow-hidden ${booking.status === 'pending' ? 'border-l-4 border-l-action' : ''}`}
       >
         <div className="border-b border-line-muted p-5">

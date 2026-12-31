@@ -51,7 +51,8 @@ declare
   midnight timestamptz;
   step interval;
 begin
-  if (filters->>'from') is null or last_day is null or last_day-first_day not between 0 and 30
+  if (filters->>'from') is null or (filters->>'from') !~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}$'
+     or (filters->>'until') !~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}$' or last_day is null or last_day-first_day not between 0 and 30
      or last_day>today+3650 or duration is null or duration not between 15 and 1440 or duration%15<>0
      or travel is null or travel not between 0 and 480 or earliest is null or latest is null
      or latest-earliest<make_interval(mins=>duration)
@@ -147,6 +148,12 @@ begin
   ids:=array(select id::uuid from jsonb_array_elements_text(p_data->'ids') id order by id::uuid);
   if cardinality(ids) not between 1 and 4 or cardinality(ids)<>(select count(distinct x) from unnest(ids) x)
     then raise exception 'Choose distinct resources.' using errcode='22023'; end if;
+  -- Take retirement locks in the same order as ordinary booking requests.
+  if p_action='reserve' then
+    foreach ticket in array ids loop
+      perform pg_advisory_xact_lock(hashtextextended('resource-retirement:'||ticket::text,0));
+    end loop;
+  end if;
   if p_action in ('reserve','save','watch') then perform pg_advisory_xact_lock(hashtextextended(actor::text,0)); end if;
   if p_action='reserve' then
     token_id:=(p_data->>'token')::uuid;

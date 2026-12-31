@@ -9,7 +9,7 @@ import { useRouter } from 'next/navigation'
 import { NAV } from '@/lib/nav'
 import type { Role } from '@/lib/types'
 
-export default function WorkspaceSearch({ role, close }: { role: Role; close: () => void }) {
+export default function WorkspaceSearch({ role, close, publicMode = false }: { role: Role; close: () => void; publicMode?: boolean }) {
   const [query, setQuery] = useState('')
   const [index, setIndex] = useState(0)
   const listId = useId()
@@ -19,7 +19,7 @@ export default function WorkspaceSearch({ role, close }: { role: Role; close: ()
   const needle = term.toLowerCase()
   const [results, setResults] = useState<{ label: string; href: string }[]>([])
   useEffect(() => {
-    if (term.length < 2) return
+    if (publicMode || term.length < 2) return
     const abort = new AbortController()
     const timer = setTimeout(async () => {
       const client = createClient()
@@ -42,13 +42,21 @@ export default function WorkspaceSearch({ role, close }: { role: Role; close: ()
       ])
     }, 220)
     return () => { clearTimeout(timer); abort.abort() }
-  }, [term, needle, role])
-  const options = NAV[role].flatMap(group => group.items)
+  }, [term, needle, role, publicMode])
+  const destinations = publicMode ? [
+    { href: '/explore', label: 'Explore resources', icon: Search },
+    { href: '/discover', label: 'Research discovery', icon: Search },
+    { href: '/universities', label: 'University directory', icon: Search },
+    { href: '/preferences', label: 'Reading and installation', icon: Search },
+    { href: '/offline', label: 'Offline reference', icon: Search },
+    { href: '/auth/status', label: 'My workspaces', icon: Search },
+  ] : NAV[role].flatMap(group => group.items)
+  const options = destinations
     .filter(item => item.label.toLowerCase().includes(needle))
   options.push({
     label: term ? 'Search equipment ' + term : 'Search equipment',
     icon: Search,
-    href: (role === 'student' ? '/student/explore' : '/explore') + '?q=' + encodeURIComponent(term),
+    href: (!publicMode && role === 'student' ? '/student/explore' : '/explore') + '?q=' + encodeURIComponent(term),
   })
 
   options.push(...results.map(item => ({ ...item, icon: Search })))

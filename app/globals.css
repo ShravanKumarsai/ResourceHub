@@ -286,7 +286,7 @@
 @media (prefers-reduced-motion: no-preference) {
   ::view-transition-old(root), ::view-transition-new(root) { animation-duration: 135ms; }
 }
-li[id^=booking-]:target { scroll-margin-block: 7rem; box-shadow: inset 4px 0 var(--color-action); padding-inline: 1rem; background: var(--color-teal-soft); }
+:is(li, article)[id^=booking-]:target { scroll-margin-block: 7rem; box-shadow: inset 4px 0 var(--color-action); padding-inline: 1rem; background: var(--color-teal-soft); }
 
 html[data-large-text] { font-size: 118.75%; }
 html[data-quiet] { scroll-behavior: auto !important; }

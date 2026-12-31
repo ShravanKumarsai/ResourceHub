@@ -146,8 +146,8 @@ begin
     ) x),'[]');
   end if;
   if p_action<>'read' then
-    perform pg_advisory_xact_lock(hashtextextended('resource-booking:'||unit_id::text,0));
     perform pg_advisory_xact_lock(hashtextextended('resource-retirement:'||unit_id::text,0));
+    perform pg_advisory_xact_lock(hashtextextended('resource-booking:'||unit_id::text,0));
   end if;
   select * into unit from public.resources where id=unit_id and archived_at is null for share;
   if not found then raise exception 'Unit unavailable.' using errcode='42501'; end if;

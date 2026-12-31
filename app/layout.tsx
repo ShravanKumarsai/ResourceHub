@@ -1,3 +1,4 @@
+import { GlobalCommands } from '@/components/app/global-commands'
 import { readingPreferences } from '@/lib/pwa/preferences'
 import { DataPreference } from '@/components/site/data-preference'
 import { VitalObserver } from '@/components/site/vital-observer'
@@ -35,6 +36,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
       <body className="min-h-dvh font-sans antialiased">
         <TooltipProvider>
           <AppConnection hindiNotices={prefs.hindi} />
+          <GlobalCommands />
           <VitalObserver />
           <DataPreference value={prefs.data}>{children}</DataPreference>
           <Toaster position="top-right" />

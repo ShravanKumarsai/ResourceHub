@@ -68,7 +68,7 @@ export function OfflineBooking({
             <label className="grid gap-2">
               New offline passphrase
               <Input
-                name="phrase"
+                name="phrase" maxLength={256}
                 required
                 type="password"
                 minLength={12}
