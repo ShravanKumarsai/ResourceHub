@@ -1,8 +1,10 @@
+import { InvoiceAmount } from '@/components/app/invoice-amount'
+import { Receipt, ShieldCheck } from 'lucide-react'
 import { requireInstitutionAdmin } from '@/lib/auth/institution-admin'
 import { WorkflowForm } from '@/components/app/workflow-form'
-import { PageHeader, SectionCard } from '@/components/page-header'
+import { EmptyState, PageHeader, SectionCard } from '@/components/page-header'
 import { Input } from '@/components/ui/input'
-import { formatDateTime, formatINR } from '@/lib/format'
+import { formatDateTime } from '@/lib/format'
 import { finance } from '@/app/projects/finance-api'
 import { recordFinance } from '@/app/projects/actions'
 
@@ -18,11 +20,14 @@ export default async function FinanceReview() {
   const { data, error } = await finance<QueueRow[]>('review', { campus: institution.id })
   return <div className="min-w-0 space-y-6 wrap-anywhere">
     <PageHeader title="Finance review" description={institution.name + ' · Match the invoice and amount to the bank record before recording a receipt.'}/>
-    {error?.code === '42501' ? <p role="alert">Finance review requires two-step verification and active administrator access.</p>
+    {error?.code === '42501' ? <div role="alert" className="surface-panel flex items-start gap-3 p-5">
+        <ShieldCheck aria-hidden className="shrink-0 text-link"/>
+        <p>Finance review requires two-step verification and active administrator access.</p>
+      </div>
       : !data ? <p role="alert">Unable to load the invoice queue. Reload to retry.</p>
-      : data.length === 0 ? <p>No invoices have been submitted for this campus.</p>
+      : data.length === 0 ? <EmptyState icon={Receipt} title="No invoices to review" description="Submitted invoices for this campus will appear here."/>
       : <div className="grid items-start gap-5 lg:grid-cols-2">{data.map(item => <SectionCard key={item.id} title={item.name}>
-        <strong>{formatINR(item.amount)} · {item.state}</strong>
+        <InvoiceAmount amount={item.amount} state={item.state}/>
         <p>{item.centre} · {item.instrument} · {formatDateTime(item.session)}</p>
         <p className="mb-4 text-sm text-ink-muted">Invoice {item.id} · Submitted {formatDateTime(item.date)}</p>
         {item.receipt && <p>Receipt {item.receipt}</p>}

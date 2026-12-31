@@ -52,3 +52,17 @@ test('offline reader unlocks a local reference without fetching a private page',
   await page.getByRole('button', { name: 'Lock', exact: true }).click()
   await expect(page.getByRole('status')).toBeEmpty()
 })
+
+test('changes can be undone and removing a local reference requires a second choice', async ({ page }) => {
+  await page.goto('/preferences', { waitUntil: 'networkidle' })
+  const motion = page.getByRole('checkbox', { name: /^Reduce motion/ })
+  await motion.check()
+  await page.getByRole('button', { name: 'Undo changes' }).click()
+  await expect(motion).not.toBeChecked()
+  await page.goto('/offline', { waitUntil: 'networkidle' })
+  await page.getByLabel('Offline passphrase').fill('sample passphrase')
+  await page.getByRole('button', { name: 'Remove copy' }).click()
+  await expect(page.getByLabel('Offline passphrase')).toHaveValue('')
+  await page.getByRole('button', { name: 'Keep copy' }).click()
+  await expect(page.getByRole('button', { name: 'Confirm removal' })).toHaveCount(0)
+})

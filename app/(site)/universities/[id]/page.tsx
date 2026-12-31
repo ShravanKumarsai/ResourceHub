@@ -1,6 +1,7 @@
 import type { Metadata } from 'next'
 import { notFound } from 'next/navigation'
-import { ArrowLeft, ArrowUpRight, BadgeCheck, ChevronRight, Mail, MapPin } from 'lucide-react'
+import { CampusMap } from '@/components/site/campus-map'
+import { ClipboardList, Building2, Network, ArrowLeft, ArrowUpRight, BadgeCheck, ChevronRight, Mail, MapPin } from 'lucide-react'
 import { RouteLink as Link } from '@/components/ui/route-link'
 import { buttonVariants } from '@/components/ui/button'
 import { AvailabilityBadge } from '@/components/status-badge'
@@ -49,7 +50,7 @@ export default async function University({ params }: Props) {
           {campus.city && <span className="inline-flex items-center gap-1.5"><MapPin size={16} aria-hidden />{campus.city}</span>}
           {campus.domain && <span className="inline-flex items-center gap-1.5"><BadgeCheck size={16} aria-hidden className="text-emphasis" />Verified domain · {campus.domain}</span>}
         </div>
-        <h1 className="mt-2 text-3xl font-semibold tracking-tight sm:text-4xl">{campus.name}</h1>
+        <h1 className="mt-2 text-3xl font-semibold tracking-tight text-white sm:text-4xl">{campus.name}</h1>
         {campus.description && <p className="mt-3 max-w-3xl text-sm leading-6 text-white/80">{campus.description}</p>}
         <div className="mt-5 flex flex-wrap items-center gap-x-6 gap-y-2">
           <Link href={accessHref('/access', { kind: 'student', institution: id })} className={buttonVariants()}>Join as a student <ArrowUpRight aria-hidden /></Link>
@@ -60,7 +61,7 @@ export default async function University({ params }: Props) {
 
       <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_320px]">
         <div className="space-y-4 lg:col-start-2 lg:row-start-1">
-          <SectionCard title="How to apply" bodyClassName="space-y-3 text-sm leading-6">
+          <SectionCard icon={<ClipboardList />} title="How to apply" bodyClassName="space-y-3 text-sm leading-6">
             <p><strong>Campus students</strong> need enrollment approval from {campus.name}.</p>
             {acceptsVisits && <p><strong>Visiting students</strong> need an endorsement from their home institution and approval here. Some equipment is limited to partners.</p>}
             {acceptsResearch && <p><strong>Researchers</strong> can select equipment below and submit a project proposal with dates for review.</p>}
@@ -70,10 +71,13 @@ export default async function University({ params }: Props) {
               <Mail size={16} className="shrink-0" aria-hidden />{campus.support_email}
             </a>}
           </SectionCard>
-          {campus.departments.length > 0 && <SectionCard title="Departments">
+          {brand?.latitude != null && brand.longitude != null && <SectionCard icon={<MapPin />} title="Campus location">
+            <CampusMap name={campus.name} lat={brand.latitude} lon={brand.longitude}/>
+          </SectionCard>}
+          {campus.departments.length > 0 && <SectionCard icon={<Building2 />} title="Departments">
             <ul className="flex flex-wrap gap-2">{campus.departments.map(dept => <li key={dept} className="rounded-md bg-canvas px-2 py-1 text-sm">{dept}</li>)}</ul>
           </SectionCard>}
-          {partners.length > 0 && <SectionCard title="Partner institutions">
+          {partners.length > 0 && <SectionCard icon={<Network />} title="Partner institutions">
             {partners.map(partner => <Link key={partner.id} className="flex min-h-11 items-center justify-between gap-2 text-sm text-link hover:underline" href={'/universities/' + partner.id}>
               {partner.name} <ChevronRight size={16} aria-hidden className="shrink-0" />
             </Link>)}
@@ -103,7 +107,11 @@ export default async function University({ params }: Props) {
                 </div>
                 {lab && <div className="rounded-lg bg-canvas p-3 text-sm">
                   <p className="font-semibold">{lab.department} · {lab.lab}</p>
-                  <p>{[lab.methods, lab.samples, lab.precision_note].filter(Boolean).join(' · ')}</p>
+                  <dl className="mt-2 grid gap-1.5 empty:hidden">
+                    {lab.methods && <div><dt className="inline font-medium">Methods · </dt><dd className="inline text-ink-muted">{lab.methods}</dd></div>}
+                    {lab.samples && <div><dt className="inline font-medium">Samples · </dt><dd className="inline text-ink-muted">{lab.samples}</dd></div>}
+                    {lab.precision_note && <div><dt className="inline font-medium">Precision · </dt><dd className="inline text-ink-muted">{lab.precision_note}</dd></div>}
+                  </dl>
                 </div>}
                 <PolicySummary policy={policy} baseRate={Number(resource.hourly_rate)} />
                 <ApplyLinks institution={id} resource={resource.id} mode={policy?.mode ?? 'internal'} />

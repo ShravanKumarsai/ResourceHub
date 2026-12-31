@@ -1,3 +1,4 @@
+import { CircleCheck, CircleDashed, ShieldCheck } from 'lucide-react'
 import Link from 'next/link'
 import { getCampusResources, getDirectory } from '@/lib/resources/campus-queries'
 import { campusSetup, publicLabs, type Setup } from '@/lib/resources/campus-setup'
@@ -6,7 +7,7 @@ import { accessContext } from '../access/context'
 import { CampusProfile } from '@/components/institution/campus-management'
 import { NativeSelect } from '@/components/ui/native-select'
 import { Input } from '@/components/ui/input'
-import { Button } from '@/components/ui/button'
+import { Button, buttonVariants } from '@/components/ui/button'
 import { saveSetup } from './actions'
 import { InviteLink } from './invite-link'
 
@@ -16,7 +17,12 @@ export default async function Onboarding({ searchParams }: {
   searchParams: Promise<{ resource?: string; result?: string }>
 }) {
   const context = await accessContext()
-  if (!context) return <Link className="text-link underline" href="/institution/access">Set up two-step verification to manage your university</Link>
+  if (!context) return <section className="surface-panel mx-auto max-w-xl space-y-4 p-6 sm:p-8">
+    <ShieldCheck className="size-8 text-link" aria-hidden />
+    <h1 className="text-2xl font-semibold">University setup</h1>
+    <p className="text-sm leading-6 text-ink-muted">Set up two-step verification to manage your university, publish lab details and invite students or staff.</p>
+    <Link className={buttonVariants({className:'whitespace-normal'})} href="/institution/access">Set up two-step verification</Link>
+  </section>
   const id = context.institution.id
   const [params, directory, resources, details, setup] = await Promise.all([
     searchParams, getDirectory(), getCampusResources(id), publicLabs(id),
@@ -39,20 +45,28 @@ export default async function Onboarding({ searchParams }: {
     ['Enrollment', !!setup.roster_count, '#enrollment'],
     ['Invitations', !!setup.invites.length, '#invite'],
   ] as const
-  return <div className="mx-auto max-w-4xl space-y-6 wrap-anywhere">
+  const completed = steps.filter(([, done]) => done).length
+  return <div className="mx-auto max-w-4xl space-y-6 wrap-anywhere [&_form_label]:min-w-0 [&_form_label]:font-medium">
     <header className="space-y-2">
       <p className="eyebrow">{campus.name} · {campus.domain}</p>
       <h1 className="text-3xl font-semibold tracking-tight">University setup</h1>
       <Link href={'/universities/' + campus.slug} className="inline-flex min-h-11 items-center text-link underline">View public profile</Link>
-      <nav aria-label="University setup" className="flex flex-wrap gap-2">
+      <div className="rounded-xl bg-[#242424] p-4 text-white sm:p-5">
+        <div className="mb-3 flex items-center justify-between gap-2 text-sm font-medium">
+          <span>Setup progress</span><span className="text-emphasis tabular-nums">{completed} of {steps.length} configured</span>
+        </div>
+        <progress className="mb-3 block h-1.5 w-full accent-action" aria-label="Setup progress" value={completed} max={steps.length}/>
+        <nav aria-label="University setup" className="flex flex-wrap gap-x-5">
         {steps.map(([title, done, href]) => <a key={href} href={href}
-          className="surface-panel flex min-h-11 items-center gap-2 px-3 text-sm font-medium">
-          {done && <span aria-label="Configured" className="text-link">✓</span>}{title}
+          className="flex min-h-11 items-center gap-2 text-sm font-medium hover:text-emphasis">
+          {done ? <CircleCheck aria-hidden className="size-4 text-emphasis"/> : <CircleDashed aria-hidden className="size-4 text-white/70"/>}
+          {title}<span className="sr-only">{done ? ' configured' : ' incomplete'}</span>
         </a>)}
-      </nav>
+        </nav>
+      </div>
     </header>
     {params.result === 'error' && <p role="alert">Check the required fields and your campus permissions. Coordinates must be entered together.</p>}
-    {params.result === 'saved' && <p role="status">Changes saved.</p>}
+    {params.result === 'saved' && <p role="status" className="rounded-lg bg-status-approved-bg p-3 text-status-approved">Changes saved.</p>}
     <div className="scroll-mt-28" id="profile"><CampusProfile campus={campus} /></div>
     <section className="surface-panel scroll-mt-28 space-y-3 p-5" id="brand">
       <h2 className="text-xl font-semibold">Public identity and location</h2>
@@ -113,13 +127,13 @@ export default async function Onboarding({ searchParams }: {
         <Button type="submit" name="action" value="invite">Create invitation</Button>
       </form>
       <ul className="divide-y divide-line text-sm">
-        {setup.invites.map(invite => <li key={invite.id} className="flex flex-wrap items-center gap-x-4 py-3">
+        {setup.invites.map(invite => <li key={invite.id} className="flex flex-wrap items-center gap-x-3 gap-y-2 py-3">
           <div className="min-w-0 grow">{invite.email} · {invite.kind === 'student' ? 'Student' : 'Manager'}
             <p className="text-ink-muted">Expires {formatDateTime(invite.expires_at)}</p>
           </div>
           <InviteLink id={invite.id} />
           <form action={saveSetup}>{scope}<input type="hidden" name="id" value={invite.id} />
-            <Button type="submit" name="action" value="revoke" variant="outline">Revoke</Button>
+            <Button type="submit" name="action" value="revoke" variant="destructive">Revoke</Button>
           </form>
         </li>)}
       </ul>

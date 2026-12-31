@@ -332,6 +332,12 @@ export function SessionPlanner({ initial }: { initial: Options }) {
       </div>
     )
 
+  const preset = (['Day', 'Week', 'Month'] as View[]).find(view => {
+    if (!filters.from || !filters.until) return false
+    const range = dateRange(view, filters.from, today)
+    return range.from === filters.from && range.until === filters.until
+  })
+
   function saveControl(watch: boolean) {
     return (
       <div className="flex flex-wrap items-end gap-2">
@@ -354,21 +360,24 @@ export function SessionPlanner({ initial }: { initial: Options }) {
 
   return (
     <div tabIndex={-1} ref={heading} className="scroll-mt-20 space-y-4 text-sm focus:outline-none">
-      <ol className="grid grid-cols-3 gap-2" aria-label="Plan a session">
+      <ol className="grid grid-cols-3 gap-1 rounded-xl border border-line bg-white p-1.5" aria-label="Plan a session">
         {['Equipment', 'Time', 'Review'].map((title, i) => (
           <li
             key={title}
             aria-current={step === i + 1 ? 'step' : undefined}
             className={
-              'border-t-4 pt-2 transition-colors ' +
-              (step > i ? 'border-action font-semibold' : 'border-line text-ink-muted')
+              'flex min-h-12 flex-col items-center justify-center gap-1 rounded-lg px-1 py-2 text-xs transition-colors sm:flex-row sm:gap-2 sm:text-sm ' +
+              (step === i+1 ? 'bg-navy font-semibold text-white' : step > i+1 ? 'text-link' : 'text-ink-muted')
             }
           >
-            {i + 1}. {title}
+            <span aria-hidden className={'grid size-6 place-items-center rounded-full font-semibold ' + (step === i+1 ? 'bg-action text-ink' : step > i+1 ? 'bg-teal-soft' : 'bg-surface')}>
+              {step > i+1 ? <Check className="size-4"/> : i+1}
+            </span>
+            {title}
           </li>
         ))}
       </ol>
-      <fieldset disabled={busy} aria-busy={busy} className="min-w-0 space-y-4">
+      <fieldset key={step} disabled={busy} aria-busy={busy} className="min-w-0 space-y-4 motion-safe:animate-in motion-safe:fade-in motion-safe:slide-in-from-bottom-1 motion-safe:duration-150">
         {step === 1 && (
           <>
             {saved.length > 0 && (
@@ -410,15 +419,15 @@ export function SessionPlanner({ initial }: { initial: Options }) {
               <Input
                 type="search"
                 aria-label="Find equipment"
-                placeholder="Search equipment, location or university"
+                placeholder="Equipment or campus"
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
               />
-              <div className="max-h-80 divide-y divide-line overflow-auto">
+              <div className="max-h-80 divide-y divide-line overflow-auto rounded-lg border border-line">
                 {[...chosen, ...candidates].map((r) => (
                   <label
                     key={r.id}
-                    className="flex cursor-pointer items-center gap-3 px-1 py-3 has-disabled:opacity-60"
+                    className="flex cursor-pointer items-center gap-3 px-3 py-3 transition-colors hover:bg-canvas has-checked:bg-teal-soft has-disabled:opacity-60"
                   >
                     <input
                       type="checkbox"
@@ -435,7 +444,7 @@ export function SessionPlanner({ initial }: { initial: Options }) {
                     </span>
                   </label>
                 ))}
-                {!candidates.length && !chosen.length && <p>No matching equipment.</p>}
+                {!candidates.length && query.trim() && <p role="status" className="p-4 text-ink-muted">{first ? 'No more matches on this campus.' : 'No matching equipment.'}</p>}
               </div>
               {first && saveControl(false)}
               <Button disabled={!first || ids.length > first.limit} onClick={() => go(2)} className="w-full">
@@ -447,19 +456,21 @@ export function SessionPlanner({ initial }: { initial: Options }) {
         {step === 2 && first && (
           <>
             <SectionCard title={names} description={first.university} bodyClassName="space-y-4">
-              <div className="flex flex-wrap gap-2">
+              <div className="flex flex-wrap items-center gap-1 rounded-xl bg-surface p-1">
                 {(['Day', 'Week', 'Month'] as View[]).map((v) => (
                   <Button
                     variant="outline"
                     size="sm"
                     key={v}
+                    aria-pressed={preset === v}
+                    className="flex-1 border-transparent bg-transparent hover:bg-white aria-pressed:bg-white aria-pressed:text-link aria-pressed:shadow-sm"
                     onClick={() => change(dateRange(v, filters.from || today, today))}
                   >
                     {v}
                   </Button>
                 ))}
               </div>
-              <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+              <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,10rem),1fr))] gap-3 sm:grid-cols-3 [&_label]:grid [&_label]:min-w-0 [&_label]:gap-1.5 [&_label]:font-medium">
                 {(['from', 'until', 'after', 'before'] as const).map((key) => (
                   <label key={key} className="min-w-0 capitalize">
                     {key}

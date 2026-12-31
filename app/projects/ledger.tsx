@@ -1,3 +1,5 @@
+import { Wallet, FlaskConical } from 'lucide-react'
+import { InvoiceAmount } from '@/components/app/invoice-amount'
 import { QRCodeSVG } from 'qrcode.react'
 import { WorkflowForm } from '@/components/app/workflow-form'
 import { SectionCard } from '@/components/page-header'
@@ -51,15 +53,15 @@ function Transfer({ invoice }: { invoice: Invoice }) {
 
 export async function Ledger({ project }: { project: Project }) {
   const { data } = await finance<LedgerData>('ledger', { id: project.id })
-  if (!data) return <p role="alert">The grant and timeline are unavailable. Reload the project to retry.</p>
+  if (!data) return <div id="grant"><p id="timeline" role="alert">The grant and timeline are unavailable. Reload the project to retry.</p></div>
   const sessions = new Map(project.sessions.map(session => [session.id, session]))
   const describe = (id: string) => {
     const session = sessions.get(id)
     return session ? session.name + ' · ' + formatDateTime(session.starts_at) : 'Session unavailable'
   }
   return <>
-    <SectionCard title="Grant ledger">
-      {data.centre && data.available !== null && <div className="mb-5 space-y-2">
+    <SectionCard icon={<Wallet />} id="grant" title="Grant ledger">
+      {data.centre && data.available !== null && <div className="mb-5 space-y-2 rounded-lg bg-canvas p-4 tabular-nums">
         <p className="font-semibold">{data.centre} · {formatINR(data.available)} available</p>
         <p className="text-sm">{formatINR(data.reserved)} committed · {formatINR(data.paid)} settled</p>
       </div>}
@@ -78,14 +80,14 @@ export async function Ledger({ project }: { project: Project }) {
         </WorkflowForm>
       </div>}
       {data.invoices.map(invoice => <article key={invoice.id} className="mt-4 border-t border-line pt-4 text-sm">
-        <strong>{formatINR(invoice.amount)} · {invoice.state}</strong>
+        <InvoiceAmount amount={invoice.amount} state={invoice.state}/>
         <p>{describe(invoice.booking)} · {invoice.beneficiary}</p>
         <p className="text-ink-muted">Invoice {invoice.id}</p>
         {invoice.receipt && <p>Receipt {invoice.receipt}</p>}
         {project.lead && <Transfer invoice={invoice}/>}
       </article>)}
     </SectionCard>
-    <SectionCard title="Research timeline">
+    <SectionCard icon={<FlaskConical />} id="timeline" title="Research timeline">
       <WorkflowForm action={recordFinance.bind(null, 'event', project.id, '')} label="Add to timeline">
         <input type="hidden" name="key" value={crypto.randomUUID()}/>
         <label>Entry type<NativeSelect name="kind">
@@ -99,7 +101,7 @@ export async function Ledger({ project }: { project: Project }) {
         </NativeSelect></label>
         <p>Entries are shared with the project team. Attach a session to each publication and outcome.</p>
       </WorkflowForm>
-      <ol className="mt-4 divide-y divide-line">{data.events.map(event => <li key={event.id} className="py-3 text-sm">
+      <ol className="mt-6 ml-1 border-l border-line">{data.events.map(event => <li key={event.id} className="relative space-y-1 pb-5 pl-5 text-sm before:absolute before:top-1.5 before:-left-[5px] before:size-2.5 before:rounded-full before:bg-action before:ring-4 before:ring-teal-soft">
         <strong>{event.kind} · <time dateTime={event.event_date}>{event.event_date}</time></strong>
         <p className="whitespace-pre-wrap">{event.description}</p>
         {event.booking_id && <p className="text-ink-muted">{describe(event.booking_id)}</p>}

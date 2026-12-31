@@ -1,3 +1,4 @@
+import { ChartNoAxesCombined, Wrench, Hourglass } from 'lucide-react'
 import { requireInstitutionAdmin } from '@/lib/auth/institution-admin'
 import { formatINR } from '@/lib/format'
 import { SectionCard } from '@/components/page-header'
@@ -40,9 +41,11 @@ export async function CampusImpact({ days }: { days: number }) {
   const { data } = await impact<CampusMetrics>(institution.id, days)
   if (!data) return <p role="alert">Campus impact metrics could not load. Reload to try again.</p>
   const { awards, service } = data
+  const mostRequests = Math.max(1, ...data.demand.map(row => row.requests))
   return <div className="grid min-w-0 items-start gap-5 wrap-anywhere lg:grid-cols-2">
-    <SectionCard title="Research impact">
+    <SectionCard icon={<ChartNoAxesCombined />} title="Research impact">
       <p className="text-xl font-semibold tabular-nums">{data.projectHours} of {data.hours} hours linked to research</p>
+      {data.hours > 0 && <progress aria-label="Hours linked to research" max={data.hours} value={data.projectHours} className="my-2 h-2 w-full accent-action"/>}
       <p className="mt-1 text-sm">{data.projects} projects · {data.outputs} publications and outcomes</p>
       <p className="mt-4 font-semibold">{formatINR(data.savings)} estimated savings</p>
       <p className="mt-1 text-sm text-ink-muted">Positive differences between current list and booked rates for hours in custody. Excludes {data.unpriced} unpriced sessions.</p>
@@ -51,17 +54,20 @@ export async function CampusImpact({ days }: { days: number }) {
         <Heatmap cells={data.heatmap}/>
       </details>
     </SectionCard>
-    <SectionCard title="Allocation and maintenance">
+    <SectionCard icon={<Wrench />} title="Allocation and maintenance">
       <p className="font-semibold">{awards.sessions} bookings awarded to {awards.people} people</p>
       {awards.largestShare !== null && <p className="text-sm">Largest individual share by booking count · {awards.largestShare}%</p>}
       <p className="text-sm">{data.missed} missed collections recorded</p>
       <p className="mt-4 font-semibold">{formatINR(service.cost)} across {service.jobs} accepted service orders</p>
       <p className="text-sm">{service.downtime} equipment hours in service, including open orders</p>
     </SectionCard>
-    <SectionCard className="lg:col-span-2" title="Unmet demand" description="Top 20 instruments by waiting and expired requests created in this period. Monthly estimates scale the observed rate to 30 days.">
+    <SectionCard className="lg:col-span-2" icon={<Hourglass />} title="Unmet demand" description="Top 20 instruments by waiting and expired requests created in this period. Monthly estimates scale the observed rate to 30 days.">
       {!data.demand.length && <p>No outstanding demand recorded.</p>}
       <ul className="divide-y divide-line">{data.demand.map((row, i) => <li key={i} className="py-3 text-sm">
-        <strong>{row.name}</strong>
+        <div className="mb-2 grid items-center gap-2 sm:grid-cols-2">
+          <strong>{row.name}</strong>
+          <progress className="h-2 w-full accent-action" aria-label={row.name + ' requests relative to busiest instrument'} value={row.requests} max={mostRequests}/>
+        </div>
         <p>{row.requests} requests from {row.people} people · {row.projected} projected in 30 days</p>
         {row.people >= 3 && row.projected >= 10 && <p className="font-medium text-link">Compare extending lab hours with adding equipment capacity.</p>}
       </li>)}</ul>

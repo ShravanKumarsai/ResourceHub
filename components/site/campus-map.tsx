@@ -1,5 +1,6 @@
 'use client'
 
+import { MapPin, X } from 'lucide-react'
 import { useState } from 'react'
 import { Button } from '@/components/ui/button'
 
@@ -12,7 +13,8 @@ export function CampusMap({ name, lat, lon }: { name: string; lat: number; lon: 
   })
   return <div>
     <Button variant="outline" type="button" aria-expanded={show} onClick={() => setShow(!show)}>
-      {show ? 'Close map' : 'Load OpenStreetMap'}
+      {show ? <X aria-hidden/> : <MapPin aria-hidden/>}
+      {show ? 'Close map' : 'Load OpenStreetMap'}<span className="sr-only"> for {name}</span>
     </Button>
     {show && <iframe title={'Campus location · ' + name} referrerPolicy="no-referrer"
       className="mt-3 h-72 w-full rounded-xl border border-line" loading="lazy"

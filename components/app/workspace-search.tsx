@@ -4,9 +4,9 @@ import { createClient } from '@/lib/supabase/client'
 import { firstPage, readPage } from '@/app/bookings/workspace'
 import type { Mine } from '@/app/access/model'
 import { useEffect, useId, useRef, useState } from 'react'
-import { Search } from 'lucide-react'
+import { ArrowUpRight, CalendarCheck, ClipboardList, CornerDownLeft, Landmark, LayoutGrid, Microscope, Search, SlidersHorizontal, WifiOff } from 'lucide-react'
 import { useRouter } from 'next/navigation'
-import { NAV } from '@/lib/nav'
+import { NAV, type NavItem } from '@/lib/nav'
 import type { Role } from '@/lib/types'
 
 export default function WorkspaceSearch({ role, close, publicMode = false }: { role: Role; close: () => void; publicMode?: boolean }) {
@@ -17,7 +17,7 @@ export default function WorkspaceSearch({ role, close, publicMode = false }: { r
   const router = useRouter()
   const term = query.trim()
   const needle = term.toLowerCase()
-  const [results, setResults] = useState<{ label: string; href: string }[]>([])
+  const [results, setResults] = useState<NavItem[]>([])
   useEffect(() => {
     if (publicMode || term.length < 2) return
     const abort = new AbortController()
@@ -33,23 +33,23 @@ export default function WorkspaceSearch({ role, close, publicMode = false }: { r
       const mine = cases.data as unknown as Mine | null
       setResults([
         ...(bookings?.rows || []).slice(0, 4).map(b => ({
-          label: 'Booking · ' + b.resourceName + ' · ' + b.date + ' ' + b.start,
+          icon: CalendarCheck, label: 'Booking · ' + b.resourceName + ' · ' + b.date + ' ' + b.start,
           href: (role === 'owner' ? '/owner/requests' : '/student/bookings') + '?booking=' + b.id + '#booking-' + b.id,
         })),
         ...(mine?.applications || []).filter(a => [a.kind, a.status, a.id, a.details.name].join(' ').toLowerCase().includes(needle))
-          .slice(0, 3).map(a => ({ label: 'Application · ' + a.kind + ' · ' + a.status, href: '/access?case=' + a.id })),
-        ...(equipment.data || []).map(r => ({ label: 'Equipment · ' + r.name, href: (role === 'student' ? '/student/explore/' : '/resources/') + r.id })),
+          .slice(0, 3).map(a => ({ icon: ClipboardList, label: 'Application · ' + a.kind + ' · ' + a.status, href: '/access?case=' + a.id })),
+        ...(equipment.data || []).map(r => ({ icon: Microscope, label: 'Equipment · ' + r.name, href: (role === 'student' ? '/student/explore/' : '/resources/') + r.id })),
       ])
     }, 220)
     return () => { clearTimeout(timer); abort.abort() }
   }, [term, needle, role, publicMode])
-  const destinations = publicMode ? [
+  const destinations: NavItem[] = publicMode ? [
     { href: '/explore', label: 'Explore resources', icon: Search },
-    { href: '/discover', label: 'Research discovery', icon: Search },
-    { href: '/universities', label: 'University directory', icon: Search },
-    { href: '/preferences', label: 'Reading and installation', icon: Search },
-    { href: '/offline', label: 'Offline reference', icon: Search },
-    { href: '/auth/status', label: 'My workspaces', icon: Search },
+    { href: '/discover', label: 'Research discovery', icon: Microscope },
+    { href: '/universities', label: 'University directory', icon: Landmark },
+    { href: '/preferences', label: 'Reading and installation', icon: SlidersHorizontal },
+    { href: '/offline', label: 'Offline reference', icon: WifiOff },
+    { href: '/auth/status', label: 'My workspaces', icon: LayoutGrid },
   ] : NAV[role].flatMap(group => group.items)
   const options = destinations
     .filter(item => item.label.toLowerCase().includes(needle))
@@ -59,7 +59,7 @@ export default function WorkspaceSearch({ role, close, publicMode = false }: { r
     href: (!publicMode && role === 'student' ? '/student/explore' : '/explore') + '?q=' + encodeURIComponent(term),
   })
 
-  options.push(...results.map(item => ({ ...item, icon: Search })))
+  options.push(...results)
 
   function navigate(href: string) {
     close()
@@ -98,6 +98,10 @@ export default function WorkspaceSearch({ role, close, publicMode = false }: { r
           }}
         />
       </label>
+      <div className="mt-4 flex items-center justify-between gap-2 text-xs text-ink-muted">
+        <span aria-live="polite">{term ? options.length + (options.length === 1 ? ' result' : ' results') : 'Quick links'}</span>
+        <span className="hidden items-center gap-2 sm:flex" aria-hidden>↑ ↓ Navigate <CornerDownLeft className="ml-1 size-3"/> Open</span>
+      </div>
       <ul ref={list} id={listId} role="listbox" aria-label="Search results"
           className="mt-2 max-h-[min(18rem,42dvh)] overflow-y-auto overscroll-contain">
         {options.map(({ label, href, icon: Icon }, i) => (
@@ -106,7 +110,8 @@ export default function WorkspaceSearch({ role, close, publicMode = false }: { r
               onMouseDown={event => event.preventDefault()}
               onClick={() => navigate(href)}
               className="flex min-h-11 cursor-pointer items-center gap-3 rounded-lg px-3 py-2 text-sm wrap-anywhere aria-selected:bg-teal-soft aria-selected:text-link">
-            <Icon aria-hidden className="size-4 shrink-0" />{label}
+            <Icon aria-hidden className="size-4 shrink-0" /><span className="min-w-0 flex-1">{label}</span>
+            {i === index && <ArrowUpRight className="size-4 shrink-0" aria-hidden/>}
           </li>
         ))}
       </ul>

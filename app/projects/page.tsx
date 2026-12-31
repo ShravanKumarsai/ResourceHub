@@ -1,3 +1,5 @@
+import { Folders, FolderPlus, Contact, CalendarDays, FileText, Users, Wallet } from 'lucide-react'
+import { JumpLinks, ToolWorkspace } from '@/components/app/tool-workspace'
 import { notFound } from 'next/navigation'
 import { ArrowUpRight, BookOpen } from 'lucide-react'
 import { requireAuthenticatedUser } from '@/lib/auth/server'
@@ -23,32 +25,37 @@ export default async function Projects({searchParams}:{searchParams:Promise<{id?
   const {data,error}=await supabase.rpc('research_hub',{p_action:id?'detail':'mine',p_data:id?{id}:{}})
   if (error?.code==='42501') notFound()
   if (error || !data) return <main className="container-page py-12"><h1>Projects unavailable</h1><Link href="/auth/status">Return to workspaces</Link></main>
-  return <main id="main" className="container-page min-h-screen space-y-6 py-8 wrap-anywhere">
-    <nav className="flex flex-wrap gap-x-6 text-sm font-semibold text-link [&_a]:inline-flex [&_a]:min-h-11 [&_a]:items-center">
-      <Link href="/auth/status">Workspaces</Link><Link href="/projects">All projects</Link><Link href="/access">My applications</Link><Link href="/projects/supervisor">Faculty supervision</Link>
-    </nav>
+  return <ToolWorkspace area="Research" links={<>
+      <Link href="/projects" aria-current={id ? 'location' : 'page'}>All projects</Link>
+      <Link href="/access">My applications</Link>
+      <Link href="/projects/supervisor">Faculty supervision</Link>
+      <Link href="/discover">Research discovery</Link>
+    </>}>
     {id ? <Detail p={data as unknown as Project}/> : <Index team={data as unknown as Team}/>}
-  </main>
+  </ToolWorkspace>
 }
 function Index({team}:{team:Team}) {
   return <>
     <PageHeader title="Research projects" description="Plan your work, request sponsorship and track session costs in rupees."/>
     <div className="grid items-start gap-5 lg:grid-cols-2">
       <div className="min-w-0 space-y-5">
-        <SectionCard title="My projects">
+        <SectionCard icon={<Folders />} title="My projects">
           {team.projects.map(p=><Link key={p.id} className="flex min-h-16 items-center gap-3 border-b border-line py-3 font-semibold hover:text-link" href={'/projects?id='+p.id}>
             <BookOpen aria-hidden className="shrink-0 text-link" size={20}/><span className="flex-1">{p.name}<span className="block text-xs font-normal text-ink-muted">{p.lead?'Project lead':'Team member'}</span></span><ArrowUpRight aria-hidden size={16}/>
           </Link>)}
-          {!team.projects.length && <p>Create your first project or accept an invitation from a colleague.</p>}
+          {!team.projects.length && <div className="space-y-3 text-sm text-ink-muted">
+            <p>Create your first project or accept an invitation from a colleague.</p>
+            <a className={buttonVariants({variant:'outline'})} href="#new-project">Start a project <ArrowUpRight aria-hidden/></a>
+          </div>}
         </SectionCard>
         {team.requests.map(r=><SectionCard key={r.id} title={r.name}>
           <p className="text-sm">{r.from || 'A colleague'} invited you as a {r.capacity}. {r.capacity==='supervisor' && 'Endorsement requires campus staff access and MFA. '}Accepting shares project costs and session details with you. Equipment permissions require separate approval.</p>
           <p className="my-4 whitespace-pre-line text-sm">{r.proposal}</p>
           <WorkflowForm action={saveProject.bind(null,'respond',r.id)} label="Record decision">
-            <NativeSelect name="decision" required defaultValue=""><option value="">Choose a response</option><option value="accepted">{r.capacity==='supervisor'?'Endorse project':'Join project'}</option><option value="declined">Decline</option></NativeSelect>
+            <NativeSelect aria-label="Invitation response" name="decision" required defaultValue=""><option value="">Choose a response</option><option value="accepted">{r.capacity==='supervisor'?'Endorse project':'Join project'}</option><option value="declined">Decline</option></NativeSelect>
           </WorkflowForm>
         </SectionCard>)}
-        <SectionCard title="Research profile">
+        <SectionCard icon={<Contact />} title="Research profile">
           <WorkflowForm action={saveProject.bind(null,'profile','')} label="Save profile">
             <label>Affiliation<Input name="affiliation" maxLength={160} defaultValue={team.profile.affiliation || ''}/></label>
             <label>ORCID iD · self-reported<Input name="orcid" placeholder="0000-0000-0000-0000" defaultValue={team.profile.orcid || ''}/></label>
@@ -56,14 +63,14 @@ function Index({team}:{team:Team}) {
           </WorkflowForm>
         </SectionCard>
       </div>
-      <SectionCard title="New project">
+      <div id="new-project" className="min-w-0 scroll-mt-6"><SectionCard icon={<FolderPlus />} title="New project">
         <WorkflowForm action={saveProject.bind(null,'create','')} label="Create project">
           <label>Title<Input name="name" minLength={3} maxLength={160} required/></label>
           <label>Proposal<Textarea name="proposal" minLength={20} maxLength={4000} rows={5} required/></label>
           <label>Funding source<Input name="funding" maxLength={240}/></label>
           <label>Planning budget (₹)<Input type="number" name="budget" min={0} step="0.01" required/></label>
         </WorkflowForm>
-      </SectionCard>
+      </SectionCard></div>
     </div>
   </>
 }
@@ -71,15 +78,16 @@ function Detail({p}:{p:Project}) {
   const action=(op:string)=>saveProject.bind(null,op,p.id)
   return <>
     <PageHeader title={p.name} description={p.funding || 'Research project'} actions={<Link href={'/access?kind=researcher&projectId='+p.id} className={buttonVariants()}>Apply for equipment</Link>}/>
+    <JumpLinks sections={{sessions:'Sessions', grant:'Grant', timeline:'Timeline', ...(p.lead ? { team:'Team' } : {}), budget:'Budget'}}/>
     <div className="grid grid-cols-2 gap-4 rounded-xl bg-navy p-5 text-white md:grid-cols-5">
       {Object.entries({Budget:p.budget,Planned:p.planned,Usage:p.actual,Adjustments:p.adjustments,Remaining:balance(p)}).map(([k,v])=><div key={k}>
         <span className="text-xs">{k}</span><strong className={'block text-xl tabular-nums '+(k==='Remaining'?'text-emphasis':'')}>{formatINR(v)}</strong>
       </div>)}
     </div>
-    <p className="text-sm text-ink-muted">Planning estimate only. Usage uses recorded loan hours. Grant commitments are accounted for separately. {p.unpriced>0 && p.unpriced+' unpriced sessions excluded.'}</p>
+    <p className="text-sm text-ink-muted">Planning estimate only. Usage reflects recorded loan hours. Grant commitments are accounted for separately. {p.unpriced>0 && p.unpriced+' unpriced sessions excluded.'}</p>
     <div className="grid items-start gap-5 lg:grid-cols-2">
       <div className="min-w-0 space-y-5">
-        <SectionCard title="Sessions" actions={<a className="inline-flex min-h-11 items-center font-semibold text-link underline" href={'/projects/statement?id='+p.id}>Statement CSV</a>}>
+        <SectionCard icon={<CalendarDays />} id="sessions" title="Sessions" actions={<a className="inline-flex min-h-11 items-center font-semibold text-link underline" href={'/projects/statement?id='+p.id}>Statement CSV</a>}>
           {!p.sessions.length && <p className="text-sm">Link your own session to share its times and costs with the team.</p>}
           {p.sessions.map(s=><div className="border-b border-line py-3 text-sm" key={s.id}><strong>{s.name}</strong> · {s.status}<p>{formatDateTime(s.starts_at)} · {s.actual===null && s.planned===null?'No estimate':formatINR(s.actual??s.planned??0)}</p></div>)}
           {p.choices.length>0 && <div className="mt-4"><WorkflowForm action={action('link')} label="Link session">
@@ -88,13 +96,13 @@ function Detail({p}:{p:Project}) {
           </WorkflowForm></div>}
         </SectionCard>
         <Ledger project={p}/>
-        <SectionCard title="Proposal">
+        <SectionCard icon={<FileText />} title="Proposal">
           <p className="whitespace-pre-line text-sm">{p.proposal}</p>
           {p.applications.map(a=><Link className="mt-3 flex min-h-11 items-center text-sm text-link" key={a.id} href={'/access?case='+a.id+'#application-'+a.id}>{a.name} · {a.status}</Link>)}
         </SectionCard>
       </div>
       <div className="min-w-0 space-y-5">
-        {p.lead && <SectionCard title="Team and sponsorship">
+        {p.lead && <SectionCard icon={<Users />} id="team" title="Team and sponsorship">
           {p.people.map(person=><div key={person.id} className="my-3 space-y-2 border-b border-line pb-3 text-sm">{person.address} · {person.capacity} · {person.decision}
             {['pending','accepted'].includes(person.decision) && <WorkflowForm action={action('revoke')} label="Revoke invitation or access" danger><input type="hidden" name="invite" value={person.id}/></WorkflowForm>}
           </div>)}
@@ -104,7 +112,7 @@ function Detail({p}:{p:Project}) {
             <label>Role<NativeSelect name="capacity"><option value="collaborator">Collaborator</option><option value="supervisor">Supervisor</option></NativeSelect></label>
           </WorkflowForm>
         </SectionCard>}
-        <SectionCard title="Budget details">
+        <SectionCard icon={<Wallet />} id="budget" title="Budget details">
           {p.lead && <WorkflowForm action={action('budget')} label="Update budget">
             <label>Budget (₹)<Input name="budget" type="number" min={0} step="0.01" defaultValue={p.budget} required/></label>
           </WorkflowForm>}

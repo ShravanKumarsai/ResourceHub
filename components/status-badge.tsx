@@ -29,7 +29,7 @@ const TONE_ICON = {
   info: CircleDashed, completed: RotateCcw, critical: OctagonAlert, maintenance: Wrench,
 }
 
-function Badge({ tone, children, className, icon: Icon = TONE_ICON[tone] }: {
+export function Badge({ tone, children, className, icon: Icon = TONE_ICON[tone] }: {
   tone: Tone
   children: React.ReactNode
   className?: string
