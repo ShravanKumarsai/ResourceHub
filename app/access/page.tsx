@@ -94,6 +94,7 @@ export default async function ApplicationsPage({ searchParams }: { searchParams:
               {renewal && <p className="mb-4 text-sm">Review your previous details, choose new dates and attach any updated evidence.</p>}
               {projectId && project?.error && <p role="alert">Project details could not be loaded. Check your project access before submitting.</p>}
               <ApplicationForm key={[accessHref('/access', draft), query.edit, query.renew, query.resume, projectId].join(':')}
+                draftVersion={saved?.updated_at ?? null} resume={!!query.resume}
                 draft={{ ...draft, institution: initial?.institution_id ?? draft.institution, resource: initial?.resource_id ?? draft.resource }}
                 homes={homes} directory={directory} initial={initial} correction={correction?.id}
                 userId={user.id} email={email || user.email || ''} today={today} />
