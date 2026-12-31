@@ -28,6 +28,7 @@ on:
       - 'components/student/*booking*'
       - 'components/resource/booking-panel*'
       - 'e2e/handover*'
+      - 'scripts/booking-contention.mjs'
       - 'e2e/mobile.spec.ts'
       - 'e2e/network.spec.ts'
       - 'e2e/mobile-preferences.spec.ts'
@@ -66,13 +67,15 @@ jobs:
           version: 3.8.0
       - run: supabase start -x studio,imgproxy,edge-runtime,logflare,vector,realtime,supavisor
       - run: node e2e/handover-fixture.mjs
+      - name: Exercise concurrent holds and bookings on the local stack
+        run: node scripts/booking-contention.mjs
       - run: pnpm build
       - run: pnpm exec playwright install --with-deps chromium webkit
       - run: pnpm exec playwright test e2e/directory.spec.ts --workers=1 --retries=0
       - run: pnpm exec playwright test e2e/handover.spec.ts --workers=1 --retries=0
       - name: Check phone interactions in Chromium and WebKit
         run: |
-          pnpm exec playwright test e2e/mobile.spec.ts e2e/pilot.spec.ts e2e/network.spec.ts e2e/mobile-preferences.spec.ts --browser=chromium --workers=1 --retries=0
-          pnpm exec playwright test e2e/mobile.spec.ts e2e/pilot.spec.ts e2e/network.spec.ts e2e/mobile-preferences.spec.ts --browser=webkit --workers=1 --retries=0
+          pnpm exec playwright test e2e/mobile.spec.ts e2e/pilot.spec.ts e2e/network.spec.ts e2e/mobile-preferences.spec.ts e2e/support.spec.ts --browser=chromium --workers=1 --retries=0
+          pnpm exec playwright test e2e/mobile.spec.ts e2e/pilot.spec.ts e2e/network.spec.ts e2e/mobile-preferences.spec.ts e2e/support.spec.ts --browser=webkit --workers=1 --retries=0
       - if: always()
         run: supabase stop --no-backup
