@@ -1,3 +1,5 @@
+import { RouteLink as Link } from '@/components/ui/route-link'
+import { ToolWorkspace } from '@/components/app/tool-workspace'
 import { OperatorSafety } from './operator-safety'
 import { notFound } from 'next/navigation'
 import { requireAuthenticatedUser } from '@/lib/auth/server'
@@ -18,7 +20,10 @@ export default async function Operator(){
   const {data,error}=await supabase.rpc('pilot_admin',{p_action:'queue',p_data:{}})
   if(error||!data) notFound()
   const {applications,unverified,delivery}=data as unknown as Queue
-  return <main id="main" className="container-page space-y-6 py-10 wrap-anywhere">
+  return <ToolWorkspace area="Network administration" links={<>
+      <Link href="/operator" aria-current="page">University verification</Link>
+      <Link href="/operator/impact">University network</Link>
+    </>}>
     <PageHeader title="University verification" description="Contact the registrar using an independently sourced number. Confirm the applicant’s authority, domain and support contact. Do not rely on the submitted website."/>
     <p role={delivery.delayed||delivery.failures?'alert':'status'} className="rounded-xl border border-line p-4 text-sm">Last seven days · {delivery.failures} failed deliveries · {delivery.delayed} queued over five minutes. Provider acceptance does not confirm arrival.</p>
     <OperatorSafety/>
@@ -32,7 +37,7 @@ export default async function Operator(){
     </SectionCard>)}
     <h2 className="text-xl font-semibold">Existing campuses without a verified domain</h2>
     {unverified.map(c=><SectionCard key={c.id} title={c.name}><p className="mb-4 text-sm">{c.contact || 'Support contact missing'}</p><Verification id={c.id}/></SectionCard>)}
-  </main>
+  </ToolWorkspace>
 }
 function Verification({id,registration}:{id:string;registration?:boolean}){
   return <WorkflowForm label={registration?'Verify and create university':'Verify domain'} action={record.bind(null,registration?'verify':'domain',{id})}>

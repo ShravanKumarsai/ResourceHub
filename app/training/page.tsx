@@ -1,3 +1,6 @@
+import { Badge } from '@/components/status-badge'
+import { ShieldCheck, TriangleAlert, ClipboardCheck, BookOpen } from 'lucide-react'
+import { ToolWorkspace } from '@/components/app/tool-workspace'
 import { randomUUID } from 'node:crypto'
 import { notFound } from 'next/navigation'
 import { RouteLink as Link } from '@/components/ui/route-link'
@@ -27,21 +30,25 @@ export default async function Training({ searchParams }: { searchParams: Promise
   if (id && !isUuid(id)) notFound()
   const unit = id ? await loadDesk<Passport>('safety_desk', id) : null
   const units = id ? null : await loadDesk<Listing[]>('safety_desk')
-  return <main id="main" className="container-page min-h-screen space-y-6 py-8 wrap-anywhere">
-    <nav className="flex flex-wrap gap-x-5 text-sm font-semibold text-link [&_a]:inline-flex [&_a]:min-h-11 [&_a]:items-center">
-      <Link href="/auth/status">Workspaces</Link><Link href="/training">Training passport</Link>
+  return <ToolWorkspace area="Lab operations" links={<>
+      <Link href="/training" aria-current={id ? 'location' : 'page'}>Training passport</Link>
       {unit && <Link href={(unit.manager ? '/owner/resources/' : '/student/explore/')+id}>Equipment details</Link>}
-    </nav>
-    <PageHeader title={unit?.name ?? 'Training passport'} description="Check safety requirements and clearance before collecting equipment."/>
+      {unit?.manager && <Link href={'/equipment?id='+id}>Equipment service</Link>}
+      <Link href="/discover">Research discovery</Link>
+    </>}>
+    <PageHeader title={unit?.name ?? 'Training passport'} actions={unit && <a href="#safety-report" className="inline-flex min-h-11 items-center gap-2 text-sm font-semibold text-status-rejected hover:underline"><TriangleAlert className="size-4" aria-hidden/>Report a hazard</a>} description="Check safety requirements and clearance before collecting equipment."/>
     {unit && id ? <Details id={id} unit={unit}/> : units ? <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-      {units.map(r => <Link key={r.id} className="surface-panel block space-y-1 p-5 hover:border-orange-500" href={'/training?id='+r.id}>
+      {units.map(r => <Link key={r.id} className="surface-panel grid content-start justify-items-start gap-2 p-5 transition-shadow hover:border-action hover:shadow-md" href={'/training?id='+r.id}>
         <span className="text-sm text-ink-muted">{r.campus}</span>
         <strong className="block text-lg">{r.name}</strong>
-        <span className="text-sm capitalize">{r.status}{r.expires && ' · '+formatDateTime(r.expires)}</span>
+        <div className="flex flex-wrap items-center gap-2">
+          <Badge className="capitalize" tone={r.status === 'verified' ? 'approved' : r.status === 'Expired' || r.status === 'declined' ? 'rejected' : r.status === 'pending' ? 'pending' : 'info'}>{r.status}</Badge>
+          {r.expires && <span className="text-xs text-ink-muted">{formatDateTime(r.expires)}</span>}
+        </div>
       </Link>)}
       {!units.length && <p>No equipment available for this membership.</p>}
     </div> : <p role="alert">Check your membership and choose an available unit.</p>}
-  </main>
+  </ToolWorkspace>
 }
 
 function Details({ id, unit }: { id: string; unit: Passport }) {
@@ -50,7 +57,7 @@ function Details({ id, unit }: { id: string; unit: Passport }) {
   const version = <input type="hidden" name="version" value={course?.version ?? 0}/>
   const current = clearance?.until && new Date(clearance.until).getTime() > Date.now()
   return <div className="grid items-start gap-5 lg:grid-cols-2">
-    <SectionCard title="Safe operation" bodyClassName="space-y-4 text-sm leading-6">
+    <SectionCard icon={<ShieldCheck />} title="Safe operation" bodyClassName="space-y-4 text-sm leading-6">
       <ul className="list-disc space-y-1 pl-5">
         {[...unit.training, ...unit.safety].map((rule, i) => <li key={i}>{rule}</li>)}
       </ul>
@@ -77,7 +84,7 @@ function Details({ id, unit }: { id: string; unit: Passport }) {
         </WorkflowForm>)}
     </SectionCard>
     {unit.manager && <>
-      <SectionCard title="Publish a safety procedure" description="A new version requires a fresh assessment for all current students. Add safety and training instructions to the listing first.">
+      <SectionCard icon={<BookOpen />} title="Publish a safety procedure" description="A new version requires a fresh assessment for all current students. Add safety and training instructions to the listing first.">
         <WorkflowForm action={save('publish')} label="Publish new version">
           {version}
           <label>Standard procedure<Textarea name="note" minLength={12} maxLength={2000} defaultValue={course?.instructions} required/></label>
@@ -89,7 +96,7 @@ function Details({ id, unit }: { id: string; unit: Passport }) {
           <label><input type="checkbox" name="confirm" value="yes" required/>Require verified training permanently and reset existing clearances.</label>
         </WorkflowForm>
       </SectionCard>
-      {course && <SectionCard title="Practical reviews" bodyClassName="space-y-5 text-sm">
+      {course && <SectionCard icon={<ClipboardCheck />} title="Practical reviews" bodyClassName="space-y-5 text-sm">
         {unit.reviews?.map(r => <article className="space-y-2 border-b border-line pb-4" key={r.id}>
           <strong>{r.name || 'Student'} · {r.decision}</strong>
           <p>Membership {r.id}</p>
@@ -106,7 +113,7 @@ function Details({ id, unit }: { id: string; unit: Passport }) {
         </article>) ?? <p>No completed assessments yet.</p>}
       </SectionCard>}
     </>}
-    <SectionCard title="Urgent safety report" description="Stop use and contact campus emergency staff directly for immediate danger.">
+    <SectionCard className="border-status-rejected/40" icon={<TriangleAlert className="text-status-rejected" />} id="safety-report" title="Urgent safety report" description="Stop use and contact campus emergency staff directly for immediate danger.">
       {unit.manager || unit.bookings?.length ? <WorkflowForm action={save('hazard')} label="Report critical incident" danger>
         <input type="hidden" name="key" value={randomUUID()}/>
         {!unit.manager && <label>Your session<NativeSelect name="booking" required defaultValue="">

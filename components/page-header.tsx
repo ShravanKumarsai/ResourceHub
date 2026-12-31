@@ -25,13 +25,17 @@ export function PageHeader({
 }
 
 export function SectionCard({
+  id,
   title,
+  icon,
   description,
   actions,
   children,
   className,
   bodyClassName,
 }: {
+  id?: string
+  icon?: React.ReactNode
   title?: string
   description?: string
   actions?: React.ReactNode
@@ -40,12 +44,15 @@ export function SectionCard({
   bodyClassName?: string
 }) {
   return (
-    <section className={cn('surface-panel', className)}>
+    <section id={id} className={cn('surface-panel min-w-0', id && 'scroll-mt-5 target:border-action', className)}>
       {title ? (
-        <header className="soft-divider rounded-t-xl bg-canvas/70 flex flex-wrap items-center justify-between gap-3 px-5 py-4">
-          <div className="min-w-0 wrap-anywhere">
-            <h2 className="text-lg font-semibold tracking-[-.035em]">{title}</h2>
-            {description ? <p className="text-ink-muted mt-0.5 text-[13px]">{description}</p> : null}
+        <header className="soft-divider rounded-t-xl flex flex-wrap items-center justify-between gap-3 px-4 py-4 sm:px-5">
+          <div className="flex min-w-0 flex-1 basis-44 items-start gap-3 wrap-anywhere">
+            {icon && <span aria-hidden className="grid size-9 shrink-0 place-items-center rounded-lg bg-teal-soft text-link [&>svg]:size-[18px]">{icon}</span>}
+            <div className="min-w-0 self-center">
+              <h2 className="text-lg font-semibold tracking-[-.035em]">{title}</h2>
+              {description ? <p className="text-ink-muted mt-0.5 text-[13px]">{description}</p> : null}
+            </div>
           </div>
           {actions}
         </header>

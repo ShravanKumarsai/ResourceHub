@@ -1,3 +1,6 @@
+import { Badge } from '@/components/status-badge'
+import { MonitorSmartphone, History, Mail, MessagesSquare } from 'lucide-react'
+import { JumpLinks, ToolWorkspace } from '@/components/app/tool-workspace'
 import { RouteLink as Link } from '@/components/ui/route-link'
 import { PageHeader, SectionCard } from '@/components/page-header'
 import { Passkeys } from '@/components/auth/passkeys'
@@ -23,22 +26,23 @@ export default async function Security() {
   const { data } = await safetyCenter<Personal>('mine')
   const sessions = data?.sessions ?? []
   const recent = sessions.filter(session => Date.parse(session.updated) >= Date.now() - 86400000)
-  return <main id="main" className="container-page min-h-screen space-y-6 py-8 wrap-anywhere">
-    <nav className="flex flex-wrap gap-x-6 text-sm font-semibold text-link [&_a]:inline-flex [&_a]:min-h-11 [&_a]:items-center">
-      <Link href="/auth/status">Workspaces</Link>
+  return <ToolWorkspace area="Account" links={<>
+      <Link href="/security" aria-current="page">Security and privacy</Link>
       <Link href="/access">My applications</Link>
       <Link href="/projects">Projects</Link>
-    </nav>
+      <Link href="/preferences">Reading preferences</Link>
+    </>}>
     <PageHeader title="Security and privacy" description="Review signed-in devices, contact preferences and application disputes."/>
+    {data && <JumpLinks sections={{activity:'Activity', invitations:'Invitations', disputes:'Disputes'}}/>}
     {!data ? <p role="alert">Security details are unavailable. Verify your account and reload to try again.</p> :
       <div className="grid items-start gap-5 lg:grid-cols-2">
         <div className="min-w-0 space-y-5">
-          <SectionCard title="Signed-in devices" description="Up to 100 current sessions. Access tokens can remain valid until they expire.">
+          <SectionCard icon={<MonitorSmartphone />} title="Signed-in devices" description="Up to 100 current sessions. Access tokens can remain valid until they expire.">
             {recent.length >= 3 && <p role="status" className="mb-4 font-semibold">{recent.length} sessions updated in the past day. Check for unfamiliar devices.</p>}
             {!sessions.some(s => s.current) && <p className="mb-4 text-sm">Device details for your current sign-in are unavailable.</p>}
             {sessions.map(s => <div key={s.id} className="mb-4 space-y-2 border-b border-line pb-4 text-sm">
-              <strong>{s.current ? 'This session · ' : ''}{s.device}</strong>
-              <p>Signed in {formatDateTime(s.started)} · Updated {formatDateTime(s.updated)}</p>
+              <div className="flex flex-wrap items-center gap-2"><strong>{s.device}</strong>{s.current && <Badge tone="approved">This session</Badge>}</div>
+              <p className="text-ink-muted">Signed in {formatDateTime(s.started)}<br/>Updated {formatDateTime(s.updated)}</p>
               {!s.current && <WorkflowForm action={saveSafety.bind(null, 'revoke', s.id)} label={'Sign out ' + s.device} danger/>}
             </div>)}
             <WorkflowForm action={revokeOthers} label="Sign out other devices" danger>
@@ -48,7 +52,7 @@ export default async function Security() {
             </WorkflowForm>
           </SectionCard>
           <Passkeys/>
-          <SectionCard title="Sign-in activity">
+          <SectionCard icon={<History />} id="activity" title="Sign-in activity">
             <p className="mb-3 text-sm">{data.failures === null ? 'Sign-in history unavailable.' :
               data.failures + ' recorded failed sign-ins in 30 days. Some failures may be absent from provider logs.'}</p>
             <ul>{data.events?.map((event, i) => <li key={i} className="border-t border-line py-2 text-sm">
@@ -57,7 +61,7 @@ export default async function Security() {
           </SectionCard>
         </div>
         <div className="min-w-0 space-y-5">
-          <SectionCard title="Research invitations">
+          <SectionCard icon={<Mail />} id="invitations" title="Research invitations">
             <WorkflowForm action={saveSafety.bind(null, 'consent', '')} label="Save preference">
               <label className="grid-cols-[auto_1fr] items-center">
                 <input type="checkbox" name="allowed" value="yes" defaultChecked={data.preferences[0]?.allowed ?? false}/>
@@ -70,7 +74,7 @@ export default async function Security() {
             </li>)}</ul>
             <p className="mt-3 text-sm text-ink-muted">Use Account in your campus workspace to request data correction or removal.</p>
           </SectionCard>
-          <SectionCard title="Application disputes" description="An independent operator reviews each case. Your evidence stays on hold during review.">
+          <SectionCard icon={<MessagesSquare />} id="disputes" title="Application disputes" description="An independent operator reviews each case. Your evidence stays on hold during review.">
             {data.applications.length > 0 ? <WorkflowForm action={saveSafety.bind(null, 'dispute', '')} label="Open dispute">
               <label>Application<NativeSelect name="application" defaultValue="" required>
                 <option value="">Select a record</option>
@@ -89,5 +93,5 @@ export default async function Security() {
           </SectionCard>
         </div>
       </div>}
-  </main>
+  </ToolWorkspace>
 }

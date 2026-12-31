@@ -1,23 +1,34 @@
 'use client'
 
 import { useState } from 'react'
+import { Check, Copy } from 'lucide-react'
 import { Input } from '@/components/ui/input'
+import { Button } from '@/components/ui/button'
 
 export function InviteLink({ id }: { id: string }) {
-  const [link, setLink] = useState('')
+  const [fallback, setFallback] = useState('')
   const [copied, setCopied] = useState(false)
   return <>
-    <button className="min-h-11 font-semibold text-link underline" type="button" onClick={async () => {
+    <Button variant="outline" type="button" onClick={async () => {
       const url = new URL('/invite#' + id, window.location.origin).href
-      setLink(url)
       try {
         await navigator.clipboard.writeText(url)
         setCopied(true)
-      } catch { setCopied(false) }
-    }}>Copy invitation</button>
-    {link && <div className="basis-full">
-      <p role="status">{copied ? 'Copied. Share privately with the recipient.' : 'Select and copy the link.'}</p>
-      <Input value={link} aria-label="Private invitation link" readOnly onFocus={e => e.target.select()} />
+        setFallback('')
+      } catch {
+        setCopied(false)
+        setFallback(url)
+      }
+    }}>
+      {copied ? <Check aria-hidden className="text-status-approved" /> : <Copy aria-hidden />}
+      Copy invitation
+    </Button>
+    <p role="status" className="order-last mt-2 basis-full text-sm empty:hidden">
+      {copied ? 'Copied. Share privately with the recipient.' : fallback && 'Select and copy the private link.'}
+    </p>
+    {fallback && <div className="order-last mt-2 flex min-w-0 basis-full gap-2">
+      <Input value={fallback} aria-label="Private invitation link" readOnly onFocus={e => e.target.select()} />
+      <Button type="button" variant="ghost" onClick={() => setFallback('')}>Hide link</Button>
     </div>}
   </>
 }

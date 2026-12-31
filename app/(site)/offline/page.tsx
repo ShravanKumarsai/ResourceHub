@@ -1,9 +1,11 @@
+import { LockKeyhole } from 'lucide-react'
 import { OfflineBooking } from '@/components/app/offline-booking'
+import { UtilityPanel } from '@/components/site/utility-panel'
 
 export default function OfflinePage() {
-  return <section className="mx-auto max-w-lg space-y-4 px-5 py-12">
-    <h1 className="text-3xl font-semibold">Saved booking</h1>
-    <p>Save one encrypted reference from My bookings on this device. Bookmark this page to read it offline. Reconnect to check for changes and collect equipment.</p>
+  return <UtilityPanel title="Saved booking" icon={<LockKeyhole />}>
+    <p className="text-ink-muted">Save an encrypted reference from My bookings on this device. Bookmark this page to read it offline.</p>
     <OfflineBooking />
-  </section>
+    <p className="border-t border-line pt-4 text-ink-muted">This copy can be out of date. Reconnect to check for changes and collect equipment.</p>
+  </UtilityPanel>
 }

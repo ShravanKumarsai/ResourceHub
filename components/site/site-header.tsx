@@ -18,6 +18,7 @@ import { cn } from '@/lib/utils'
 
 const NAV = [
   { href: '/explore', label: 'Explore' },
+  { href: '/discover', label: 'Discover' },
   { href: '/universities', label: 'Universities' },
   { href: '/#how-it-works', label: 'How it works' },
   { href: '/#institutions', label: 'For institutions' },
@@ -51,6 +52,7 @@ export function SiteHeader() {
                 aria-current={active ? 'page' : undefined}
                 className={cn(
                   'inline-flex items-center gap-1.5 whitespace-nowrap rounded-lg px-2 py-3 text-sm font-medium transition-colors xl:px-3',
+                  item.href === '/#how-it-works' && 'max-xl:hidden',
                   active ? 'bg-white/10 text-emphasis' : 'text-white/90 hover:text-white hover:bg-white/10',
                 )}
               >

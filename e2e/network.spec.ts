@@ -1,3 +1,4 @@
+import AxeBuilder from '@axe-core/playwright'
 import { randomUUID } from 'node:crypto'
 import { expect, test, type Page } from '@playwright/test'
 
@@ -100,6 +101,10 @@ test('campus administrator can inspect aggregate usage', async ({ page }) => {
   await page.goto('/institution/reports')
   await expect(page.getByRole('heading', { name: 'Research impact' })).toBeVisible()
   await fits(page)
+  await page.goto('/institution/onboarding')
+  await expect(page.getByRole('heading', {name: 'University setup'})).toBeVisible()
+  await expect(page.getByRole('link', {name: 'Set up two-step verification'})).toHaveAttribute('href', '/institution/access')
+  await fits(page)
   await page.goto('/institution/finance')
   await expect(page.getByText(/two-step verification/)).toBeVisible()
 })
@@ -112,4 +117,22 @@ test('manager equipment records and public lab discovery', async ({ page }) => {
   await page.goto('/discover?q=microscope')
   await expect(page.getByText('Test microscope', { exact: true }).first()).toBeVisible()
   await fits(page)
+})
+
+test('discovery retains the comparison when a search has no results', async ({ page }) => {
+  await page.goto('/discover', { waitUntil: 'networkidle' })
+  const audit = await new AxeBuilder({ page }).include('main').withTags(['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa']).analyze()
+  expect(audit.violations.map(v => [v.id, v.nodes.map(n => n.target)])).toEqual([])
+  const method = page.getByLabel('Method', { exact: true })
+  await expect(method).toBeHidden()
+  await page.getByRole('link', { name: 'Add to comparison' }).first().click()
+  await expect(page.getByRole('heading', { name: /^Compare on/ })).toBeVisible()
+  await page.locator('form[role=search] summary').click()
+  await method.fill('no-such-research-method')
+  await page.getByRole('button', { name: 'Apply filters' }).click()
+  await expect(page.getByRole('heading', { name: 'No instruments match this search' })).toBeVisible()
+  await fits(page)
+  await page.getByRole('link', { name: 'Show all instruments' }).click()
+  await expect(page.getByRole('link', { name: 'Remove from comparison' })).toBeVisible()
+  await expect(method).toHaveValue('')
 })

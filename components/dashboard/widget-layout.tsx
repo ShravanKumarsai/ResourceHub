@@ -2,7 +2,7 @@
 
 import { Children, useEffect, useState, type ReactNode } from 'react'
 import { ArrowDown, ArrowUp, Settings2 } from 'lucide-react'
-import { Dialog, DialogContent, DialogDescription, DialogTitle, DialogTrigger } from '@/components/ui/dialog'
+import { Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle, DialogTrigger } from '@/components/ui/dialog'
 import { Button } from '@/components/ui/button'
 
 type Layout = { order: number[]; hidden: number[] }
@@ -38,19 +38,23 @@ export function WidgetLayout({ label, labels, children }: { label: string; label
     <Dialog>
       <DialogTrigger render={<Button className="justify-self-end" variant="outline" size="sm" />}><Settings2 aria-hidden />Customize</DialogTrigger>
       <DialogContent className="max-sm:top-auto max-sm:bottom-0 max-sm:translate-y-0 max-sm:max-w-full max-sm:rounded-b-none max-sm:pb-[max(1.5rem,env(safe-area-inset-bottom))]">
-        <DialogTitle>Overview cards</DialogTitle>
+        <DialogTitle className="flex items-center gap-2"><Settings2 aria-hidden className="size-5 text-link"/>Overview cards</DialogTitle>
         <DialogDescription>Choose and arrange cards for this browser. Keep at least one visible.</DialogDescription>
-        <ul className="divide-y">{layout.order.map((i, j) => {
+        <p role="status" className="text-xs font-medium text-ink-muted">{visible.length} of {labels.length} visible · {temporary ? 'Session only' : 'Saves automatically'}</p>
+        <ul className="divide-y divide-line-muted rounded-xl border border-line px-2">{layout.order.map((i, j) => {
           const checked = !layout.hidden.includes(i)
           return <li className="flex items-center gap-1" key={i}>
-            <label className="flex min-h-12 flex-1 items-center gap-3"><input type="checkbox" className="size-5 accent-link" checked={checked}
+            <label className="flex min-h-14 min-w-0 flex-1 cursor-pointer items-center gap-2 px-1 font-medium wrap-anywhere has-[:not(:checked)]:text-ink-muted"><input type="checkbox" className="size-5 shrink-0 accent-link" checked={checked}
               disabled={checked && visible.length === 1}
               onChange={() => save({ ...layout, hidden: checked ? [...layout.hidden, i] : layout.hidden.filter(n => i !== n) })} />{labels[i]}</label>
             <Button variant="ghost" size="icon" aria-label={'Move ' + labels[i] + ' up'} disabled={!j} onClick={() => move(j, -1)}><ArrowUp /></Button>
             <Button variant="ghost" size="icon" aria-label={'Move ' + labels[i] + ' down'} disabled={j === labels.length - 1} onClick={() => move(j, 1)}><ArrowDown /></Button>
           </li>
         })}</ul>
-        <Button variant="outline" onClick={() => save({ order: original, hidden: [] })}>Restore defaults</Button>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <Button variant="ghost" onClick={() => save({ order: original, hidden: [] })}>Restore defaults</Button>
+          <DialogClose render={<Button />}>Done</DialogClose>
+        </div>
         {temporary && <p role="status">Changes apply until you leave this page.</p>}
       </DialogContent>
     </Dialog>
