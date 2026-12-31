@@ -18,6 +18,7 @@ import { toast } from 'sonner'
 import { reviewBookingRequest } from '@/app/bookings/actions'
 import { BookingList } from '@/components/app/booking-list'
 import { BookingStatusBadge } from '@/components/status-badge'
+import { GroupRoster } from '@/components/resource/booking-group'
 import { EmptyState, PageHeader, SectionCard } from '@/components/page-header'
 import { Button } from '@/components/ui/button'
 import {
@@ -139,6 +140,7 @@ function RequestCard({
             <div className="rounded-lg bg-canvas p-3.5">
               <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-ink-muted">Purpose</p>
               <p className="mt-2 text-sm leading-6 text-ink">{booking.purpose}</p>
+              <GroupRoster key={booking.id + booking.startsAt} booking={booking} manager />
             </div>
           </div>
         </div>
@@ -393,6 +395,7 @@ export function OwnerRequests({ initial }: { initial: QueuePage | null }) {
                 resourceNameMap={resourceNames}
                 renderActions={(booking) => (
                   <>
+                    <GroupRoster key={booking.id + booking.startsAt} booking={booking} manager />
                     {booking.accessReview && <p className="max-w-xs text-sm text-status-pending">
                       Checkout paused. Coordinate access renewal or an alternative by {formatDateTime(booking.accessReview.deadline)}.
                     </p>}

@@ -117,9 +117,9 @@ function PreferredTime({ booking, saved }: { booking: Booking; saved: () => void
     setChoices(next)
     setError('')
   }
-  function add() {
+  function add(offset = 1) {
     const last = choices[choices.length - 1]
-    let date = dayAfter(last.date, 1)
+    let date = dayAfter(last.date, offset)
     while (choices.some(c => c.date === date)) date = dayAfter(date, 1)
     change([...choices, { ...last, date, id: Math.max(...choices.map(c => c.id)) + 1 }])
   }
@@ -134,8 +134,10 @@ function PreferredTime({ booking, saved }: { booking: Booking; saved: () => void
     const slots = days[date] ?? []
     const first = slots.find(s => s.label === start)
     const last = slots.find(s => s.end_label === end)
-    const problem = Date.parse(`${date}T${start}:00+05:30`) <= Date.now() ? `Expired · ${start}–${end} IST. Choose a new time or remove it.`
+    const problem = !date ? 'Choose a date.'
+      : Date.parse(`${date}T${start}:00+05:30`) <= Date.now() ? `Expired · ${start}–${end} IST. Choose a new time or remove it.`
       : days[date] && !slots.length ? 'No future times loaded. Check the date or try another day.'
+      : days[date] && (!first || !last || start >= end) ? 'Choose a valid start and end on this day.'
       : choices.slice(0, i).some(c => c.date === date && c.start === start && c.end === end) ? 'You already chose this time.'
       : date === booking.date && start === booking.start && end === booking.end ? 'Choose a different time from your original booking.'
       : automatic && durationHours(start, end) > durationHours(booking.start, booking.end) ? 'Choose a session no longer than your approved duration.'
@@ -192,27 +194,38 @@ function PreferredTime({ booking, saved }: { booking: Booking; saved: () => void
     <p role="status" className="sr-only">{announcement}</p>
     {rows.map(({ id, date, start, end, first, last, slots, problem }, i) => {
       const rank = i + 1
-      const candidate = preview?.find(item => item.slot === rows.slice(0,i+1).filter(c => c.first && c.last).length)
+      const candidate = first && last && preview?.find(item => item.slot === rows.slice(0,i+1).filter(c => c.first && c.last).length)
       const edit = (patch: Partial<Choice>) => change(choices.map(c => c.id === id ? { ...c, ...patch } : c))
       return <fieldset key={id} disabled={busy} className="min-w-0 rounded-xl border border-line px-3 pb-3 transition-colors focus-within:border-action motion-safe:animate-in motion-safe:fade-in motion-safe:slide-in-from-bottom-1 duration-150">
         <legend className="mb-2 rounded-md bg-navy px-2 py-1 text-xs font-semibold text-white">Choice {rank}</legend>
         {rows.length > 1 && <div className="mb-1 flex justify-end gap-1">
-          <Button type="button" size="icon" variant="ghost" disabled={!i} aria-label={`Move choice ${rank} up`} onClick={() => move(i, i - 1)}><ArrowUp /></Button>
-          <Button type="button" size="icon" variant="ghost" disabled={rank === rows.length} aria-label={`Move choice ${rank} down`} onClick={() => move(i, i + 1)}><ArrowDown /></Button>
-          <Button type="button" size="icon" variant="ghost" aria-label={`Remove choice ${rank}`} onClick={() => change(choices.filter(c => c.id !== id))}><Trash2 /></Button>
+          <Button type="button" size="icon" className="size-11" variant="ghost" disabled={!i} aria-label={`Move choice ${rank} up`} onClick={() => move(i, i - 1)}><ArrowUp /></Button>
+          <Button type="button" size="icon" className="size-11" variant="ghost" disabled={rank === rows.length} aria-label={`Move choice ${rank} down`} onClick={() => move(i, i + 1)}><ArrowDown /></Button>
+          <Button type="button" size="icon" className="size-11" variant="ghost" aria-label={`Remove choice ${rank}`} onClick={() => change(choices.filter(c => c.id !== id))}><Trash2 /></Button>
         </div>}
         <label className="grid min-w-0 grid-cols-1 gap-1">Preferred date (IST)
           <Input required type="date" min={indiaDate()} value={date} onChange={e => edit({ date: e.target.value })} />
         </label>
+        {date && !days[date] && <p role="status" className="mt-1 text-xs">Loading session times…</p>}
+        {date && days[date] && !slots.length && <Button type="button" variant="link" onClick={() => setDays(previous => {
+          const next = { ...previous }
+          delete next[date]
+          return next
+        })}>Retry loading times</Button>}
         <div className="mt-2 grid grid-cols-2 gap-2">
           <label className="min-w-0">Start
-            <NativeSelect required className="px-1 text-sm" value={first ? start : ''} onChange={e => edit({ start: e.target.value })}>
+            <NativeSelect required className="min-h-11 px-1 text-sm" value={first ? start : ''} onChange={e => {
+              const next = slots.find(slot => slot.label === e.target.value)
+              const length = durationHours(booking.start, booking.end) * 3600000
+              const match = next && slots.find(slot => Date.parse(slot.ends_at) === Date.parse(next.starts_at) + length)
+              edit({ start: e.target.value, end: match?.end_label ?? next?.end_label ?? '' })
+            }}>
               <option value="" disabled>Choose</option>
               {slots.map(s => <option key={s.label}>{s.label}</option>)}
             </NativeSelect>
           </label>
           <label className="min-w-0">End
-            <NativeSelect required className="px-1 text-sm" value={last && start < end ? end : ''} onChange={e => edit({ end: e.target.value })}>
+            <NativeSelect required className="min-h-11 px-1 text-sm" value={last && start < end ? end : ''} onChange={e => edit({ end: e.target.value })}>
               <option value="" disabled>Choose</option>
               {slots.filter(s => s.end_label > start).map(s => <option key={s.end_label}>{s.end_label}</option>)}
             </NativeSelect>
@@ -225,7 +238,8 @@ function PreferredTime({ booking, saved }: { booking: Booking; saved: () => void
         {problem && <p role="alert" className="mt-2 text-status-rejected">{problem}</p>}
       </fieldset>
     })}
-    {rows.length < maxChoices && <Button type="button" variant="outline" disabled={busy || !valid} onClick={add}><Plus />Add another time</Button>}
+    {rows.length < maxChoices && <Button type="button" variant="outline" disabled={busy || !valid} onClick={() => add()}><Plus />Add another time</Button>}
+    {valid && rows.length < maxChoices && <Button type="button" variant="outline" disabled={busy} onClick={() => add(7)}>Same time next week</Button>}
     {valid && rows.length < maxChoices && <p className="text-xs text-ink-muted">Suggested backup · same time the following day. Add another time to review it.</p>}
     {automatic && <p className="text-xs text-ink-muted">Earlier confirmations go first, ahead of the waiting list. Times aren’t held during repair.</p>}
     {error && <p role="alert" className="text-status-rejected">{error}</p>}

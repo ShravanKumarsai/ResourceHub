@@ -6,8 +6,8 @@ import type { Database } from '@/lib/supabase/database.types'
 
 type Preview = Database['public']['Functions']['booking_choice_preview']['Returns']
 
-export function useChoicePreview(resource: string, ranges: {start:string; end:string}[]) {
-  const key = JSON.stringify([resource, ranges])
+export function useChoicePreview(resource: string, ranges: {start:string; end:string}[], revision = 0) {
+  const key = JSON.stringify([resource, ranges, revision])
   const [result, setResult] = useState<{ key:string; data: Preview | null }>()
   useEffect(() => {
     const [id, slots] = JSON.parse(key) as [string, typeof ranges]

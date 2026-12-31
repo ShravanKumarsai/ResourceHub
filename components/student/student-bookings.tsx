@@ -14,6 +14,7 @@ import { toast } from 'sonner'
 import { handoverAction } from '@/app/bookings/schedule'
 import { cancelBookingRequest, cancelWaitingListRequest } from '@/app/bookings/actions'
 import { BookingList } from '@/components/app/booking-list'
+import { GroupInvitation, GroupRoster } from '@/components/resource/booking-group'
 import { EmptyState, PageHeader, SectionCard } from '@/components/page-header'
 import { ConfirmAction } from '@/components/app/confirm-action'
 import { buttonVariants, Button } from '@/components/ui/button'
@@ -125,6 +126,7 @@ export function StudentBookings({ initial }: { initial: QueuePage | null }) {
         }
       />
 
+      <GroupInvitation />
       {hasOffer && waitingList()}
       {change && <BookingChange booking={change.booking} initial={change.mode} name={resourceNames[change.booking.resourceId] ?? 'Resource'}
         close={() => setChange(null)} saved={() => { setChange(null); refresh() }} />}
@@ -179,6 +181,7 @@ export function StudentBookings({ initial }: { initial: QueuePage | null }) {
               const cancellable = active && !replacement && (moving || disrupted || (time && Date.parse(time.start) > now))
               return (
                 <>
+                  {!paused && !b.accessReview && <GroupRoster key={b.id + b.startsAt} booking={b} />}
                   {b.accessReview && <div className="grid w-full gap-2 rounded-lg bg-status-pending-bg p-3 text-sm">
                     <strong>Access changed · Checkout paused</strong>
                     <p>{b.accessReview.owner} manages this booking. Resolve access by {formatDateTime(b.accessReview.deadline)}.</p>

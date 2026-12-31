@@ -1,5 +1,6 @@
 'use server'
 
+import type { Database } from '@/lib/supabase/database.types'
 import type { BookingTerms } from '@/lib/resources/campus'
 import { verifyEvidence } from '@/lib/uploads/server'
 import { revalidatePath } from 'next/cache'
@@ -14,7 +15,7 @@ function toRpcErrorMessage(error: { message?: string; code?: string }) {
   if (message === 'Unit blocked for calibration or turnaround.') return 'Calibration or turnaround blocks this unit. Choose a later time or a different unit.'
   if (message === 'Maintenance is scheduled for this time.') return 'This resource is under maintenance for the selected time. Check the schedule for updates.'
   if (message === 'Safety clearance required.') return 'Safety clearance required. Contact the equipment manager before booking.'
-  if (message === 'This time is held for a waiting-list offer.') return 'This time is held for a waiting-list offer. Choose another slot.'
+  if (message === 'This time is held for a waiting-list offer.') return 'Another borrower has a temporary hold. Check again shortly or choose another slot.'
   if (message === 'Outside booking hours.') return 'The schedule has changed. Refresh to see the new opening hours.'
   if (message === 'This booking cannot be rescheduled.') return 'This booking can no longer be moved. Check My bookings.'
   if (message === 'Choose a different time.') return 'Choose a different date or time to reschedule.'
@@ -148,17 +149,31 @@ export async function getBookingAvailability(input: {
   }
 
   const { supabase } = await requireWorkspaceRole('student')
-  const { data, error } = await supabase.rpc('get_resource_booking_availability', {
-    p_resource_id: input.resourceId,
-    p_starts_at: startsAt.toISOString(),
-    p_ends_at: endsAt.toISOString(),
+  const intent = await supabase.rpc('booking_intent', {
+    p_action: 'check',
+    p_data: { resource: input.resourceId, starts: startsAt.toISOString(), ends: endsAt.toISOString() },
   })
-
-  if (error) {
-    return { error: toRpcErrorMessage(error) }
+  type Availability = Database['public']['Functions']['get_resource_booking_availability']['Returns'][number]
+  let result = intent.data as (Availability & {
+    now?: string
+    can_hold?: boolean
+    blocked_until?: string | null
+    median_wait?: number | null
+    mine?: { resource: string; starts: string; ends: string; issued: string; expires: string } | null
+  }) | null
+  // Keep existing campuses usable until the intent RPC reaches the API schema cache.
+  if (intent.error?.code === 'PGRST202') {
+    const legacy = await supabase.rpc('get_resource_booking_availability', {
+      p_resource_id: input.resourceId,
+      p_starts_at: startsAt.toISOString(),
+      p_ends_at: endsAt.toISOString(),
+    })
+    if (legacy.error) return { error: toRpcErrorMessage(legacy.error) }
+    result = legacy.data?.[0] ?? null
+  } else if (intent.error) {
+    return { error: toRpcErrorMessage(intent.error) }
   }
 
-  const result = data?.[0]
   if (!result) {
     return { error: 'Availability could not be confirmed by the database.' }
   }
@@ -169,6 +184,10 @@ export async function getBookingAvailability(input: {
     softConflict: result.has_pending_conflict,
     alreadyOnWaitingList: result.already_on_waiting_list,
     canJoinWaitingList: result.can_join_waiting_list,
+    medianWait: result.median_wait,
+    hold: result.now ? {
+      checkedAt: result.now, allowed: result.can_hold, mine: result.mine, blockedUntil: result.blocked_until,
+    } : undefined,
   }
 }
 
