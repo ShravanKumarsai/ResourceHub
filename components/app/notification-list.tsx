@@ -55,6 +55,9 @@ function HandoverNotificationDetails({ details, recipientId }: { details: Json; 
       </Link>
     }
   }
+  if (details.type === 'help_ticket' && isUuid(details.ticket)) {
+    return <Link href={'/support?id=' + details.ticket + '#conversation'} className="mt-2 inline-flex min-h-11 items-center text-sm font-medium underline">Read support response</Link>
+  }
   if (details.type === 'campus_access') {
     const href = isUuid(details.applicationId) ? '/access?case=' + details.applicationId : '/access'
     return <Link href={href} className="mt-2 inline-flex text-sm font-medium underline">View application</Link>

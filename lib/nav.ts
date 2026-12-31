@@ -7,6 +7,7 @@ import {
   CalendarCheck,
   ClipboardList,
   FlaskConical,
+  LifeBuoy,
   LayoutDashboard,
   PlusCircle,
   Search,
@@ -44,7 +45,6 @@ export const NAV: Record<Role, NavGroup[]> = {
     {
       heading: 'Institutions',
       items: [
-        { href: '/discover', label: 'Research discovery', icon: Search },
         { href: '/universities', label: 'Universities', icon: Building2 },
         { href: '/projects', label: 'Research projects', icon: FlaskConical },
         { href: '/access', label: 'My applications', icon: ClipboardList },
@@ -133,6 +133,7 @@ export const NAV: Record<Role, NavGroup[]> = {
 for (const groups of Object.values(NAV)) {
   groups.push({ heading: 'Preferences', items: [
     ...(groups === NAV.student ? [] : [{ href: '/projects/supervisor', label: 'Faculty supervision', icon: FlaskConical }]),
+    { href: '/support', label: 'Get support', icon: LifeBuoy },
     { href: '/security', label: 'Security & privacy', icon: ShieldAlert },
     { href: '/preferences', label: 'Reading & installation', icon: Settings2 },
     { href: '/offline', label: 'Offline reader', icon: Bookmark },
