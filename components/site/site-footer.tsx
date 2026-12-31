@@ -6,6 +6,7 @@ const COLUMNS = [
   {
     title: 'Platform',
     links: [
+      { href: '/discover', label: 'Research discovery' },
       { href: '/explore', label: 'Explore resources' },
       { href: '/#how-it-works', label: 'How it works' },
       { href: '/register', label: 'Create an account' },
@@ -27,6 +28,8 @@ const COLUMNS = [
       { href: '/#about', label: 'About' },
       { href: '/#categories', label: 'Equipment categories' },
       { href: '/#how-it-works', label: 'Booking guide' },
+      { href: '/preferences', label: 'Reading & installation' },
+      { href: '/offline', label: 'Saved booking' },
       { href: '/lite', label: 'Low-data catalogue' },
       { href: '/hi', label: 'हिन्दी में खोजें' },
     ],

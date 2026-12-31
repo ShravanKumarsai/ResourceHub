@@ -345,7 +345,7 @@ export function BookingPanel({ resource, bookingsHref, quote }: { resource: Reso
           {sessions.map((session,index) => {
             const item = preview?.find(candidate => candidate.slot === index + 1)
             const term = displayed[index]
-            return <div key={session.start} className="border-t border-line pt-2">
+            return <div key={session.start} className="min-h-32 border-t border-line pt-2 sm:min-h-24">
               <p>{formatDateTime(session.start)}{term && ' · ' + formatINR(duration * term.hourly_rate)}</p>
               {term ? <p className="break-words">{kindLabels[term.kind]}{term.project && ' · ' + term.project} · {formatPrice(term.hourly_rate)}</p>
                 : <p className="text-status-rejected">Outside approved dates. Choose another session.</p>}
@@ -368,19 +368,19 @@ export function BookingPanel({ resource, bookingsHref, quote }: { resource: Reso
             disabled={unavailable}
           />
         </div>
-        <div className="flex items-start gap-2.5">
+        <label className="flex min-h-12 cursor-pointer items-start gap-3 rounded-lg p-2 hover:bg-canvas">
           <input
             id="bk-ack"
             type="checkbox"
             checked={ack}
             onChange={(e) => setAck(e.target.checked)}
-            disabled={unavailable}
-            className="accent-navy mt-0.5 size-4 shrink-0"
+            disabled={unavailable || (!!replaces && (!timeRange || checking || preview === undefined))}
+            className="accent-navy mt-0.5 size-5 shrink-0"
           />
-          <label htmlFor="bk-ack" className="text-[13px] leading-5">
+          <span className="text-sm leading-5">
             I meet the eligibility and training requirements and will follow the safety rules.
-          </label>
-        </div>
+          </span>
+        </label>
       </fieldset>
 
       {availabilityError && !outsideAccess ? (

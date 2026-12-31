@@ -9,26 +9,27 @@ import { ApplyLinks, PolicySummary } from '@/components/resource/campus-policy'
 import { getDirectory, getCampusResources } from '@/lib/resources/campus-queries'
 import { accessHref } from '@/lib/auth/intent'
 import { applicationOptions, websiteUrl } from '@/lib/resources/campus'
-import { isUuid } from '@/lib/auth/access'
+import { publicLabs } from '@/lib/resources/campus-setup'
 
 type Props = { params: Promise<{ id: string }> }
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { id } = await params
-  const directory = isUuid(id) ? await getDirectory().catch(() => null) : null
-  return { title: directory?.institutions.find(campus => campus.id === id)?.name ?? 'University profile' }
+  const directory = await getDirectory().catch(() => null)
+  return { title: directory?.institutions.find(campus => campus.id === id || campus.slug === id)?.name ?? 'University profile' }
 }
 
 export default async function University({ params }: Props) {
-  const { id } = await params
-  if (!isUuid(id)) notFound()
-  const [directory, resources] = await Promise.all([
-    getDirectory().catch(() => null),
-    getCampusResources(id).catch(() => null),
-  ])
+  const { id: key } = await params
+  const directory = await getDirectory().catch(() => null)
   if (!directory) return <p className="container-page py-12" role="alert">University profiles are unavailable. Reload this page to try again.</p>
-  const campus = directory.institutions.find(item => item.id === id)
+  const campus = directory.institutions.find(i => i.id === key) ?? directory.institutions.find(i => i.slug === key)
   if (!campus) notFound()
+  const id = campus.id
+  const [resources, info] = await Promise.all([getCampusResources(id).catch(() => null), publicLabs(id)])
+  const brand = info?.profiles[0]
+  const labs = new Map(info?.labs.map(l => [l.resource_id, l]))
+  const color = { orange: 'bg-orange-700', blue: 'bg-blue-700', teal: 'bg-teal-700', rose: 'bg-rose-700' }
   const website = websiteUrl(campus.website)
   const partners = directory.institutions.filter(item => campus.partners.includes(item.id))
   const policies = directory.policies.filter(p => p.institution_id === id)
@@ -44,6 +45,7 @@ export default async function University({ params }: Props) {
       </Link>
       <header className="rounded-2xl bg-navy p-6 text-white sm:p-8">
         <div className="flex flex-wrap items-center gap-x-5 gap-y-2 text-sm">
+          {brand?.mark && <span className={`rounded-lg px-3 py-2 font-bold tracking-widest ${color[brand.accent]}`}>{brand.mark}</span>}
           {campus.city && <span className="inline-flex items-center gap-1.5"><MapPin size={16} aria-hidden />{campus.city}</span>}
           {campus.domain && <span className="inline-flex items-center gap-1.5"><BadgeCheck size={16} aria-hidden className="text-emphasis" />Verified domain · {campus.domain}</span>}
         </div>
@@ -83,6 +85,7 @@ export default async function University({ params }: Props) {
             {resources?.length ? <Link href={'/explore?' + query} className="inline-flex min-h-11 items-center gap-1 text-sm text-link hover:underline">Search this campus <ArrowUpRight size={16} aria-hidden /></Link> : null}
           </div>
           {!resources ? <p role="alert">Could not load resources. Reload to try again.</p> : !resources.length ? <p className="surface-panel p-5 text-sm">This university has no public listings yet.</p> : resources.map(resource => {
+            const lab = labs.get(resource.id)
             const policy = resourcePolicies.get(resource.id)
             return (
               <article className="surface-panel space-y-4 p-5" key={resource.id}>
@@ -98,6 +101,10 @@ export default async function University({ params }: Props) {
                   </h3>
                   <p className="text-sm text-ink-muted">{resource.location}{resource.training.length > 0 && ' · Training listed'}</p>
                 </div>
+                {lab && <div className="rounded-lg bg-canvas p-3 text-sm">
+                  <p className="font-semibold">{lab.department} · {lab.lab}</p>
+                  <p>{[lab.methods, lab.samples, lab.precision_note].filter(Boolean).join(' · ')}</p>
+                </div>}
                 <PolicySummary policy={policy} baseRate={Number(resource.hourly_rate)} />
                 <ApplyLinks institution={id} resource={resource.id} mode={policy?.mode ?? 'internal'} />
               </article>

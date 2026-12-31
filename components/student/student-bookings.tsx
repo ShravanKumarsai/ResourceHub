@@ -51,7 +51,7 @@ const DATE_FILTERS = [
 export function StudentBookings({ initial }: { initial: QueuePage | null }) {
   const [change, setChange] = useState<{ booking: Booking; mode: 'time' | 'resource' } | null>(null)
   const [cancelingId, setCancelingId] = useState<string | null>(null)
-  const { rows: shown, now, page, filter, query, paging, counts, resourceNames, refresh, busy } = useBookingWorkspace(false, initial)
+  const { rows: shown, now, page, filter, query, paging, counts, resourceNames, refresh, busy, search, setSearch } = useBookingWorkspace(false, initial)
   const { period: dateFilter, status: statusFilter } = query
   const total = Object.values(counts).reduce((a, b) => a + b, 0)
   const queued = useMemo(() => (page?.waiting ?? []).filter(w =>
@@ -160,6 +160,7 @@ export function StudentBookings({ initial }: { initial: QueuePage | null }) {
 
       {paging}
       {page && <SectionCard>
+          {search && <Button variant="outline" onClick={() => setSearch('')}>Show all bookings</Button>}
         {shown.length ? (
           <BookingList
             bookings={shown}

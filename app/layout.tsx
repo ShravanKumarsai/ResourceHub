@@ -1,3 +1,6 @@
+import { GlobalCommands } from '@/components/app/global-commands'
+import { readingPreferences } from '@/lib/pwa/preferences'
+import { DataPreference } from '@/components/site/data-preference'
 import { VitalObserver } from '@/components/site/vital-observer'
 import { AppConnection } from '@/components/site/app-connection'
 import type { Metadata, Viewport } from 'next'
@@ -21,19 +24,21 @@ export const metadata: Metadata = {
 }
 
 export const viewport: Viewport = {
-  themeColor: '#0e0e0d',
+  themeColor: '#191919',
   width: 'device-width',
   initialScale: 1,
 }
 
-export default function RootLayout({ children }: { children: React.ReactNode }) {
+export default async function RootLayout({ children }: { children: React.ReactNode }) {
+  const prefs = await readingPreferences()
   return (
-    <html lang="en" data-scroll-behavior="smooth" className={`${GeistSans.variable} ${GeistMono.variable} bg-white`}>
+    <html lang="en" data-quiet={prefs.quiet || prefs.data || undefined} data-large-text={prefs.large || undefined} data-data-saver={prefs.data || undefined} data-scroll-behavior="smooth" className={`${GeistSans.variable} ${GeistMono.variable} bg-white`}>
       <body className="min-h-dvh font-sans antialiased">
         <TooltipProvider>
-          <AppConnection />
+          <AppConnection hindiNotices={prefs.hindi} />
+          <GlobalCommands />
           <VitalObserver />
-          {children}
+          <DataPreference value={prefs.data}>{children}</DataPreference>
           <Toaster position="top-right" />
         </TooltipProvider>
       </body>

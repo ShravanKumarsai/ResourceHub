@@ -26,6 +26,7 @@ export function RosterManagement({ campus, rows }: { campus: Campus; rows: Admin
             <label>Student ID<Input name="student_id" maxLength={80} required className="mt-1 h-11" /></label>
             <label>Department<Input name="department" list="departments" maxLength={120} required className="mt-1 h-11" /></label>
             <datalist id="departments">{campus.departments.map(d => <option key={d}>{d}</option>)}</datalist>
+            <label>Study year (optional)<Input name="academic_year" min="1" max="12" type="number" className="mt-1 h-11" /></label>
             <label className="min-w-0">Enrolled through<Input name="valid_until" type="date" required min={indiaDate()} className="mt-1 h-11" /></label>
           </div>
         </AccessForm>
@@ -39,9 +40,9 @@ export function RosterManagement({ campus, rows }: { campus: Campus; rows: Admin
       <h3 className="font-semibold">Saved students</h3>
       {rows.length ? <ul className="mt-3 divide-y divide-line text-sm">
         {rows.map(row => <li key={row.email} className="grid gap-1 py-3 md:grid-cols-4">
-          <span className="font-medium">{row.email}</span><span>{row.student_id} · {row.department}</span>
+          <span className="font-medium">{row.email}</span><span>{row.student_id} · {row.department}{row.academic_year && ' · Year ' + row.academic_year}</span>
           <span>{row.valid_until < indiaDate() ? 'Expired ' : 'Through '}{formatDate(row.valid_until)}</span>
-          {row.valid_until >= indiaDate() && <InviteStudent campus={campus.id} email={row.email} />}
+          {row.valid_until >= indiaDate() && (campus.domain ? <Link className="inline-flex min-h-11 items-center text-link underline" href="/institution/onboarding#invite">Create private invitation</Link> : <InviteStudent campus={campus.id} email={row.email} />)}
           <details className="col-span-full">
             <summary className="cursor-pointer py-2 font-medium">Remove roster entry</summary>
             <AccessForm campus={campus.id} action="remove" danger label="Remove entry">

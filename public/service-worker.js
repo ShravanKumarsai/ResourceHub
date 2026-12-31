@@ -38,13 +38,26 @@ self.addEventListener('notificationclick', (event) => {
 
 // Return only a generic fallback on a failed document navigation. Never cache
 // session-bearing pages, intercept API calls, or replay user actions.
+const reader = '/offline-reference-v1.js'
+const readerCache = 'rh-reader-v1'
+self.addEventListener('install', event => event.waitUntil((async () => {
+  const response = await fetch(reader, { credentials: 'omit', cache: 'reload' })
+  if (!response.ok || !response.headers.get('content-type')?.includes('javascript')) throw Error('Reader unavailable')
+  await (await caches.open(readerCache)).put(reader, response)
+})()))
 self.addEventListener('activate', event => event.waitUntil(self.clients.claim()))
 self.addEventListener('fetch', event => {
   const request = event.request
+  if (request.method === 'GET' && request.url === self.location.origin + reader) {
+    event.respondWith(caches.open(readerCache).then(async cache => (await cache.match(reader)) || fetch(request)))
+    return
+  }
   if (request.mode !== 'navigate' || request.method !== 'GET') return
   const url = new URL(request.url)
   if (url.origin !== self.location.origin || /^\/(api|auth|_next)(\/|$)/.test(url.pathname)) return
-  event.respondWith(fetch(request).catch(() => new Response(`<!doctype html>
+  event.respondWith(fetch(request).catch(() => {
+    const reference = url.pathname === '/offline'
+    return new Response(`<!doctype html>
     <html lang="en"><head><meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Connection lost | ResourceHub</title><style>
@@ -53,6 +66,7 @@ self.addEventListener('fetch', event => {
       strong { color: #ff944f } h1 { line-height: 1.2 } a { color: #ff944f; display: inline-block; padding: .75rem 0 }
     </style></head><body><main><strong>ResourceHub</strong>
     <h1>Check your connection</h1><p>Reconnect to view live availability. Check your bookings before sending a request again.</p>
+    ${reference ? '<form id="offline-fallback"><p>Saved copy only. Reconnect to confirm access.</p><label>Offline passphrase <input name="secret" type="password" required></label> <button>Unlock reference</button> <button type="button">Lock</button><p role="status" style="overflow-wrap:anywhere"></p></form><script type="module" src="/offline-reference-v1.js"></script>' : ''}
     <a href="/lite">Open the low-data catalogue</a>
     <section lang="hi"><h2>इंटरनेट कनेक्शन जाँचें</h2><p>दोबारा अनुरोध भेजने से पहले अपनी बुकिंग की स्थिति देखें।</p>
     <a href="/hi">हिंदी में उपकरण खोजें</a></section></main></body></html>`, {
@@ -60,7 +74,8 @@ self.addEventListener('fetch', event => {
     headers: {
       'Content-Type': 'text/html; charset=utf-8',
       'Cache-Control': 'no-store',
-      'Content-Security-Policy': "default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'",
+      'Content-Security-Policy': "default-src 'none'; script-src 'self'; form-action 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'",
     },
-  })))
+  })
+  }))
 })

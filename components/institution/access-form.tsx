@@ -3,7 +3,7 @@
 import { useState, useTransition, type ReactNode } from 'react'
 import { toast } from 'sonner'
 import { manageAccess } from '@/app/institution/access/actions'
-import { maxRosterBytes, readRoster, rosterHeader } from '@/app/institution/access/model'
+import { maxRosterBytes, readRoster, yearHeader } from '@/app/institution/access/model'
 import { ProgressButton } from '@/components/app/action-progress'
 import { Input } from '@/components/ui/input'
 import { createClient } from '@/lib/supabase/client'
@@ -58,9 +58,9 @@ export function RosterUpload({ campus }: { campus: string }) {
   const [error, setError] = useState('')
   const [reading, setReading] = useState(false)
   return <AccessForm campus={campus} action="roster" label="Import roster" disabled={!preview || reading} onSaved={() => setPreview(undefined)}>
-    <p className="leading-6 text-ink-muted">Use a UTF-8 CSV up to 256 KB with 1–500 students. Enter dates as YYYY-MM-DD.
+    <p className="leading-6 text-ink-muted">Use a UTF-8 CSV up to 256 KB with 1–500 students. Enter dates as YYYY-MM-DD. The final academic_year column is optional (1–12).
       {' '}<a className="text-link font-semibold underline" download="enrollment.csv"
-        href={'data:text/csv;charset=utf-8,' + encodeURIComponent(rosterHeader + '\r\n')}>Download template</a>
+        href={'data:text/csv;charset=utf-8,' + encodeURIComponent(yearHeader + '\r\n')}>Download template</a>
     </p>
     <label className="block">Enrollment CSV
       <Input type="file" disabled={reading} accept=".csv,text/csv" className="mt-1 h-11 py-2"
@@ -97,7 +97,7 @@ export function RosterUpload({ campus }: { campus: string }) {
       </ul>
       <details><summary className="cursor-pointer">All submitted entries</summary>
       <ul className="mt-2 max-h-48 overflow-y-auto">
-        {preview.rows.map(r => <li key={r.email}>{r.email} · {r.student_id} · {r.department} · {r.valid_until}</li>)}
+        {preview.rows.map(r => <li key={r.email}>{r.email} · {r.student_id} · {r.department} · {r.valid_until}{r.academic_year && ' · Year ' + r.academic_year}</li>)}
       </ul></details>
       <label className="mt-2 flex min-h-11 items-center gap-2">
         <input type="checkbox" required className="size-5 shrink-0 accent-teal" />

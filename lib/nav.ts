@@ -44,6 +44,7 @@ export const NAV: Record<Role, NavGroup[]> = {
     {
       heading: 'Institutions',
       items: [
+        { href: '/discover', label: 'Research discovery', icon: Search },
         { href: '/universities', label: 'Universities', icon: Building2 },
         { href: '/projects', label: 'Research projects', icon: FlaskConical },
         { href: '/access', label: 'My applications', icon: ClipboardList },
@@ -52,6 +53,8 @@ export const NAV: Record<Role, NavGroup[]> = {
     {
       heading: 'Shortcuts',
       items: [
+        { href: '/student/planner', label: 'Session planner', icon: CalendarCheck },
+        { href: '/training', label: 'Training passport', icon: ClipboardList },
         { href: '/student/handover', label: 'Collect & return', icon: ArrowLeftRight },
         { href: '/student/incidents', label: 'Report an incident', icon: ShieldAlert },
         { href: '/student/activity', label: 'Activity history', icon: Activity },
@@ -77,6 +80,8 @@ export const NAV: Record<Role, NavGroup[]> = {
         { href: '/owner/requests', label: 'Booking requests', icon: ClipboardList },
         { href: '/owner/handover', label: 'Handover', icon: ArrowLeftRight },
         { href: '/owner/incidents', label: 'Incidents', icon: ShieldAlert },
+        { href: '/training', label: 'Safety & training', icon: ShieldAlert },
+        { href: '/equipment', label: 'Equipment service', icon: Settings2 },
         { href: '/owner/lab', label: 'Lab operations', icon: CalendarCheck },
         { href: '/owner/activity', label: 'Activity', icon: Activity },
       ],
@@ -98,6 +103,7 @@ export const NAV: Record<Role, NavGroup[]> = {
       heading: 'Verification',
       items: [
         { href: '/institution/dashboard#memberships', label: 'Verification requests', icon: ClipboardList },
+        { href: '/institution/onboarding', label: 'University setup', icon: Building2 },
         { href: '/institution/access', label: 'Institutional access', icon: Building2 },
       ],
     },
@@ -108,6 +114,8 @@ export const NAV: Record<Role, NavGroup[]> = {
         { href: '/institution/activity', label: 'Activity history', icon: Activity },
         { href: '/institution/lab', label: 'Calibration', icon: FlaskConical },
         { href: '/institution/pilot', label: 'Campus readiness', icon: ShieldAlert },
+        { href: '/equipment', label: 'Equipment service', icon: Settings2 },
+        { href: '/institution/finance', label: 'Finance review', icon: ClipboardList },
         { href: '/institution/reports', label: 'Reports', icon: ChartColumn },
         { href: '/institution/settings', label: 'Booking rules', icon: Settings2 },
       ],
@@ -120,6 +128,15 @@ export const NAV: Record<Role, NavGroup[]> = {
       ],
     },
   ],
+}
+
+for (const groups of Object.values(NAV)) {
+  groups.push({ heading: 'Preferences', items: [
+    ...(groups === NAV.student ? [] : [{ href: '/projects/supervisor', label: 'Faculty supervision', icon: FlaskConical }]),
+    { href: '/security', label: 'Security & privacy', icon: ShieldAlert },
+    { href: '/preferences', label: 'Reading & installation', icon: Settings2 },
+    { href: '/offline', label: 'Offline reader', icon: Bookmark },
+  ] })
 }
 
 export const ROLE_LABEL: Record<Role, string> = {

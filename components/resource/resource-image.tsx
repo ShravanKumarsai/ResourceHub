@@ -1,6 +1,7 @@
 'use client'
 
 import { useState } from 'react'
+import { useLowData } from '@/components/site/data-preference'
 import Image from 'next/image'
 
 const PLACEHOLDER = '/images/resource-placeholder.svg'
@@ -15,6 +16,7 @@ export function ResourceImage({
   priority?: boolean
 }) {
   const [failed, setFailed] = useState<string>()
+  if (useLowData()) return <span className="absolute inset-0 grid place-items-center bg-surface p-3 text-sm text-ink-muted">{alt}</span>
   const url = src && failed !== src ? src : PLACEHOLDER
 
   return (

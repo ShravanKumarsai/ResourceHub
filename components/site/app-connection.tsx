@@ -4,9 +4,9 @@ import { useEffect, useState } from 'react'
 import { usePathname } from 'next/navigation'
 import { WifiOff } from 'lucide-react'
 
-export function AppConnection() {
+export function AppConnection({ hindiNotices }: { hindiNotices?: boolean }) {
   const [offline, setOffline] = useState(false)
-  const hindi = usePathname() === '/hi'
+  const hindi = usePathname() === '/hi' || hindiNotices
 
   useEffect(() => {
     if (process.env.NODE_ENV === 'production' && window.isSecureContext && 'serviceWorker' in navigator) {

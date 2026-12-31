@@ -1,5 +1,6 @@
 'use client'
 
+import { RouteLink as Link } from '@/components/ui/route-link'
 import { CollectionShift } from '@/components/app/collection-desk'
 import { useState, type FormEvent } from 'react'
 import { useRouter } from 'next/navigation'
@@ -77,6 +78,7 @@ export function AssetOperations({id,initial,owner=false}:{id:string;initial:Oper
   const feedback=<p role="status" className="text-sm font-medium text-teal">{busy?'Saving…':message}</p>
   if(!owner) return <section id="training" className="surface-panel space-y-3 p-5 text-sm">
     <h2 className="flex items-center gap-2 text-base font-semibold"><ShieldCheck aria-hidden className="size-5 text-teal"/>Training clearance</h2>
+    <Link className="inline-flex min-h-11 items-center text-link underline" href={'/training?id='+id}>Review safety procedure and assessment</Link>
     {!data.ready ? <p>Approval and collection require verified training. The manager must publish the safety and training requirements first.</p>
       : data.manager ? <p>Managers cannot verify their own training.</p>
       : data.status==='pending' ? <p>Your training review is pending. Return here after the manager verifies your training.</p>
@@ -90,6 +92,8 @@ export function AssetOperations({id,initial,owner=false}:{id:string;initial:Oper
     <div className="mt-5 grid gap-6 text-sm lg:grid-cols-2">
       <section className="space-y-4">
         <h2 className="flex items-center gap-2 font-semibold"><ShieldCheck aria-hidden size={18}/>Asset controls</h2>
+        <Link className="inline-flex min-h-11 items-center text-link underline" href={'/equipment?id='+id}>Equipment service &amp; stock</Link>
+        <Link className="inline-flex min-h-11 items-center text-link underline" href={'/training?id='+id}>Manage safety procedure and practical reviews</Link>
         <form onSubmit={e=>submit(e,'rules')} className="grid gap-3">
           <label>Internal asset tag<Input name="tag" maxLength={80} defaultValue={data.tag??''}/></label>
           <label className="flex items-center gap-2"><input name="review" type="checkbox" disabled={data.mandatory} key={String(data.required)} defaultChecked={data.required}/>Require manager-verified training</label>

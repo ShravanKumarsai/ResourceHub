@@ -1,3 +1,4 @@
+import { OperatorSafety } from './operator-safety'
 import { notFound } from 'next/navigation'
 import { requireAuthenticatedUser } from '@/lib/auth/server'
 import { WorkflowForm } from '@/components/app/workflow-form'
@@ -20,6 +21,7 @@ export default async function Operator(){
   return <main id="main" className="container-page space-y-6 py-10 wrap-anywhere">
     <PageHeader title="University verification" description="Contact the registrar using an independently sourced number. Confirm the applicant’s authority, domain and support contact. Do not rely on the submitted website."/>
     <p role={delivery.delayed||delivery.failures?'alert':'status'} className="rounded-xl border border-line p-4 text-sm">Last seven days · {delivery.failures} failed deliveries · {delivery.delayed} queued over five minutes. Provider acceptance does not confirm arrival.</p>
+    <OperatorSafety/>
     <h2 className="text-xl font-semibold">New universities ({applications.length})</h2>
     {applications.map(a=><SectionCard key={a.id} title={a.name}>
       <p className="mb-4 text-sm">{a.email} · {a.website} · {a.domain}</p>

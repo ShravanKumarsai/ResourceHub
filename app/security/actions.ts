@@ -1,0 +1,33 @@
+'use server'
+
+import { revalidatePath } from 'next/cache'
+import type { Feedback } from '@/components/app/workflow-form'
+import { safetyCenter } from './api'
+
+export async function saveSafety(
+  action: 'revoke' | 'consent' | 'dispute' | 'resolve',
+  target: string,
+  previous: Feedback,
+  form: FormData,
+): Promise<Feedback> {
+  const note = String(form.get('note') ?? '').trim()
+  const id = action === 'dispute' ? String(form.get('application') ?? '') : target
+  const { error } = await safetyCenter(action, { id, note, allowed: form.get('allowed') === 'yes' })
+  if (error?.code === '23505') return { error: 'A dispute is already open for this application.' }
+  if (error) return { error: action === 'revoke'
+    ? 'Session revocation failed. Reload the list or sign out of all other devices.'
+    : 'Check the details and your access, then retry.' }
+  revalidatePath('/security')
+  revalidatePath('/operator')
+  return { message: 'Saved.' }
+}
+
+export async function revokeOthers(previous: Feedback, form: FormData): Promise<Feedback> {
+  const { requireAuthenticatedUser } = await import('@/lib/auth/server')
+  const { supabase } = await requireAuthenticatedUser()
+  if (form.get('confirm') !== 'yes') return { error: 'Confirm signing out all other devices.' }
+  const { error } = await supabase.auth.signOut({ scope: 'others' })
+  if (error) return { error: 'Unable to sign out other devices. Please retry.' }
+  revalidatePath('/security')
+  return { message: 'Signed out other devices.' }
+}
