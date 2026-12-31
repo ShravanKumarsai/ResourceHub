@@ -18,6 +18,9 @@ import {
   ACCESS, type AccessFilter, AVAILABILITY, REQUEST_STATUS, plannedTimes, catalogueQuery, PAGE_SIZE, QUERY_LIMIT, readFilters, type Filters, type SearchPage,
 } from '@/lib/resources/catalogue'
 import { MAX_SHORTLIST } from '@/lib/resources/resource-id'
+import { RouteLink as Link } from '@/components/ui/route-link'
+import { discoveryIntent } from '@/lib/resources/discovery-intent'
+import { indiaDate } from '@/lib/format'
 import { Compare } from './compare'
 import { type Resource } from '@/lib/types'
 
@@ -317,6 +320,23 @@ export function ResourceCatalogue({
     writeQuery(RESET)
     input.current?.focus()
   }
+  const discovery = new URLSearchParams()
+  if (filters.q) discovery.set('q',filters.q)
+  if (filters.date) discovery.set('date',filters.date)
+  if (filters.start) discovery.set('start',filters.start)
+  if (filters.until) discovery.set('until',filters.until)
+  if (filters.minutes!==60) discovery.set('minutes',String(filters.minutes))
+  if (filters.institutions.length===1) discovery.set('city',campusName(filters.institutions[0]))
+  if (filters.access.includes('researchers')) discovery.set('audience','researcher')
+  if (filters.cost==='free') discovery.set('max','0')
+  const destination = basePath==='/student/explore' ? '/student/explore/discovery' : '/discover'
+  const discoveryHref = discovery.size ? destination+'?'+discovery : destination
+  const intent = discoveryIntent(filters.q,indiaDate())
+  const structured = Boolean(intent.day || intent.city || intent.max || intent.minutes || intent.open)
+  function cancelSearch() {
+    if (timer.current !== null) window.clearTimeout(timer.current)
+    timer.current = null
+  }
   const countLabel = `${total} ${total === 1 ? 'resource' : 'resources'}`
   const retryButton = (
     <Button onClick={retry} disabled={pending} variant="outline">
@@ -357,6 +377,11 @@ export function ResourceCatalogue({
                 if (e.nativeEvent.isComposing) return
                 if (e.key === 'Escape') update({ q: '' })
                 if (e.key === 'Enter') {
+                  if (structured) {
+                    cancelSearch()
+                    router.push(discoveryHref)
+                    return
+                  }
                   writeQuery(filters, true)
                   resultsHeader.current?.focus({ preventScroll: true })
                 }
@@ -394,6 +419,9 @@ export function ResourceCatalogue({
           </div>
         </div>
 
+        <Link href={discoveryHref} onClick={cancelSearch} className="inline-flex min-h-11 items-center text-sm font-semibold text-link underline underline-offset-4">
+          {structured ? 'Use dates, price and location in Research discovery →' : 'Find a lab by experiment, sample or precision'}
+        </Link>
         <div ref={resultsHeader} tabIndex={-1} className="mt-4 flex scroll-mt-24 flex-wrap items-center gap-2">
           {resources ? (
             <p role="status" aria-atomic="true" className="text-ink mr-1 text-sm font-semibold tabular-nums">
