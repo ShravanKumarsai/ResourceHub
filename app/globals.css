@@ -296,3 +296,10 @@ html[data-quiet] *, html[data-quiet] *::before, html[data-quiet] *::after {
   transition-duration: 0.01ms !important;
   scroll-behavior: auto !important;
 }
+
+@media (prefers-reduced-motion: no-preference) {
+  html:not([data-quiet]) .metric-value,
+  html:not([data-quiet]) main details[open] > summary + :is(div, form, ul) {
+    animation: workspace-heading 165ms ease-out;
+  }
+}

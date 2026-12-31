@@ -80,18 +80,25 @@ function SidebarNav({ role }: { role: Role }) {
   const pathname = usePathname()
   const { state, isMobile, setOpenMobile } = useSidebar()
   const collapsed = !isMobile && state === 'collapsed'
+  const [folded, setFolded] = useState<Record<string, boolean>>({})
   const allHrefs = NAV[role].flatMap((group) => group.items.map((item) => item.href))
 
   return (
     <nav aria-label="Main" className="flex-1 overflow-y-auto px-1 py-4">
-      {NAV[role].map((group) => (
+      {NAV[role].map((group) => {
+        const current = group.items.some(item => isActive(pathname, item.href, allHrefs))
+        const open = collapsed || !(folded[group.heading] ?? (group.heading === 'Preferences' && !current))
+        return (
         <div key={group.heading} className="mb-5 last:mb-0">
           {!collapsed && (
-            <p className="text-white/65 mb-2 px-3 text-[11px] font-semibold tracking-[0.11em] uppercase">
+            <button type="button" aria-expanded={open}
+              onClick={() => setFolded(values => ({...values, [group.heading]: open}))}
+              className="flex w-full min-h-10 items-center justify-between rounded-lg px-3 text-[11px] font-semibold tracking-[0.11em] text-white/75 uppercase hover:bg-white/5 hover:text-white focus-visible:outline-white">
               {group.heading}
-            </p>
+              <ChevronRight aria-hidden className={cn('size-4 motion-safe:transition-transform motion-safe:duration-150',open && 'rotate-90')} />
+            </button>
           )}
-          <ul className="space-y-1.5">
+          <ul hidden={!open} className="space-y-1.5">
             {group.items.map((item) => {
               const active = isActive(pathname, item.href, allHrefs)
               return (
@@ -119,7 +126,7 @@ function SidebarNav({ role }: { role: Role }) {
             })}
           </ul>
         </div>
-      ))}
+      )})}
     </nav>
   )
 }
