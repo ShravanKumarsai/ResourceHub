@@ -35,7 +35,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
     <html lang="en" data-quiet={prefs.quiet || prefs.data || undefined} data-large-text={prefs.large || undefined} data-data-saver={prefs.data || undefined} data-scroll-behavior="smooth" className={`${GeistSans.variable} ${GeistMono.variable} bg-white`}>
       <body className="min-h-dvh font-sans antialiased">
         <TooltipProvider>
-          <AppConnection hindiNotices={prefs.hindi} />
+          <AppConnection hindiNotices={prefs.hindi} tamilNotices={prefs.tamil} />
           <GlobalCommands />
           <VitalObserver />
           <DataPreference value={prefs.data}>{children}</DataPreference>

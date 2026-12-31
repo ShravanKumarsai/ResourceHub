@@ -1,7 +1,7 @@
 import { test, expect } from '@playwright/test'
 import AxeBuilder from '@axe-core/playwright'
 
-for (const path of ['/', '/login', '/register', '/explore', '/hi', '/lite']) {
+for (const path of ['/', '/login', '/register', '/explore', '/hi', '/ta', '/lite']) {
   test('Mobile layout and accessibility on ' + path, async ({page}) => {
     const response = await page.goto(path)
     expect(response?.ok()).toBeTruthy()
