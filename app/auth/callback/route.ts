@@ -36,7 +36,21 @@ export async function GET(request: NextRequest) {
     )
     if (error || !data.user) return redirectTo('/login?auth_error=1')
     if (recovery) return redirectTo('/reset-password')
-    if (data.user.app_metadata.provider?.startsWith?.('sso:') || data.session?.provider_token || ['google', 'azure'].includes(data.user.app_metadata.provider ?? '')) {
+    const provider = data.user.app_metadata.provider
+    const sso = typeof provider === 'string' && provider.startsWith('sso:')
+    if (sso) {
+      // Check Supabase's verified identity again after the PKCE exchange.
+      // Neither the original typed domain nor a user-editable claim is trusted.
+      const domain = data.user.email?.toLowerCase().split('@').at(-1)
+      const verified = process.env.NEXT_PUBLIC_CAMPUS_SSO === 'true' && domain && data.user.email_confirmed_at
+        ? await supabase.rpc('campus_sso', { p_domain: domain, p_provider: provider })
+        : null
+      if (verified?.error || verified?.data !== true) {
+        await supabase.auth.signOut({ scope: 'local' })
+        return redirectTo('/login?auth_error=1')
+      }
+    }
+    if (sso || data.session?.provider_token || ['google', 'azure'].includes(data.user.app_metadata.provider ?? '')) {
       const resource = request.cookies.get('rh_oauth_resource')?.value
       const draft = accessIntent(Object.fromEntries(new URLSearchParams(request.cookies.get('rh_oauth_access')?.value)))
       const response = redirectTo(draft ? accessHref('/access', draft) : withResource('/auth/workspace', resource))

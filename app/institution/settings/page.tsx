@@ -1,3 +1,4 @@
+import Link from 'next/link'
 import { CampusAccess } from '@/components/institution/campus-access'
 import { BookingHours } from '@/components/institution/booking-hours'
 import { requireInstitutionAdmin } from '@/lib/auth/institution-admin'
@@ -16,6 +17,7 @@ export default async function InstitutionSettingsPage() {
   return (
     <div className="space-y-6">
       <CampusAccess campus={institution} />
+      <Link href="/institution/semester" className="inline-flex min-h-11 items-center font-medium text-link underline">University sign-in and semester access</Link>
       <InstitutionAccountabilitySettings initialSettings={settings} />
       <BookingHours initial={hours.data?.[0] ?? null} institution={institution.id} />
     </div>
