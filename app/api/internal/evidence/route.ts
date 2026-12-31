@@ -1,3 +1,4 @@
+import { recordSignal } from '@/lib/notifications/ops-signal'
 import { verifyScanner } from '@/lib/notifications/scan-identity'
 import { createAdminClient } from '@/lib/notifications/admin-client'
 
@@ -13,9 +14,13 @@ export async function POST(request: Request) {
   const size = Number(request.headers.get('content-length'))
   if (!Number.isInteger(size) || size <= 0 || size > 1024) return reject(413)
   const input = await request.json().catch(() => null)
-  if (!['pending', 'download', 'verdict'].includes(input?.action)) return reject(400)
+  if (!['pending', 'download', 'verdict', 'complete'].includes(input?.action)) return reject(400)
 
   try {
+    if (input.action === 'complete') {
+      if (!await recordSignal('scanner_complete')) return reject(503)
+      return Response.json({ recorded: true }, { headers })
+    }
     const admin = createAdminClient()
     const queue = await admin.rpc('scan_evidence', { p_action: 'pending', p_data: {} })
     if (queue.error || !Array.isArray(queue.data)) return reject(503)

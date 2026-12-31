@@ -1,3 +1,4 @@
+import { recordSignal } from '@/lib/notifications/ops-signal'
 import { jsonResponse } from '@/lib/notifications/api'
 import { createAdminClient } from '@/lib/notifications/admin-client'
 import {
@@ -41,6 +42,7 @@ async function runCron(request: Request) {
     return jsonResponse({ error: 'notification_scheduler_not_configured' }, 503)
   }
 
+  let outcome: 'worker_failed' | 'worker_partial' | 'worker_complete' = 'worker_failed'
   try {
     const admin = createAdminClient()
     const { error: expiryError } = await admin.rpc('process_waiting_list_expiry')
@@ -65,6 +67,7 @@ async function runCron(request: Request) {
     }
 
     if (channels.length === 0) {
+      outcome = reminderError ? 'worker_partial' : 'worker_complete'
       return jsonResponse({
         claimed: 0,
         sent: 0,
@@ -112,6 +115,7 @@ async function runCron(request: Request) {
       },
     })
 
+    outcome = reminderError || summary.finishErrors || summary.retrying ? 'worker_partial' : 'worker_complete'
     return jsonResponse({
       ...summary,
       lateFlagsCreated,
@@ -121,6 +125,8 @@ async function runCron(request: Request) {
   } catch {
     console.error('Notification delivery worker failed.')
     return jsonResponse({ error: 'notification_delivery_unavailable' }, 503)
+  } finally {
+    if (!await recordSignal(outcome)) console.error('Notification worker status unavailable.')
   }
 }
 
