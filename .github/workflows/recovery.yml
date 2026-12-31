@@ -27,6 +27,8 @@ jobs:
       - uses: supabase/setup-cli@v1
         with:
           version: 3.8.0
+      - name: Use dedicated ports for the isolated restore
+        run: sed -i -E 's/^(port|shadow_port) = 5432([0-9])$/\1 = 2542\2/' supabase/config.toml
       - run: supabase start -x studio,imgproxy,edge-runtime,logflare,vector,realtime,supavisor
       - run: node scripts/recovery-drill.mjs
       - if: always()

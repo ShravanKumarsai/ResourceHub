@@ -1,201 +1,251 @@
--- One authenticated transaction submits the entire selection. Resource approvals
--- still follow the ordinary, independent booking and handover workflows.
-create table resourcehub_private.session_plans (
+-- Saved searches and experiment kits are personal. No schema access is
+-- granted to clients. The authenticated RPC below derives the caller.
+create table resourcehub_private.planner_saved (
   id uuid primary key default gen_random_uuid(),
   person uuid not null references auth.users on delete cascade,
-  campus uuid not null references public.institutions on delete cascade,
-  label text not null check (char_length(label) between 1 and 60),
-  resources uuid[] not null check (cardinality(resources) between 1 and 4),
-  watch jsonb,
+  label text not null check (length(label) between 1 and 70),
+  equipment uuid[] not null check (cardinality(equipment) between 1 and 4),
+  filters jsonb,
+  until_day date,
   checked_at timestamptz,
-  sent_at timestamptz,
-  created_at timestamptz not null default now(),
-  unique(person, label)
+  unique(person,label)
 );
-create index session_watch_queue on resourcehub_private.session_plans(checked_at nulls first, id)
-  where watch is not null and sent_at is null;
-create table resourcehub_private.plan_receipts (
-  person uuid not null references auth.users on delete cascade,
-  request_id uuid not null,
-  details jsonb not null,
-  receipts uuid[] not null,
-  primary key(person, request_id)
+create index planner_due on resourcehub_private.planner_saved(checked_at nulls first,id) where until_day is not null;
+create table resourcehub_private.planner_receipts (
+  person uuid references auth.users on delete cascade,
+  token uuid,
+  fingerprint bytea not null,
+  tickets jsonb not null,
+  primary key(person,token)
 );
-alter table resourcehub_private.plan_receipts enable row level security;
-alter table resourcehub_private.session_plans enable row level security;
-revoke all on resourcehub_private.plan_receipts, resourcehub_private.session_plans from public, anon, authenticated, service_role;
+alter table resourcehub_private.planner_saved enable row level security;
+alter table resourcehub_private.planner_receipts enable row level security;
+revoke all on resourcehub_private.planner_saved,resourcehub_private.planner_receipts from public,anon,authenticated,service_role;
 
-create function resourcehub_private.plan_openings(person uuid, selected uuid[], prefs jsonb, maximum integer)
-returns jsonb language plpgsql stable set search_path='' as $$
-declare
-  d date := (prefs->>'day')::date;
-  earliest time := (prefs->>'from')::time;
-  latest time := (prefs->>'until')::time;
-  minutes integer := (prefs->>'duration')::int;
-  gap integer := (prefs->>'travel')::int;
-  first_at timestamptz;
-  last_at timestamptz;
-  output jsonb;
+create function resourcehub_private.drop_planner_kit() returns trigger
+language plpgsql security definer set search_path='' as $$
 begin
-  if d is null or not isfinite(d) or d < (now() at time zone 'Asia/Kolkata')::date or
-     d > (now() at time zone 'Asia/Kolkata')::date + 365 or
-     earliest is null or latest is null or latest <= earliest or
-     extract(second from earliest) <> 0 or extract(minute from earliest)::integer % 15 <> 0 or
-     minutes is null or minutes not between 15 and 720 or minutes % 15 <> 0 or
-     gap is null or gap not between 0 and 240 then
-    raise exception 'Invalid session window.' using errcode='22023';
-  end if;
-  first_at := (d+earliest) at time zone 'Asia/Kolkata';
-  last_at := ((d+latest) at time zone 'Asia/Kolkata') - make_interval(mins=>minutes);
-  if first_at>last_at then raise exception 'Window too short.' using errcode='22023'; end if;
-  with slots as (
-    select t as a,t+make_interval(mins=>minutes) as b
-    from generate_series(first_at,last_at,interval '15 min') t
-    where t>statement_timestamp()
-  ), available as (
-    select slots.a,slots.b, jsonb_agg(jsonb_build_object(
-      'resource',r.id,'rate',q.value->'hourly_rate','kind',q.value->>'kind',
-      'project',case when q.value->>'kind'<>'student' then app.details->>'project' end,
-      'approval',r.approval_mode) order by r.id) as prices
-    from slots cross join public.resources r
-    join public.institutions i on i.id=r.institution_id and i.is_active
-    join public.institution_memberships m on m.institution_id=r.institution_id and m.user_id=person and m.status='active'
-    join public.institution_membership_roles mr on mr.membership_id=m.id and mr.role='student'
-    cross join lateral (select resourcehub_private.access_quote(r,person,slots.a,slots.b) as value) q
-    left join resourcehub_private.access_applications app on app.id=(q.value->>'application_id')::uuid and app.user_id=person
-    where r.id=any(selected) and r.listed and r.archived_at is null and not r.under_repair
-      and r.availability<>'unavailable' and r.max_duration_hours*60>=minutes
-      and (q.value->>'allowed')::boolean
-      and resourcehub_private.in_booking_hours(r.institution_id,slots.a,slots.b)
-      and resourcehub_private.has_clearance(r,m.id,person,slots.b)
-      and not resourcehub_private.in_maintenance(r.id,slots.a,slots.b)
-      and not resourcehub_private.held_slot(r.id,slots.a,slots.b,person)
-      and not exists(select from public.bookings x where x.resource_id=r.id and x.status in ('approved','in_use')
-        and x.starts_at<slots.b and x.ends_at>slots.a)
-      and not exists(select from public.bookings x where x.requester_user_id=person
-        and x.status in ('pending','approved','in_use') and x.disrupted_at is null
-        and x.starts_at<slots.b+make_interval(mins=>gap) and x.ends_at>slots.a-make_interval(mins=>gap))
-    group by slots.a,slots.b having count(*)=cardinality(selected)
-    order by slots.a limit maximum
-  )
-  select coalesce(jsonb_agg(jsonb_build_object('starts',a,'ends',b,'quotes',prices) order by a),'[]'::jsonb)
-    into output from available;
-  return output;
+  delete from resourcehub_private.planner_saved where old.id=any(equipment);
+  return old;
 end $$;
-revoke all on function resourcehub_private.plan_openings(uuid,uuid[],jsonb,integer) from public, anon, authenticated, service_role;
+revoke all on function resourcehub_private.drop_planner_kit() from public,anon,authenticated,service_role;
+create trigger remove_retired_kit after delete on public.resources
+  for each row execute function resourcehub_private.drop_planner_kit();
+
+-- Private so the scheduled worker can evaluate a saved request as its
+-- original borrower without impersonating a user or changing JWT claims.
+create function resourcehub_private.planner_days(person_id uuid,ids uuid[],filters jsonb)
+returns table(day date,terms jsonb,times jsonb) language plpgsql stable set search_path='' as $$
+declare
+  today date:=(now() at time zone 'Asia/Kolkata')::date;
+  first_day date:=greatest(today,(filters->>'from')::date);
+  last_day date:=(filters->>'until')::date;
+  earliest time:=(filters->>'after')::time;
+  latest time:=(filters->>'before')::time;
+  duration int:=(filters->>'minutes')::int;
+  travel int:=(filters->>'travel')::int;
+  campus uuid;
+  member_id uuid;
+  cfg resourcehub_private.institution_accountability_settings;
+  limits resourcehub_private.institution_reservation_limits;
+  midnight timestamptz;
+  step interval;
+begin
+  if (filters->>'from') is null or last_day is null or last_day-first_day not between 0 and 30
+     or last_day>today+3650 or duration is null or duration not between 15 and 1440 or duration%15<>0
+     or travel is null or travel not between 0 and 480 or earliest is null or latest is null
+     or latest-earliest<make_interval(mins=>duration)
+    then raise exception 'Check dates, hours and duration.' using errcode='22023'; end if;
+  select r.institution_id,m.id into campus,member_id
+  from public.resources r join public.institutions i on i.id=r.institution_id and i.is_active
+    join public.institution_memberships m on m.institution_id=i.id and m.user_id=person_id and m.status='active'
+  where r.id=ids[1] and exists(select from public.institution_membership_roles g
+    where g.membership_id=m.id and g.role in ('student','visitor'));
+  if campus is null then return; end if;
+  select * into cfg from resourcehub_private.institution_accountability_settings where institution_id=campus;
+  select * into limits from resourcehub_private.institution_reservation_limits where institution_id=campus;
+  step:=make_interval(mins=>coalesce(cfg.step_minutes,30));
+  if duration%coalesce(cfg.step_minutes,30)<>0 or cardinality(ids)+(select count(distinct case when b.status='pending'
+      then coalesce(b.replaces_booking_id,b.id) else b.id end) from public.bookings b
+    where b.requester_user_id=person_id and b.institution_id=campus and b.status in ('pending','approved','in_use')
+      and (b.status='in_use' or b.ends_at>now() or b.disrupted_at is not null))>coalesce(limits.max_active_reservations_per_user,3)
+    then return; end if;
+  for day in select first_day+n from generate_series(0,last_day-first_day) n loop
+    midnight:=day::timestamp at time zone 'Asia/Kolkata';
+    -- Access and rate windows are calendar dates. Evaluate once per day.
+    with quoted as materialized (
+      select r.id,r.name,r.approval_mode,resourcehub_private.access_quote(r,person_id,midnight,midnight+interval '1 hour') q
+      from public.resources r where r.id=any(ids) and r.institution_id=campus and r.listed and r.archived_at is null
+        and r.availability<>'unavailable' and not r.under_repair and duration<=r.max_duration_hours*60
+    )
+    select jsonb_agg(jsonb_build_object('id',x.id,'name',x.name,'approval',x.approval_mode,
+      'expected',jsonb_build_object('kind',x.q->'kind','hourly_rate',x.q->'hourly_rate',
+        'project',case when x.q->>'kind'<>'student' then (select a.details->>'project' from resourcehub_private.access_applications a where a.id=(x.q->>'application_id')::uuid and a.user_id=person_id) end)) order by x.id)
+      into terms from quoted x where (x.q->>'allowed')::boolean;
+    continue when coalesce(jsonb_array_length(terms),0)<>cardinality(ids);
+    with candidates as (
+      select tick a,tick+make_interval(mins=>duration) z
+      from generate_series(midnight+make_interval(hours=>coalesce(cfg.opening_hour,8)),
+        midnight+make_interval(hours=>coalesce(cfg.closing_hour,20),mins=>-duration),step) tick
+    )
+    select jsonb_agg(to_char(a at time zone 'Asia/Kolkata','HH24:MI') order by a) into times
+    from candidates where a>now() and resourcehub_private.in_booking_hours(campus,a,z) and a>=midnight+(earliest-time '00:00') and z<=midnight+(latest-time '00:00')
+      and not exists(select from public.bookings b where b.requester_user_id=person_id and b.institution_id<>campus
+        and b.status in ('pending','approved','in_use') and b.starts_at<z+make_interval(mins=>travel)
+        and b.ends_at>a-make_interval(mins=>travel))
+      and cardinality(ids)+(select count(distinct b.resource_id) from public.bookings b
+        where b.requester_user_id=person_id and b.institution_id=campus and b.status in ('pending','approved','in_use')
+          and b.starts_at<z and b.ends_at>a)<=coalesce(limits.max_concurrent_resources_per_user,2)
+      and not exists(select from public.bookings b where b.resource_id=any(ids)
+        and b.status in ('pending','approved','in_use') and b.starts_at<z and b.ends_at>a)
+      and not exists(select from public.resources r where r.id=any(ids)
+        and (resourcehub_private.in_maintenance(r.id,a,z) or resourcehub_private.held_slot(r.id,a,z,person_id)
+          or not resourcehub_private.has_clearance(r,member_id,person_id,z)));
+    if times is not null then return next; end if;
+  end loop;
+end $$;
+revoke all on function resourcehub_private.planner_days(uuid,uuid[],jsonb) from public,anon,authenticated,service_role;
 
 create function resourcehub_private.session_planner(p_action text,p_data jsonb)
 returns jsonb language plpgsql security definer set search_path='' as $$
 declare
-  actor uuid := auth.uid();
-  ids uuid[] := array(select v::uuid from jsonb_array_elements_text(p_data->'resources') v order by v::uuid);
-  campus_id uuid;
-  plan_name text := btrim(p_data->>'label');
-  wanted jsonb := p_data->'window';
-  options jsonb;
-  chosen jsonb;
+  actor uuid:=auth.uid();
+  today date:=(now() at time zone 'Asia/Kolkata')::date;
+  ids uuid[];
+  filters jsonb:=p_data->'filters';
+  label_text text:=btrim(p_data->>'label');
   item jsonb;
-  request_key uuid := (p_data->>'key')::uuid;
-  prior resourcehub_private.plan_receipts;
-  submitted uuid[] := '{}';
-  receipt jsonb;
+  ticket uuid;
+  current_terms jsonb;
+  token_id uuid;
+  receipt resourcehub_private.planner_receipts;
+  start_time timestamptz;
+  selected_date date;
+  result jsonb:='[]';
 begin
-  if actor is null then raise exception 'Sign in required.' using errcode='42501'; end if;
-  if p_action='mine' then
-    return jsonb_build_object('equipment',coalesce((
-      select jsonb_agg(jsonb_build_object('id',r.id,'campus',i.id,'university',i.name,'name',r.name,
-        'location',r.location,'repair',r.under_repair) order by i.name,r.name,r.id)
-      from public.resources r join public.institutions i on i.id=r.institution_id
-      where i.is_active and r.listed and r.archived_at is null
-        and resourcehub_private.has_active_resource_role(i.id,'student')
-    ),'[]'::jsonb),'plans',coalesce((
-      select jsonb_agg(jsonb_build_object('id',p.id,'resources',p.resources,'label',p.label,
-        'watch',p.watch,'sent',p.sent_at) order by p.created_at desc)
-      from resourcehub_private.session_plans p where p.person=actor
-    ),'[]'::jsonb));
+  if actor is null or resourcehub_private.staff_assured(false) is not true
+     or jsonb_typeof(p_data) is distinct from 'object' or octet_length(p_data::text)>16000 then
+    raise exception 'Planner unavailable.' using errcode='42501'; end if;
+  if p_action='options' then
+    return jsonb_build_object('today',today,'resources',coalesce((select jsonb_agg(jsonb_build_object(
+      'id',r.id,'name',r.name,'location',r.location,'campus',i.id,'university',i.name,'step',coalesce(cfg.step_minutes,30),
+      'limit',least(4,coalesce(l.max_concurrent_resources_per_user,2),coalesce(l.max_active_reservations_per_user,3)))
+      order by i.name,r.name,r.id)
+      from public.resources r join public.institutions i on i.id=r.institution_id and i.is_active
+        left join resourcehub_private.institution_accountability_settings cfg on cfg.institution_id=i.id
+        left join resourcehub_private.institution_reservation_limits l on l.institution_id=i.id
+      where r.listed and r.archived_at is null and resourcehub_private.has_active_resource_role(i.id,'student')
+        and (resourcehub_private.access_quote(r,actor,null,null)->>'allowed')::boolean),'[]'),
+      'saved',coalesce((select jsonb_agg(jsonb_build_object('id',s.id,'label',s.label,'ids',s.equipment,'filters',s.filters)
+        order by s.label) from resourcehub_private.planner_saved s where s.person=actor
+        and (s.until_day is null or s.until_day>=today)),'[]'));
   elsif p_action='remove' then
-    delete from resourcehub_private.session_plans where person=actor and id=(p_data->>'id')::uuid;
+    delete from resourcehub_private.planner_saved where person=actor and id=(p_data->>'id')::uuid;
+    if not found then raise exception 'Saved plan unavailable.' using errcode='42501'; end if;
     return 'true';
   end if;
-  if cardinality(ids) not between 1 and 4 or (select count(distinct v) from unnest(ids) v)<>cardinality(ids)
-    then raise exception 'Select one to four resources.' using errcode='22023'; end if;
-  if p_action in ('submit','save','watch') then
-    perform pg_advisory_xact_lock(hashtextextended('planner:'||actor::text,0));
-  end if;
-  if p_action='submit' then
-    if request_key is null then raise exception 'Request ID required.' using errcode='22023'; end if;
-    select * into prior from resourcehub_private.plan_receipts where person=actor and request_id=request_key;
+  ids:=array(select id::uuid from jsonb_array_elements_text(p_data->'ids') id order by id::uuid);
+  if cardinality(ids) not between 1 and 4 or cardinality(ids)<>(select count(distinct x) from unnest(ids) x)
+    then raise exception 'Choose distinct resources.' using errcode='22023'; end if;
+  if p_action in ('reserve','save','watch') then perform pg_advisory_xact_lock(hashtextextended(actor::text,0)); end if;
+  if p_action='reserve' then
+    token_id:=(p_data->>'token')::uuid;
+    if token_id is null then raise exception 'Missing request key.'; end if;
+    select * into receipt from resourcehub_private.planner_receipts where person=actor and token=token_id;
     if found then
-      if prior.details<>p_data then raise exception 'Request ID reused.' using errcode='22023'; end if;
-      return to_jsonb(prior.receipts);
+      if receipt.fingerprint<>sha256(convert_to(p_data::text,'UTF8')) then raise exception 'Request changed.'; end if;
+      return receipt.tickets;
     end if;
-    perform id from public.resources where id=any(ids) order by id for update;
   end if;
-  select r.institution_id into campus_id from public.resources r
-    where r.id=any(ids) and r.listed and r.archived_at is null
-    group by r.institution_id having count(*)=cardinality(ids);
-  if campus_id is null or not resourcehub_private.has_active_resource_role(campus_id,'student') then
-    raise exception 'Choose resources from one active campus.' using errcode='42501';
+  if cardinality(ids)<>(select count(*) from public.resources r join public.institutions i on i.id=r.institution_id and i.is_active
+      where r.id=any(ids) and r.listed and r.archived_at is null
+      and r.institution_id=(select institution_id from public.resources where id=ids[1])
+      and resourcehub_private.has_active_resource_role(i.id,'student')
+      and (resourcehub_private.access_quote(r,actor,null,null)->>'allowed')::boolean)
+    then raise exception 'Choose accessible resources on one campus.' using errcode='42501'; end if;
+  if p_action='search' then
+    return coalesce((select jsonb_agg(to_jsonb(x) order by x.day) from resourcehub_private.planner_days(actor,ids,filters) x),'[]');
+  elsif p_action in ('save','watch') then
+    if label_text is null or length(label_text) not between 1 and 70 then raise exception 'Enter a plan name.'; end if;
+    delete from resourcehub_private.planner_saved where person=actor and until_day<today;
+    if (select count(*) from resourcehub_private.planner_saved where person=actor)>=20 then raise exception 'Remove a saved plan first.'; end if;
+    if p_action='watch' then
+      if (filters->>'from')::date is null or (filters->>'from')::date<today then raise exception 'Choose a future date.'; end if;
+      if exists(select from resourcehub_private.planner_days(actor,ids,filters)) then
+        raise exception 'A time is available. Search again.'; end if;
+    end if;
+    insert into resourcehub_private.planner_saved(person,label,equipment,filters,until_day)
+      values(actor,label_text,ids,case when p_action='watch' then filters end,case when p_action='watch' then (filters->>'until')::date end)
+      returning id into ticket;
+    return to_jsonb(ticket);
+  elsif p_action='reserve' then
+    selected_date:=(p_data->>'day')::date;
+    if (selected_date between (filters->>'from')::date and (filters->>'until')::date) is not true
+      then raise exception 'Plan changed. Search again.'; end if;
+    -- Same actor and resource lock order as standard reservations. Recheck
+    -- the complete intersection and displayed terms before writing anything.
+    for ticket in select r.id from public.resources r where r.id=any(ids) order by r.id for share loop
+      perform pg_advisory_xact_lock(hashtextextended('resource-booking:'||ticket::text,0));
+    end loop;
+    select x.terms into current_terms from resourcehub_private.planner_days(actor,ids,filters||
+      jsonb_build_object('from',selected_date,'until',selected_date)) x
+      where x.day=selected_date and x.times ? (p_data->>'time');
+    if current_terms is null or current_terms is distinct from p_data->'terms' then
+      raise exception 'Plan changed. Search again.'; end if;
+    start_time:=(selected_date+(p_data->>'time')::time) at time zone 'Asia/Kolkata';
+    for item in select * from jsonb_array_elements(current_terms) loop
+      ticket:=(resourcehub_private.booking_pilot('book',jsonb_build_object(
+        'resource',item->>'id','starts',start_time,'ends',start_time+make_interval(mins=>(filters->>'minutes')::int),
+        'purpose',p_data->>'purpose','keys',jsonb_build_array(gen_random_uuid()),'expected',jsonb_build_array(item->'expected')
+      ))#>>'{}')::uuid;
+      result:=result||jsonb_build_array(jsonb_build_object('id',ticket,'status',(select status from public.bookings where id=ticket)));
+    end loop;
+    insert into resourcehub_private.planner_receipts values(actor,token_id,sha256(convert_to(p_data::text,'UTF8')),result);
+    return result;
   end if;
-  if p_action in ('submit','find','watch') then
-    options:=resourcehub_private.plan_openings(actor,ids,wanted,96);
-    if p_action='find' then return options; end if;
-  end if;
-  if p_action in ('save','watch') then
-    if plan_name is null or length(plan_name) not between 1 and 60 or
-       (select count(*) from resourcehub_private.session_plans where person=actor)>=25
-      then raise exception 'Check the name and limit of 25 saved plans.' using errcode='22023'; end if;
-    if p_action='watch' and (options<>'[]'::jsonb or
-      (((wanted->>'day')::date+(wanted->>'until')::time) at time zone 'Asia/Kolkata')<=now())
-      then raise exception 'Search again before saving this alert.' using errcode='22023'; end if;
-    insert into resourcehub_private.session_plans(person,campus,label,resources,watch)
-      values(actor,campus_id,plan_name,ids,case when p_action='watch' then wanted end);
-    return 'true';
-  end if;
-  if p_action is distinct from 'submit' or octet_length(p_data::text)>8192 or
-    coalesce(length(trim(p_data->>'purpose')),0) not between 15 and 5000
-    then raise exception 'Invalid session details.' using errcode='22023'; end if;
-  select v into chosen from jsonb_array_elements(options) v
-    where (v->>'starts')::timestamptz=(p_data->'slot'->>'starts')::timestamptz and v->'quotes'=p_data->'slot'->'quotes';
-  if chosen is null then raise exception 'Opening or price changed.' using errcode='P0001'; end if;
-  for item in select value from jsonb_array_elements(chosen->'quotes') loop
-    receipt := resourcehub_private.booking_pilot('book',jsonb_build_object(
-      'resource',item->>'resource','starts',chosen->>'starts','ends',chosen->>'ends',
-      'purpose',btrim(p_data->>'purpose'),'keys',jsonb_build_array(gen_random_uuid()),
-      'expected',jsonb_build_array(jsonb_build_object('hourly_rate',item->'rate','kind',item->'kind','project',item->'project'))));
-    submitted:=array_append(submitted,(receipt#>>'{}')::uuid);
-  end loop;
-  insert into resourcehub_private.plan_receipts values(actor,request_key,p_data,submitted);
-  return to_jsonb(submitted);
+  raise exception 'Unknown planner action.' using errcode='22023';
 end $$;
 create function public.session_planner(p_action text,p_data jsonb)
 returns jsonb language sql security invoker set search_path=''
 begin atomic select resourcehub_private.session_planner(p_action,p_data); end;
-revoke all on function resourcehub_private.session_planner(text,jsonb),public.session_planner(text,jsonb) from public,anon,authenticated,service_role;
-grant execute on function resourcehub_private.session_planner(text,jsonb),public.session_planner(text,jsonb) to authenticated;
+revoke all on function public.session_planner(text,jsonb),resourcehub_private.session_planner(text,jsonb)
+  from public,anon,authenticated,service_role;
+grant execute on function public.session_planner(text,jsonb),resourcehub_private.session_planner(text,jsonb) to authenticated;
 
--- Check a rotating, bounded set on each existing reminder tick.
-create function resourcehub_private.plan_alerts() returns integer language plpgsql security definer set search_path='' as $$
-declare entry resourcehub_private.session_plans; total integer:=0; times jsonb;
+-- Round-robin bounded work. No reservation is held when sending an alert.
+create function resourcehub_private.notify_planner_matches()
+returns integer language plpgsql set search_path='' as $$
+declare
+  plan resourcehub_private.planner_saved;
+  match_day date;
+  match_time text;
+  sent int:=0;
+  today date:=(now() at time zone 'Asia/Kolkata')::date;
 begin
-  for entry in select * from resourcehub_private.session_plans
-    where watch is not null and sent_at is null and (watch->>'day')::date>=(now() at time zone 'Asia/Kolkata')::date
+  delete from resourcehub_private.planner_saved where until_day<today;
+  for plan in select * from resourcehub_private.planner_saved where until_day>=today
     order by checked_at nulls first,id limit 12 for update skip locked loop
-    update resourcehub_private.session_plans set checked_at=now() where id=entry.id;
-    times:=resourcehub_private.plan_openings(entry.person,entry.resources,entry.watch,1);
-    if jsonb_array_length(times)>0 then
+    select x.day,x.times->>0 into match_day,match_time
+      from resourcehub_private.planner_days(plan.person,plan.equipment,plan.filters) x limit 1;
+    if found then
       insert into public.notifications(recipient_id,institution_id,title,body,details,dedupe_key)
-        values(entry.person,entry.campus,'Session opening found',
-          'Check your saved plan for '||(entry.watch->>'day')||' in Session planner. Availability can change.',
-          jsonb_build_object('type','session_plan','url','/student/planner'),'plan-'||entry.id::text)
-        on conflict do nothing;
-      update resourcehub_private.session_plans set sent_at=now() where id=entry.id;
-      total:=total+1;
+        select plan.person,r.institution_id,'A session opened',
+          format('%s · %s at %s IST. Check the planner before booking.',plan.label,match_day,match_time),
+          jsonb_build_object('type','planner_match','url','/student/planner'),'planner:'||plan.id::text
+        from public.resources r where r.id=plan.equipment[1] on conflict do nothing;
+      update resourcehub_private.planner_saved set until_day=null,filters=null where id=plan.id;
+      sent:=sent+1;
+    else
+      update resourcehub_private.planner_saved set checked_at=now() where id=plan.id;
     end if;
   end loop;
-  return total;
+  return sent;
 end $$;
-revoke all on function resourcehub_private.plan_alerts() from public,anon,authenticated,service_role;
-grant execute on function resourcehub_private.plan_alerts() to service_role;
-create or replace function public.case_expiry_reminders() returns integer language sql security invoker set search_path=''
-begin atomic select resourcehub_private.case_expiry_reminders()+resourcehub_private.plan_alerts(); end;
+revoke all on function resourcehub_private.notify_planner_matches() from public,anon,authenticated,service_role;
+do $$
+declare src text:=pg_get_functiondef('public.queue_scheduled_booking_notifications()'::regprocedure);
+begin
+  if strpos(src,'resourcehub_private.notify_access_review()')=0 then raise exception 'Review scheduler definition.'; end if;
+  execute replace(src,'resourcehub_private.notify_access_review()',
+    'resourcehub_private.notify_access_review() + resourcehub_private.notify_planner_matches()');
+end $$;

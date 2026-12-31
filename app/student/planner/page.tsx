@@ -1,14 +1,24 @@
+import type { Metadata } from 'next'
 import { requireWorkspaceRole } from '@/lib/auth/workspace'
-import { indiaDate } from '@/lib/format'
 import { PageHeader } from '@/components/page-header'
-import { Planner, type Inventory } from './planner'
+import { SessionPlanner, type Options } from './session-planner'
 
-export default async function SessionPlanner() {
+export const metadata: Metadata = { title: 'Session planner' }
+
+export default async function Page() {
   const { supabase } = await requireWorkspaceRole('student')
-  const { data, error } = await supabase.rpc('session_planner', { p_action: 'mine', p_data: {} })
-  return <div className="grid min-w-0 gap-5">
-    <PageHeader title="Session planner" description="Find a shared opening for up to four instruments at one university. All times are IST." />
-    {error || !data ? <p role="alert">Planning is unavailable. Reload this page to try again.</p> :
-      <Planner initial={data as unknown as Inventory} today={indiaDate(new Date().toISOString())} />}
-  </div>
+  const { data, error } = await supabase.rpc('session_planner', { p_action: 'options', p_data: {} })
+  return (
+    <div className="mx-auto max-w-4xl space-y-6">
+      <PageHeader
+        title="Session planner"
+        description="Find a time for one item or a whole experiment. All times are in IST."
+      />
+      {error || !data ? (
+        <p role="alert">Could not load the planner. Refresh to try again.</p>
+      ) : (
+        <SessionPlanner initial={data as Options} />
+      )}
+    </div>
+  )
 }

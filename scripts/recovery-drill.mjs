@@ -6,7 +6,7 @@ import { randomBytes, randomUUID, createHash } from 'node:crypto'
 import { createClient } from '@supabase/supabase-js'
 
 const started = performance.now()
-const api = 'http://127.0.0.1:54321'
+const api = 'http://127.0.0.1:25421'
 const container = 'supabase_db_ResourceHub-improved'
 const token = randomUUID().replaceAll('-', '')
 const schema = 'drill_' + token
@@ -36,7 +36,7 @@ if (process.env.GITHUB_ACTIONS !== 'true' || process.env.DOCKER_HOST || process.
 
 const local = JSON.parse(run('supabase', ['status', '-o', 'json']).toString())
 if (local.API_URL !== api || !local.SERVICE_ROLE_KEY || !local.ANON_KEY ||
-    !local.DB_URL || new URL(local.DB_URL).host !== '127.0.0.1:54322') {
+    !local.DB_URL || new URL(local.DB_URL).host !== '127.0.0.1:25422') {
   throw Error('Expected the local ResourceHub CLI stack.')
 }
 

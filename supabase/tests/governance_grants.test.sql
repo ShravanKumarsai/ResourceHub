@@ -114,7 +114,6 @@ insert into reviewed values
   ('resourcehub_private.campus_impact(uuid, integer)','authenticated'),
   ('resourcehub_private.safety_desk(text, jsonb)','authenticated'),
   ('resourcehub_private.session_planner(text, jsonb)','authenticated'),
-  ('resourcehub_private.plan_alerts()','service_role'),
   ('resourcehub_private.safety_center(text, jsonb)','authenticated'),
   ('resourcehub_private.scan_evidence(text, jsonb)','service_role');
 
