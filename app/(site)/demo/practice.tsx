@@ -51,7 +51,7 @@ const roles = [
   },
 ]
 
-export function Practice() {
+export function Practice({ home }: { home?: string }) {
   const [index,setIndex] = useState(0)
   const [step,setStep] = useState(0)
   const [choice,setChoice] = useState<number|null>(null)
@@ -99,7 +99,7 @@ export function Practice() {
             {step+1===role.steps.length?'Finish practice':'Next decision'}<ArrowRight aria-hidden/>
           </Button>}
         </> : <div className="flex flex-wrap gap-3">
-          <Link href={role.destination} className={buttonVariants()}><CheckCircle2 aria-hidden/>{role.next}</Link>
+          <Link href={home ?? role.destination} className={buttonVariants()}><CheckCircle2 aria-hidden/>{home ? 'Return to workspace' : role.next}</Link>
           <Button variant="outline" onClick={() => advance(0)}>Practise again</Button>
         </div>}
       </div>

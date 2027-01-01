@@ -1,3 +1,4 @@
+import { workspaceInfo } from '@/components/app/workspace-frame'
 import type { Metadata } from 'next'
 import { notFound } from 'next/navigation'
 import { CampusMap } from '@/components/site/campus-map'
@@ -27,7 +28,8 @@ export default async function University({ params }: Props) {
   const campus = directory.institutions.find(i => i.id === key) ?? directory.institutions.find(i => i.slug === key)
   if (!campus) notFound()
   const id = campus.id
-  const [resources, info] = await Promise.all([getCampusResources(id).catch(() => null), publicLabs(id)])
+  const [resources, info, workspace] = await Promise.all([getCampusResources(id).catch(() => null), publicLabs(id), workspaceInfo()])
+  const member = workspace?.studentCampuses.includes(id)
   const brand = info?.profiles[0]
   const labs = new Map(info?.labs.map(l => [l.resource_id, l]))
   const color = { orange: 'bg-orange-700', blue: 'bg-blue-700', teal: 'bg-teal-700', rose: 'bg-rose-700' }
@@ -53,7 +55,8 @@ export default async function University({ params }: Props) {
         <h1 className="mt-2 text-3xl font-semibold tracking-tight text-white sm:text-4xl">{campus.name}</h1>
         {campus.description && <p className="mt-3 max-w-3xl text-sm leading-6 text-white/80">{campus.description}</p>}
         <div className="mt-5 flex flex-wrap items-center gap-x-6 gap-y-2">
-          <Link href={accessHref('/access', { kind: 'student', institution: id })} className={buttonVariants()}>Join as a student <ArrowUpRight aria-hidden /></Link>
+          {member ? <Link href="/student/dashboard" className={buttonVariants()}>Student dashboard <ArrowUpRight aria-hidden /></Link> :
+            <Link href={accessHref('/access', { kind: 'student', institution: id })} className={buttonVariants()}>Join as a student <ArrowUpRight aria-hidden /></Link>}
           <a href="#equipment" className="inline-flex min-h-11 items-center gap-1 text-sm font-semibold underline underline-offset-4">Explore resources</a>
           {website && <a href={website} rel="noreferrer" className="inline-flex min-h-11 items-center gap-1 text-sm hover:underline">University website <ArrowUpRight size={16} aria-hidden /></a>}
         </div>
@@ -62,7 +65,8 @@ export default async function University({ params }: Props) {
       <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_320px]">
         <div className="space-y-4 lg:col-start-2 lg:row-start-1">
           <SectionCard icon={<ClipboardList />} title="How to apply" bodyClassName="space-y-3 text-sm leading-6">
-            <p><strong>Campus students</strong> need enrollment approval from {campus.name}.</p>
+            {member ? <p>You already have student or visiting access here. Check each listing for training and booking requirements.</p> :
+              <p><strong>Campus students</strong> need enrollment approval from {campus.name}.</p>}
             {acceptsVisits && <p><strong>Visiting students</strong> need an endorsement from their home institution and approval here. Some equipment is limited to partners.</p>}
             {acceptsResearch && <p><strong>Researchers</strong> can select equipment below and submit a project proposal with dates for review.</p>}
             {campus.review_days && <p>Expected review within {campus.review_days} {campus.review_days === 1 ? 'day' : 'days'}.</p>}

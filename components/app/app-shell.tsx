@@ -2,13 +2,14 @@
 
 import { RouteLink as Link } from '@/components/ui/route-link'
 import { usePathname } from 'next/navigation'
-import { useEffect, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import {
   Bell,
   ChevronRight,
   Command,
   Repeat,
   Search,
+  ShieldCheck,
   UserRound,
   X,
 } from 'lucide-react'
@@ -40,7 +41,7 @@ import {
 } from '@/components/ui/sidebar'
 import { MOBILE_NAV, NAV, ROLE_LABEL } from '@/lib/nav'
 import type { AccountIdentity } from '@/lib/identity'
-import type { Role } from '@/lib/types'
+import type { NavigationRole as Role } from '@/lib/nav'
 import { cn } from '@/lib/utils'
 import { createClient } from '@/lib/supabase/client'
 
@@ -64,13 +65,25 @@ function humanizeRouteSegment(segment: string) {
   }
 }
 
-function BrandHeader() {
+function home(role: Role) {
+  return role === 'personal' ? '/access' : `/${role}/dashboard`
+}
+
+function MobileMenuButton() {
+  const { isMobile, openMobile } = useSidebar()
+  // The server renders the desktop sidebar first. Only enable this button when
+  // the drawer is mounted so an early tap cannot collapse the desktop sidebar.
+  return <SidebarTrigger className="size-11 md:hidden" aria-label="Open navigation"
+    aria-expanded={openMobile} aria-haspopup="dialog" disabled={!isMobile} />
+}
+
+function BrandHeader({ role }: { role: Role }) {
   const { state, isMobile } = useSidebar()
   const collapsed = !isMobile && state === 'collapsed'
 
   return (
     <div className="flex h-full items-center justify-between gap-2 text-sm">
-      {!collapsed && <BrandLogo light className="min-w-0" />}
+      {!collapsed && <BrandLogo href={home(role)} light className="min-w-0" />}
       <SidebarTrigger className="text-white hover:bg-white/10 focus-visible:ring-emphasis focus-visible:ring-offset-navy" aria-label={isMobile ? 'Close navigation' : collapsed ? 'Expand sidebar' : 'Collapse sidebar'}>{isMobile ? <X aria-hidden /> : null}</SidebarTrigger>
     </div>
   )
@@ -81,15 +94,27 @@ function SidebarNav({ role }: { role: Role }) {
   const { state, isMobile, setOpenMobile } = useSidebar()
   const collapsed = !isMobile && state === 'collapsed'
   const [folded, setFolded] = useState<Record<string, boolean>>({})
+  const nav = useRef<HTMLElement>(null)
+  // Reveal the active link before paint without moving a target under someone’s pointer.
+  useLayoutEffect(() => {
+    const menu = nav.current
+    const active = menu?.querySelector<HTMLElement>('[aria-current="page"]')
+    if (menu && active && !menu.matches(':hover, :focus-within')) {
+      const offset = active.getBoundingClientRect().top - menu.getBoundingClientRect().top
+      if (offset < 0 || offset + active.offsetHeight > menu.clientHeight) {
+        menu.scrollTop += offset - menu.clientHeight / 2
+      }
+    }
+  }, [pathname, isMobile, collapsed])
   const allHrefs = NAV[role].flatMap((group) => group.items.map((item) => item.href))
 
   return (
-    <nav aria-label="Main" className="flex-1 overflow-y-auto px-1 py-4">
+    <nav ref={nav} aria-label="Main" className="flex-1 overflow-y-auto px-1 py-1">
       {NAV[role].map((group) => {
         const current = group.items.some(item => isActive(pathname, item.href, allHrefs))
-        const open = collapsed || !(folded[group.heading] ?? (group.heading === 'Preferences' && !current))
+        const open = collapsed || !(folded[group.heading] ?? ((group.heading === 'Preferences' || (group.heading === 'Research & access' && role !== 'student')) && !current))
         return (
-        <div key={group.heading} className="mb-5 last:mb-0">
+        <div key={group.heading} className="mb-2 last:mb-0">
           {!collapsed && (
             <button type="button" aria-expanded={open}
               onClick={() => setFolded(values => ({...values, [group.heading]: open}))}
@@ -98,7 +123,7 @@ function SidebarNav({ role }: { role: Role }) {
               <ChevronRight aria-hidden className={cn('size-4 motion-safe:transition-transform motion-safe:duration-150',open && 'rotate-90')} />
             </button>
           )}
-          <ul hidden={!open} className="space-y-1.5">
+          <ul hidden={!open} className="space-y-0.5">
             {group.items.map((item) => {
               const active = isActive(pathname, item.href, allHrefs)
               return (
@@ -133,8 +158,16 @@ function SidebarNav({ role }: { role: Role }) {
 
 function Breadcrumbs({ role }: { role: Role }) {
   const pathname = usePathname()
-  const segments = pathname.split('/').filter(Boolean).slice(1)
+  const parts = pathname.split('/').filter(Boolean)
+  const nested = parts[0] === role
+  const segments = nested ? parts.slice(1) : parts
   const labels: Record<string, string> = {
+    ...Object.fromEntries(NAV[role].flatMap(group => group.items)
+      .filter(item => item.href.split('/').length === 2)
+      .map(item => [item.href.slice(1), item.label])),
+    supervisor: 'Faculty supervision',
+    reviews: 'Department reviews',
+    operator: 'Network administration',
     dashboard: role === 'student' ? 'Home' : 'Overview',
     notifications: 'Notifications',
     explore: 'Explore resources',
@@ -148,7 +181,7 @@ function Breadcrumbs({ role }: { role: Role }) {
     saved: 'Saved',
     activity: role === 'owner' ? 'Activity' : role === 'institution' ? 'Activity history' : 'Activity history',
     profile: 'Account',
-    resources: role === 'owner' ? 'My Resources' : 'My resources',
+    resources: !nested ? 'Equipment' : role === 'owner' ? 'My Resources' : 'My resources',
     requests: role === 'owner' ? 'Booking Requests' : 'Booking requests',
     new: 'Add resource',
     edit: 'Edit',
@@ -264,6 +297,9 @@ export function AppShell({
   }, [])
   const user = identity
   useEffect(() => {
+    if (role === 'personal') return
+    // A display preference only. The server rechecks current grants on shared pages.
+    document.cookie = `rh_navigation=${role}; Path=/; SameSite=Lax${location.protocol === 'https:' ? '; Secure' : ''}`
     const workspace = { student: 'student', owner: 'resource_manager', institution: 'institution_admin' }[role]
     document.cookie = `rh_workspace=${userId}:${workspace}; Path=/auth/workspace; Max-Age=2592000; SameSite=Lax${location.protocol === 'https:' ? '; Secure' : ''}`
   }, [role, userId])
@@ -280,7 +316,7 @@ export function AppShell({
       </Dialog>
       <Sidebar collapsible="icon" variant="sidebar" className="border-r border-sidebar-border bg-sidebar">
         <SidebarHeader className="border-b border-sidebar-border h-16 px-3 py-0">
-          <BrandHeader />
+          <BrandHeader role={role} />
         </SidebarHeader>
 
         <SidebarContent className="px-2 py-3">
@@ -303,8 +339,8 @@ export function AppShell({
 
       <SidebarInset className="min-w-0 bg-transparent">
           <header className="workspace-bar sticky top-0 z-20 flex h-16 items-center gap-2 border-b border-line bg-white px-4 sm:gap-3 sm:px-6 lg:px-8">
-            <SidebarTrigger className="size-11 md:hidden" aria-label="Open navigation" />
-            <Link href={`/${role}/dashboard`} aria-label="ResourceHub dashboard" className="grid size-11 place-items-center md:hidden">
+            <MobileMenuButton />
+            <Link href={home(role)} aria-label="ResourceHub dashboard" className="grid size-11 place-items-center md:hidden">
               <LogoMark className="size-8" />
             </Link>
 
@@ -318,7 +354,7 @@ export function AppShell({
                 <span className="rounded border border-line bg-white/70 px-1 text-[10px] font-semibold text-ink-muted">⌘K</span>
               </Button>
 
-              <NotificationsLink role={role} userId={userId} />
+              {role !== 'personal' && <NotificationsLink role={role} userId={userId} />}
 
               <DropdownMenu>
                 <DropdownMenuTrigger aria-label="Account and workspaces" className="min-h-11 min-w-11 hover:bg-surface focus-visible:ring-teal flex items-center gap-2.5 rounded-md py-1 pr-2 pl-1 focus-visible:ring-2 focus-visible:outline-none">
@@ -339,9 +375,13 @@ export function AppShell({
                     </DropdownMenuLabel>
                   </DropdownMenuGroup>
                   <DropdownMenuSeparator />
-                  <DropdownMenuItem render={<Link href={`/${role}/profile`} className="flex items-center gap-2" />}>
+                  {role !== 'personal' && <DropdownMenuItem render={<Link href={`/${role}/profile`} className="flex items-center gap-2" />}>
                     <UserRound className="size-4" />
                     Profile
+                  </DropdownMenuItem>}
+                  <DropdownMenuItem render={<Link href="/security" className="flex items-center gap-2" />}>
+                    <ShieldCheck className="size-4" />
+                    Security &amp; privacy
                   </DropdownMenuItem>
                   <DropdownMenuItem render={<Link href="/auth/workspace?choose=1" className="flex items-center gap-2" />}>
                     <Repeat className="size-4" />

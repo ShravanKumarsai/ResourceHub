@@ -1,8 +1,9 @@
+import { WorkspaceFrame } from '@/components/app/workspace-frame'
 import { SiteFooter } from '@/components/site/site-footer'
 import { SiteHeader } from '@/components/site/site-header'
 
 export default function SiteLayout({ children }: { children: React.ReactNode }) {
-  return (
+  const guest = (
     <div className="flex min-h-dvh flex-col">
       <a
         href="#main"
@@ -17,4 +18,9 @@ export default function SiteLayout({ children }: { children: React.ReactNode }) 
       <SiteFooter />
     </div>
   )
+  return <WorkspaceFrame guest={guest}>
+    <div className="min-w-0 wrap-anywhere [&_.container-page]:px-0 [&>div>.container-page]:pt-0">
+      {children}
+    </div>
+  </WorkspaceFrame>
 }

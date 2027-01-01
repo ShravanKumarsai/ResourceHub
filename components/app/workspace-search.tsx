@@ -7,9 +7,9 @@ import { useEffect, useId, useRef, useState } from 'react'
 import { ArrowUpRight, CalendarCheck, ClipboardList, CornerDownLeft, Landmark, LayoutGrid, Microscope, Search, SlidersHorizontal, WifiOff } from 'lucide-react'
 import { useRouter } from 'next/navigation'
 import { NAV, type NavItem } from '@/lib/nav'
-import type { Role } from '@/lib/types'
+import type { NavigationRole } from '@/lib/nav'
 
-export default function WorkspaceSearch({ role, close, publicMode = false }: { role: Role; close: () => void; publicMode?: boolean }) {
+export default function WorkspaceSearch({ role, close, publicMode = false }: { role: NavigationRole; close: () => void; publicMode?: boolean }) {
   const [query, setQuery] = useState('')
   const [index, setIndex] = useState(0)
   const listId = useId()
@@ -24,7 +24,7 @@ export default function WorkspaceSearch({ role, close, publicMode = false }: { r
     const timer = setTimeout(async () => {
       const client = createClient()
       const [bookings, cases, equipment] = await Promise.all([
-        role === 'institution' ? null : readPage(client, role === 'owner', { ...firstPage, search: term }, abort.signal).catch(() => null),
+        role === 'institution' || role === 'personal' ? null : readPage(client, role === 'owner', { ...firstPage, search: term }, abort.signal).catch(() => null),
         client.rpc('case_workflow', { p_action: 'mine', p_data: { page: 1 } }).abortSignal(abort.signal),
         client.from('resources').select('id,name').eq('listed', true).is('archived_at', null)
           .ilike('name', '%' + term.replace(/[%_]/g, '') + '%').limit(4).abortSignal(abort.signal),

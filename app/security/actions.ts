@@ -2,6 +2,7 @@
 
 import { revalidatePath } from 'next/cache'
 import type { Feedback } from '@/components/app/workflow-form'
+import { isUuid } from '@/lib/auth/access'
 import { safetyCenter } from './api'
 
 export async function saveSafety(
@@ -10,6 +11,10 @@ export async function saveSafety(
   previous: Feedback,
   form: FormData,
 ): Promise<Feedback> {
+  if (!['revoke', 'consent', 'dispute', 'resolve'].includes(action)) return { error: 'Unknown action.' }
+  if (action === 'revoke' && (!isUuid(target) || form.get('confirm') !== 'yes')) {
+    return { error: 'Confirm the session you want to sign out.' }
+  }
   const note = String(form.get('note') ?? '').trim()
   const id = action === 'dispute' ? String(form.get('application') ?? '') : target
   const { error } = await safetyCenter(action, { id, note, allowed: form.get('allowed') === 'yes' })

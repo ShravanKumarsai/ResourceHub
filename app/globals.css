@@ -303,3 +303,10 @@ html[data-quiet] *, html[data-quiet] *::before, html[data-quiet] *::after {
     animation: workspace-heading 165ms ease-out;
   }
 }
+
+/* Keep focused fields and fragment targets clear of the fixed mobile tabs. */
+@media (max-width: 767px) {
+  html:has(.workspace-bar) {
+    scroll-padding-bottom: calc(5rem + env(safe-area-inset-bottom));
+  }
+}

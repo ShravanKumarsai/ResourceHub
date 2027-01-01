@@ -1,8 +1,7 @@
 import type { Metadata } from 'next'
 import { redirect } from 'next/navigation'
-import { ArrowUpRight, GraduationCap, Landmark, Microscope, School } from 'lucide-react'
-import { BrandLogo } from '@/components/brand-logo'
-import { LogoutButton } from '@/components/auth/logout-actions'
+import { ArrowRight, GraduationCap, Landmark, Microscope, School } from 'lucide-react'
+import { ToolWorkspace } from '@/components/app/tool-workspace'
 import { PageHeader, SectionCard } from '@/components/page-header'
 import { buttonVariants } from '@/components/ui/button'
 import { RouteLink as Link } from '@/components/ui/route-link'
@@ -20,10 +19,10 @@ import { applicationStage, kinds, renewalStart, type Mine, type Initial } from '
 export const metadata: Metadata = { title: 'My applications' }
 
 const options = {
-  student: { icon: GraduationCap, description: 'Verify enrollment at your home institution.' },
-  visit: { icon: School, description: 'Ask your college to endorse a visit to another university.' },
-  researcher: { icon: Microscope, description: 'Request equipment for an independent research project.' },
-  institution: { icon: Landmark, description: 'Verify your university with ResourceHub.' },
+  student: { icon: GraduationCap, description: 'I study here and need my college to verify my enrollment.' },
+  visit: { icon: School, description: 'I study elsewhere and need my college to endorse a visit.' },
+  researcher: { icon: Microscope, description: 'I need equipment for an independent research project.' },
+  institution: { icon: Landmark, description: 'I represent a university that needs to join ResourceHub.' },
 }
 
 export default async function ApplicationsPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
@@ -64,21 +63,18 @@ export default async function ApplicationsPage({ searchParams }: { searchParams:
   const pages = Math.ceil(count / 15)
   if (!id && page > Math.max(1, pages)) redirect('/access?page=' + Math.max(1, pages))
 
-  return <div className="min-h-dvh bg-canvas">
-    <header className="bg-navy text-white">
-      <div className="container-page flex min-h-16 flex-wrap items-center justify-between gap-2 py-2">
-        <BrandLogo light />
-        <Link href="/auth/status" className="inline-flex min-h-11 items-center gap-1.5 text-sm font-medium hover:underline">
-          Workspaces <ArrowUpRight className="size-4 text-emphasis" aria-hidden />
-        </Link>
-      </div>
-    </header>
-    <main id="main" className="container-page space-y-6 py-6 sm:py-10">
-      <PageHeader title="My applications" description={email || user.email}
+  return <ToolWorkspace area="Applications">
+      <PageHeader title="My applications" description={draft ? 'Complete the form and submit it for review. A saved draft stays private until you submit.' :
+        'Apply to a university, return to a saved draft or check what a reviewer needs from you.'}
         actions={<Link href="/universities" className={buttonVariants({ variant: 'outline' })}>Browse universities</Link>} />
-      <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)]">
+      {!draft && !id && !!(drafts.length || count) && <nav aria-label="Application tasks" className="flex flex-wrap gap-x-6 border-y border-line text-sm font-medium text-link [&_a]:inline-flex [&_a]:min-h-11 [&_a]:items-center [&_a:hover]:underline">
+        <a href="#history">Submitted ({count})</a>
+        {!!drafts.length && <a href="#drafts">Drafts ({drafts.length})</a>}
+        <a href="#apply">Start an application</a>
+      </nav>}
+      <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)]">
         <div className="min-w-0 space-y-5">
-          {!!drafts.length && <SectionCard title="Private drafts" bodyClassName="space-y-3">
+          {!!drafts.length && <SectionCard id="drafts" title="Private drafts" bodyClassName="space-y-3">
             {drafts.map(item => <div key={item.kind} className="flex flex-wrap items-center justify-between gap-2 text-sm">
               <Link href={accessHref('/access', { kind: item.kind }) + '&resume=1'} className="font-medium text-link underline">
                 Resume {kinds[item.kind].toLowerCase()}
@@ -89,7 +85,7 @@ export default async function ApplicationsPage({ searchParams }: { searchParams:
           </SectionCard>}
           {draft && ((query.edit && !correction) || (query.renew && !renewal) || (query.resume && !saved)) ?
             <p role="status">This application has changed. <Link className="text-link underline" href="/access">View all applications</Link></p> : draft ? (
-            <SectionCard title={kinds[draft.kind]} actions={<Link className="text-sm font-medium text-link underline" href="/access">Change application</Link>}>
+            <SectionCard title={kinds[draft.kind]} description={email || user.email} actions={<Link className="text-sm font-medium text-link underline" href="/access">Change application</Link>}>
               {correction && <p className="mb-4 rounded-lg bg-canvas p-3 text-sm">Requested changes · {correction.note}</p>}
               {renewal && <p className="mb-4 text-sm">Review your previous details, choose new dates and attach any updated evidence.</p>}
               {projectId && project?.error && <p role="alert">Project details could not be loaded. Check your project access before submitting.</p>}
@@ -100,17 +96,17 @@ export default async function ApplicationsPage({ searchParams }: { searchParams:
                 userId={user.id} email={email || user.email || ''} today={today} />
             </SectionCard>
           ) : (
-            <SectionCard title="Start an application" bodyClassName="grid gap-3 sm:grid-cols-2">
+            <SectionCard id="apply" title="Start an application" description="Choose the situation that fits you." bodyClassName="divide-y divide-line px-4 py-1">
               {(Object.keys(options) as AccessIntent['kind'][]).map(kind => {
                 const { icon: Icon, description } = options[kind]
                 return <Link key={kind} href={accessHref('/access', { kind })}
-                  className="group rounded-xl border border-line p-4 hover:border-link motion-safe:transition-colors">
-                  <div className="mb-4 flex items-center justify-between">
-                    <span className="grid size-10 place-items-center rounded-lg bg-navy text-emphasis"><Icon className="size-5" aria-hidden /></span>
-                    <ArrowUpRight className="size-4 text-ink-muted motion-safe:transition-transform motion-safe:group-hover:translate-x-0.5" aria-hidden />
-                  </div>
-                  <span className="font-semibold">{kinds[kind]}</span>
-                  <p className="mt-1 text-sm leading-5 text-ink-muted">{description}</p>
+                  className="group flex min-h-16 items-center gap-3 py-4 hover:text-link motion-safe:transition-colors">
+                  <span className="grid size-10 shrink-0 place-items-center rounded-lg bg-teal-soft text-link group-hover:bg-navy group-hover:text-emphasis"><Icon className="size-5" aria-hidden /></span>
+                  <span className="min-w-0 flex-1">
+                    <span className="font-semibold">{kinds[kind]}</span>
+                    <span className="mt-0.5 block text-sm leading-5 text-ink-muted">{kind === 'visit' && !homes.length ? 'Verify enrollment at your college first, then apply to visit another university.' : description}</span>
+                  </span>
+                  <ArrowRight className="size-4 shrink-0 text-link motion-safe:transition-transform motion-safe:group-hover:translate-x-0.5" aria-hidden />
                 </Link>
               })}
             </SectionCard>
@@ -122,7 +118,7 @@ export default async function ApplicationsPage({ searchParams }: { searchParams:
             <Link className="inline-flex min-h-11 items-center text-sm font-medium text-link underline" href="/student/dashboard">Open student dashboard</Link>
           </SectionCard>}
         </div>
-        <SectionCard title="Application history" className="min-w-0" bodyClassName="divide-y divide-line">
+        <SectionCard id="history" title="Application history" className={!draft && (id || page > 1 || applications.some(a => a.status === 'correction')) ? 'order-first' : ''} bodyClassName="divide-y divide-line">
           {id && <Link href="/access" className="inline-flex min-h-11 items-center text-sm font-medium text-link underline">All applications</Link>}
           {!applications.length && id && <p role="status">Application unavailable for this account.</p>}
           {!applications.length && !id && <p className="text-sm leading-6 text-ink-muted">Once you apply, you can check the review stage, decision and access dates here.</p>}
@@ -134,10 +130,10 @@ export default async function ApplicationsPage({ searchParams }: { searchParams:
               request.kind === 'visit' && request.status === 'pending' ? request.home_id : request.institution_id))
             const editable = request.status === 'correction'
             const canRenew = request.kind !== 'institution' && request.status === 'approved' && request.valid_until && request.valid_until <= soon
-            return <article id={'application-' + request.id} key={request.id} className="space-y-2 py-5 text-sm wrap-anywhere first:pt-0 last:pb-0">
+            return <article id={'application-' + request.id} key={request.id} className="scroll-mt-24 space-y-2 py-5 text-sm wrap-anywhere first:pt-0 last:pb-0">
               <p className="text-xs font-medium text-ink-muted">{kinds[request.kind]} · {formatDate(request.created_at)}</p>
               <h3 className="text-base font-semibold">{title}</h3>
-              <span className={`inline-block rounded-md px-2 py-1 text-xs font-medium ${waiting ? 'bg-status-pending-bg text-status-pending' : stage.startsWith('Approved') ? 'bg-status-approved-bg text-status-approved' : 'bg-surface text-ink-muted'}`}>{stage}</span>
+              <span className={`inline-block rounded-md px-2 py-1 text-xs font-medium ${waiting || editable ? 'bg-status-pending-bg text-status-pending' : stage.startsWith('Approved') ? 'bg-status-approved-bg text-status-approved' : 'bg-surface text-ink-muted'}`}>{stage}</span>
               {request.details.project && <p>{request.details.project}</p>}
               {request.resource_id && <Link href={`/resources/${request.resource_id}`} className="block font-medium text-link underline">{request.resource_name || 'View equipment'}</Link>}
               {request.kind !== 'institution' && request.valid_until && <p className="text-ink-muted">{request.valid_from ? formatDate(request.valid_from) + ' – ' : 'Through '}{formatDate(request.valid_until)} IST</p>}
@@ -149,6 +145,10 @@ export default async function ApplicationsPage({ searchParams }: { searchParams:
               {request.status === 'approved' && stage !== 'Expired' && request.resource_id &&
                 <p>{request.training ? 'Training required. Contact the lab to arrange clearance.' :
                   stage === 'Approved' ? 'Access granted. Check available booking times.' : 'Booking access starts on the first approved day.'}</p>}
+              {stage === 'Approved' && request.resource_id && <Link className="inline-flex min-h-11 items-center gap-1 text-link underline"
+                href={request.training ? '/training?id=' + request.resource_id : '/resources/' + request.resource_id + '#schedule'}>
+                {request.training ? 'Check training requirements' : 'Check availability'} <ArrowRight className="size-4" aria-hidden/>
+              </Link>}
               {!!request.at_risk?.length && <div className="space-y-1 rounded-lg bg-status-pending-bg p-3">
                 <p className="font-medium">Check access for these bookings</p>
                 {request.at_risk.map(b => <p key={b.id}>{b.name} · {institutionDateTime(b.starts_at)}</p>)}
@@ -178,7 +178,5 @@ export default async function ApplicationsPage({ searchParams }: { searchParams:
           </nav>}
         </SectionCard>
       </div>
-      <LogoutButton />
-    </main>
-  </div>
+  </ToolWorkspace>
 }

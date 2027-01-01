@@ -1,4 +1,4 @@
-import { Badge } from '@/components/status-badge'
+import { PassportList, type Listing } from './passport-list'
 import { ShieldCheck, TriangleAlert, ClipboardCheck, BookOpen } from 'lucide-react'
 import { ToolWorkspace } from '@/components/app/tool-workspace'
 import { randomUUID } from 'node:crypto'
@@ -15,7 +15,6 @@ import { loadDesk, saveDesk } from '../equipment/desk'
 
 export const metadata = { title: 'Training passport' }
 
-type Listing = { id: string; name: string; campus: string; status: string; expires?: string }
 type Passport = {
   name: string; training: string[]; safety: string[]; manager: boolean; required: boolean; passed: boolean
   course: { version: number; instructions: string; video?: string; question: string } | null
@@ -30,24 +29,16 @@ export default async function Training({ searchParams }: { searchParams: Promise
   if (id && !isUuid(id)) notFound()
   const unit = id ? await loadDesk<Passport>('safety_desk', id) : null
   const units = id ? null : await loadDesk<Listing[]>('safety_desk')
-  return <ToolWorkspace area="Lab operations" links={<>
+  return <ToolWorkspace area="Lab operations" links={id && <>
       <Link href="/training" aria-current={id ? 'location' : 'page'}>Training passport</Link>
       {unit && <Link href={(unit.manager ? '/owner/resources/' : '/student/explore/')+id}>Equipment details</Link>}
       {unit?.manager && <Link href={'/equipment?id='+id}>Equipment service</Link>}
-      <Link href="/discover">Research discovery</Link>
     </>}>
-    <PageHeader title={unit?.name ?? 'Training passport'} actions={unit && <a href="#safety-report" className="inline-flex min-h-11 items-center gap-2 text-sm font-semibold text-status-rejected hover:underline"><TriangleAlert className="size-4" aria-hidden/>Report a hazard</a>} description="Check safety requirements and clearance before collecting equipment."/>
-    {unit && id ? <Details id={id} unit={unit}/> : units ? <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-      {units.map(r => <Link key={r.id} className="surface-panel grid content-start justify-items-start gap-2 p-5 transition-shadow hover:border-action hover:shadow-md" href={'/training?id='+r.id}>
-        <span className="text-sm text-ink-muted">{r.campus}</span>
-        <strong className="block text-lg">{r.name}</strong>
-        <div className="flex flex-wrap items-center gap-2">
-          <Badge className="capitalize" tone={r.status === 'verified' ? 'approved' : r.status === 'Expired' || r.status === 'declined' ? 'rejected' : r.status === 'pending' ? 'pending' : 'info'}>{r.status}</Badge>
-          {r.expires && <span className="text-xs text-ink-muted">{formatDateTime(r.expires)}</span>}
-        </div>
-      </Link>)}
-      {!units.length && <p>No equipment available for this membership.</p>}
-    </div> : <p role="alert">Check your membership and choose an available unit.</p>}
+    <PageHeader title={unit?.name ?? 'Training passport'} actions={unit && <a href="#safety-report" className="inline-flex min-h-11 items-center gap-2 text-sm font-semibold text-status-rejected hover:underline"><TriangleAlert className="size-4" aria-hidden/>Report a hazard</a>} description={unit?.manager ? 'Update safety instructions and review practical training for this equipment.' :
+      unit ? 'Read the safety rules and complete any required assessment before collection.' :
+      'Open a record to read safety rules, complete an assessment or check when your clearance expires.'}/>
+    {unit && id ? <Details id={id} unit={unit}/> : units ? <PassportList units={units}/> :
+      <p role="alert">We couldn’t open this training record. Check your membership or try again.</p>}
   </ToolWorkspace>
 }
 
@@ -55,7 +46,7 @@ function Details({ id, unit }: { id: string; unit: Passport }) {
   const save = (action: string) => saveDesk.bind(null, 'safety_desk', id, action)
   const { course, clearance } = unit
   const version = <input type="hidden" name="version" value={course?.version ?? 0}/>
-  const current = clearance?.until && new Date(clearance.until).getTime() > Date.now()
+  const current = clearance?.decision === 'verified' && clearance.until && new Date(clearance.until).getTime() > Date.now()
   return <div className="grid items-start gap-5 lg:grid-cols-2">
     <SectionCard icon={<ShieldCheck />} title="Safe operation" bodyClassName="space-y-4 text-sm leading-6">
       <ul className="list-disc space-y-1 pl-5">
@@ -65,7 +56,7 @@ function Details({ id, unit }: { id: string; unit: Passport }) {
         <h3 className="font-semibold">Standard procedure · Version {course.version}</h3>
         <p className="whitespace-pre-wrap">{course.instructions}</p>
         {course.video && <a className="inline-flex min-h-11 items-center text-link underline" href={course.video} target="_blank" rel="noopener noreferrer">Watch demonstration (opens a new tab)</a>}
-      </> : <p>{unit.required ? 'Request a practical review on the equipment page.' : 'Follow campus instructions before use.'}</p>}
+      </> : <p>{unit.required && !unit.manager && !current ? <Link className="inline-flex min-h-11 items-center font-medium text-link underline" href={'/student/explore/'+id+'#training'}>Request practical training on the equipment page</Link> : 'Follow campus instructions before use.'}</p>}
       {clearance && <p className="font-medium">{clearance.decision === 'verified' && !current ? 'Expired' : clearance.decision}
         {clearance.until && ' · '+formatDateTime(clearance.until)}</p>}
       {!unit.manager && course && !current && (unit.passed && clearance?.decision === 'pending'

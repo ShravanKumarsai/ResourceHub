@@ -1,3 +1,4 @@
+import { workspaceInfo } from '@/components/app/workspace-frame'
 import Link from 'next/link'
 import { catalogueCopy, languages } from '@/lib/pwa/languages'
 import { ArrowRight, BookOpen, ChevronDown, Languages, Search, Wifi, Wrench } from 'lucide-react'
@@ -46,7 +47,7 @@ export async function CompactCatalogue({ lang, searchParams }: CompactProps & { 
   const t = catalogueCopy(lang)
   const path = lang === 'en' ? '/lite' : '/' + lang
   const params = new URLSearchParams()
-  const raw = await searchParams
+  const [raw, workspace] = await Promise.all([searchParams, workspaceInfo()])
   for (const key of ['q', 'cost', 'page']) {
     const value = raw[key]
     if (typeof value === 'string') params.set(key, value)
@@ -65,7 +66,7 @@ export async function CompactCatalogue({ lang, searchParams }: CompactProps & { 
       <a href="#results" className="sr-only focus:not-sr-only">{t('Skip to results', 'नतीजों पर जाएँ', 'முடிவுகளுக்குச் செல்லவும்')}</a>
       <header className="bg-navy text-white [&_:focus-visible]:outline-action">
         <div className="mx-auto flex max-w-4xl flex-wrap items-center justify-between gap-2 px-4 py-2.5 sm:px-6">
-          <Link href="/" prefetch={false} className="inline-flex min-h-11 items-center gap-2 text-xl font-bold tracking-[-.06em]">
+          <Link href={workspace?.home ?? '/'} prefetch={false} className="inline-flex min-h-11 items-center gap-2 text-xl font-bold tracking-[-.06em]">
             <LogoMark className="size-8" />ResourceHub
           </Link>
           <div className="flex flex-wrap items-center gap-2">
@@ -154,7 +155,8 @@ export async function CompactCatalogue({ lang, searchParams }: CompactProps & { 
           <ol className="mt-4 list-decimal space-y-3 pl-5 leading-7 marker:font-bold marker:text-link">
             {steps[lang].map(step => <li key={step} className="pl-2">{step}</li>)}
           </ol>
-          <Link href="/login" prefetch={false} className={buttonVariants({className:'mt-5'})}>{t('Log in', 'लॉग इन करें', 'உள்நுழைக')}</Link>
+          {workspace ? <Link href={workspace.home} prefetch={false} className={buttonVariants({className:'mt-5'})}>{t('Return to workspace', 'कार्यस्थान पर वापस जाएँ', 'பணியிடத்திற்குத் திரும்பு')}</Link> :
+            <Link href="/login" prefetch={false} className={buttonVariants({className:'mt-5'})}>{t('Log in', 'लॉग इन करें', 'உள்நுழைக')}</Link>}
         </section>
         <details className="group mt-6 rounded-xl border border-line bg-white px-5">
           <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between gap-2 py-4 font-medium [&::-webkit-details-marker]:hidden">{t('Add ResourceHub to your home screen', 'होम स्क्रीन पर जोड़ें', 'முகப்புத் திரையில் ResourceHub ஐச் சேர்க்கவும்')}

@@ -17,7 +17,7 @@ const env = {
   RH_TEST_PRIORITY: randomUUID(),
 }
 const ids = {}
-for (const role of ['STUDENT', 'OWNER', 'ADMIN']) {
+for (const role of ['STUDENT', 'OWNER', 'ADMIN', 'APPLICANT']) {
   const email = role.toLowerCase() + '@resourcehub.test'
   const password = randomUUID() + 'Test!'
   const { data, error } = await admin.auth.admin.createUser({ email, password, email_confirm: true })

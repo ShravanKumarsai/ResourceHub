@@ -1,5 +1,8 @@
 import {
   Activity,
+  BookOpenCheck,
+  ShieldCheck,
+  Compass,
   ArrowLeftRight,
   Bookmark,
   Building2,
@@ -30,7 +33,23 @@ export interface NavGroup {
   items: NavItem[]
 }
 
-export const NAV: Record<Role, NavGroup[]> = {
+export type NavigationRole = Role | 'personal'
+
+const research: NavItem[] = [
+  { href: '/universities', label: 'Universities', icon: Building2 },
+  { href: '/access', label: 'My applications', icon: ClipboardList },
+  { href: '/projects', label: 'Research projects', icon: FlaskConical },
+  { href: '/training', label: 'Training passport', icon: BookOpenCheck },
+  { href: '/discover', label: 'Research discovery', icon: Compass },
+]
+
+export const NAV: Record<NavigationRole, NavGroup[]> = {
+  personal: [
+    { heading: 'My workspace', items: [
+      { href: '/explore', label: 'Explore equipment', icon: Search },
+      ...research,
+    ] },
+  ],
   student: [
     {
       heading: 'Workspace',
@@ -43,18 +62,13 @@ export const NAV: Record<Role, NavGroup[]> = {
       ],
     },
     {
-      heading: 'Institutions',
-      items: [
-        { href: '/universities', label: 'Universities', icon: Building2 },
-        { href: '/projects', label: 'Research projects', icon: FlaskConical },
-        { href: '/access', label: 'My applications', icon: ClipboardList },
-      ],
+      heading: 'Research & access',
+      items: research,
     },
     {
       heading: 'Shortcuts',
       items: [
         { href: '/student/planner', label: 'Session planner', icon: CalendarCheck },
-        { href: '/training', label: 'Training passport', icon: ClipboardList },
         { href: '/student/handover', label: 'Collect & return', icon: ArrowLeftRight },
         { href: '/student/incidents', label: 'Report an incident', icon: ShieldAlert },
         { href: '/student/activity', label: 'Activity history', icon: Activity },
@@ -130,17 +144,27 @@ export const NAV: Record<Role, NavGroup[]> = {
   ],
 }
 
+for (const groups of [NAV.owner, NAV.institution]) {
+  groups.splice(-1, 0, {
+    heading: 'Research & access',
+    items: [
+      ...research.filter(item => groups !== NAV.owner || item.href !== '/training'),
+      { href: '/projects/supervisor', label: 'Faculty supervision', icon: FlaskConical },
+    ],
+  })
+}
+
 for (const groups of Object.values(NAV)) {
   groups.push({ heading: 'Preferences', items: [
-    ...(groups === NAV.student ? [] : [{ href: '/projects/supervisor', label: 'Faculty supervision', icon: FlaskConical }]),
     { href: '/support', label: 'Get support', icon: LifeBuoy },
-    { href: '/security', label: 'Security & privacy', icon: ShieldAlert },
+    { href: '/security', label: 'Security & privacy', icon: ShieldCheck },
     { href: '/preferences', label: 'Reading & installation', icon: Settings2 },
     { href: '/offline', label: 'Offline reader', icon: Bookmark },
   ] })
 }
 
-export const ROLE_LABEL: Record<Role, string> = {
+export const ROLE_LABEL: Record<NavigationRole, string> = {
+  personal: 'Personal workspace',
   student: 'Student / researcher',
   owner: 'Equipment manager',
   institution: 'Institution admin',
@@ -159,6 +183,9 @@ function shortcuts(role: Role, labels: Record<string, string>): NavItem[] {
 }
 
 export const MOBILE_NAV = {
+  personal: NAV.personal[0].items.slice(0, 5).map((item, index) => ({
+    ...item, label: ['Explore', 'Campuses', 'Requests', 'Projects', 'Training'][index],
+  })),
   student: NAV.student[0].items,
   owner: shortcuts('owner', {
     dashboard: 'Home', resources: 'Equipment', requests: 'Requests', handover: 'Handover', incidents: 'Incidents',

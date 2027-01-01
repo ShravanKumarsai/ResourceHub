@@ -41,7 +41,7 @@ export function AccountSecurity({ canEnroll, factors, destination }: { canEnroll
 
   return (
     <section className="surface-panel mt-6 space-y-5 p-5" aria-labelledby="account-security">
-      <h2 className="flex items-center gap-2 font-semibold" id="account-security">
+      <h2 className="flex scroll-mt-24 items-center gap-2 font-semibold" id="account-security">
         <ShieldCheck className="size-5 text-link" aria-hidden /> Account security
       </h2>
       {(canEnroll || factors.length > 0) && (

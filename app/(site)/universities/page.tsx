@@ -1,3 +1,4 @@
+import { TaskGuide } from '@/components/app/task-guide'
 import type { Metadata } from 'next'
 import { ArrowUpRight, Building2, ChevronRight, Search, SearchX } from 'lucide-react'
 import { EmptyState, PageHeader } from '@/components/page-header'
@@ -25,15 +26,17 @@ export default async function Universities({
       <div className="container-page space-y-6 py-8 lg:py-12">
         <PageHeader
           title="Universities"
-          description="Join your own campus or find equipment at a university that welcomes visiting students and researchers."
-          actions={<Link className={buttonVariants({ variant: 'outline' })} href="/access?kind=institution">Register a university <ArrowUpRight aria-hidden /></Link>}
+          description="Find a campus, check who can use its equipment and apply for access."
+          actions={<Link className={buttonVariants({ variant: 'outline' })} href="/access">My applications <ArrowUpRight aria-hidden /></Link>}
         />
-        <Link className="inline-flex min-h-11 items-center gap-2 font-medium text-link underline" href="/discover">
-          Compare research capabilities across universities <ArrowUpRight aria-hidden size={16} />
-        </Link>
-        <form action="/universities" className="surface-panel grid items-end gap-3 p-4 text-sm font-medium md:grid-cols-[1fr_15rem_auto]">
+        <TaskGuide title="Which access route should I use?" steps={[
+          ['Your own university', 'Choose your university and select “Join as a student”. Your college verifies your enrollment.'],
+          ['Visiting student', 'Filter for visiting students and select equipment. Your home college endorses the visit before the host reviews it.'],
+          ['Independent research', 'Filter for research applications. Choose equipment and send the university your proposal and dates.'],
+        ]} />
+        <form action="/universities" className="surface-panel grid items-end gap-3 p-4 text-sm font-medium lg:grid-cols-[minmax(0,1fr)_14rem_auto]">
           <label className="grid gap-2">University, city or department
-            <Input type="search" name="q" defaultValue={term} maxLength={100} className="h-11" />
+            <Input type="search" name="q" placeholder="Search by name, city or subject" defaultValue={term} maxLength={100} className="h-11" />
           </label>
           <label className="grid gap-2">Access
             <NativeSelect name="audience" defaultValue={audience} className="h-11">
@@ -50,7 +53,7 @@ export default async function Universities({
             {(term || audience) && <Link href="/universities" className="inline-flex min-h-11 items-center text-link underline">Clear filters</Link>}
           </div>
           {results.length ? (
-            <div className="grid gap-4 md:grid-cols-2">
+            <div className="grid gap-4 lg:grid-cols-2">
               {results.map(({ campus, visit, researcher }) => (
                 <Link key={campus.id} href={'/universities/' + campus.id} className="surface-panel group flex flex-col gap-4 p-5 wrap-anywhere transition-colors hover:border-action">
                   <div className="flex items-center gap-3">
@@ -75,6 +78,10 @@ export default async function Universities({
             </div>
           ) : <EmptyState icon={SearchX} title="No universities found" description={term || audience ? 'Try a different name or remove the access filter.' : 'No university profiles are currently available.'} />}
         </>}
+        <div className="flex flex-wrap justify-between gap-x-5 border-t border-line text-sm font-medium text-link">
+          <Link className="inline-flex min-h-11 items-center gap-2 hover:underline" href="/discover">Search research capabilities <ArrowUpRight aria-hidden size={16} /></Link>
+          <Link className="inline-flex min-h-11 items-center gap-2 hover:underline" href="/access?kind=institution">Register a university <ArrowUpRight aria-hidden size={16} /></Link>
+        </div>
       </div>
     </div>
   )
