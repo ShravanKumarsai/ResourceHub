@@ -1,7 +1,6 @@
 import { RouteLink as Link } from '@/components/ui/route-link'
 import { ArrowUpRight, BriefcaseBusiness, Building2, GraduationCap } from 'lucide-react'
 import { workspaceDestination, type WorkspaceId } from '@/lib/auth/access'
-import { LogoutButton } from './logout-actions'
 
 const WORKSPACES = {
   student: { label: 'Student / researcher', hint: 'Find equipment and manage bookings', icon: GraduationCap },
@@ -11,7 +10,7 @@ const WORKSPACES = {
 
 export function RolePicker({ available, studentPath }: { available: WorkspaceId[]; studentPath: string }) {
   return (
-    <section className="w-full">
+    <section className="surface-panel mx-auto w-full max-w-2xl p-5">
       <h1 className="text-2xl font-semibold tracking-tight">Choose a workspace</h1>
       <p className="mt-2 text-sm text-ink-muted">We’ll remember your choice on this device. Switch anytime from your account menu.</p>
       <nav aria-label="Your workspaces" className="my-6 grid gap-3">
@@ -37,7 +36,6 @@ export function RolePicker({ available, studentPath }: { available: WorkspaceId[
         <Link href="/auth/status" className="inline-flex min-h-11 items-center text-sm font-medium text-teal hover:underline">
           Manage memberships
         </Link>
-        <LogoutButton />
       </div>
     </section>
   )

@@ -1,3 +1,4 @@
+import { workspaceInfo } from '@/components/app/workspace-frame'
 import Image from 'next/image'
 import { RouteLink as Link } from '@/components/ui/route-link'
 import {
@@ -101,7 +102,8 @@ export function ResourceShowcaseLoading() {
   )
 }
 
-export function ForInstitutions() {
+export async function ForInstitutions() {
+  const workspace = await workspaceInfo()
   return (
     <section id="institutions" className="container-page scroll-mt-20 py-14 md:py-20">
       <div className="grid items-center gap-8 lg:grid-cols-2 lg:gap-16">
@@ -121,8 +123,13 @@ export function ForInstitutions() {
           <h2 className="mt-3 text-3xl font-semibold sm:text-[38px]">Share your lab with researchers.</h2>
           <p className="text-ink-muted mt-4 leading-7">ResourceHub gives each lab control over who can book its equipment. Set hourly rates in rupees, verify training and manage maintenance alongside reservations.</p>
           <div className="mt-6 flex flex-wrap gap-3">
+            {workspace ? <>
+              <Link href="/access?kind=institution" className={buttonVariants({size:'lg'})}>Register a university <ArrowUpRight /></Link>
+              <Link href="/auth/status" className={buttonVariants({variant:'ghost',size:'lg'})}>Manage access</Link>
+            </> : <>
             <Link href="/register" className={buttonVariants({size:'lg'})}>Join as a manager <ArrowUpRight /></Link>
             <Link href="/institution/login" className={buttonVariants({variant:'ghost',size:'lg'})}>Administrator login</Link>
+            </>}
           </div>
         </div>
       </div>

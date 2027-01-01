@@ -1,3 +1,4 @@
+import { returnPath } from '@/lib/auth/return-path'
 import { NextResponse, type NextRequest } from 'next/server'
 import { accessHref, accessIntent } from '@/lib/auth/intent'
 import { withResource } from '@/lib/auth/access'
@@ -53,7 +54,9 @@ export async function GET(request: NextRequest) {
     if (sso || data.session?.provider_token || ['google', 'azure'].includes(data.user.app_metadata.provider ?? '')) {
       const resource = request.cookies.get('rh_oauth_resource')?.value
       const draft = accessIntent(Object.fromEntries(new URLSearchParams(request.cookies.get('rh_oauth_access')?.value)))
-      const response = redirectTo(draft ? accessHref('/access', draft) : withResource('/auth/workspace', resource))
+      const next = returnPath(request.cookies.get('rh_oauth_next')?.value)
+      const response = redirectTo(next ?? (draft ? accessHref('/access', draft) : withResource('/auth/workspace', resource)))
+      response.cookies.set('rh_oauth_next', '', { path: '/auth/callback', maxAge: 0 })
       response.cookies.set('rh_oauth_access', '', { path: '/auth/callback', maxAge: 0 })
       response.cookies.set('rh_oauth_resource', '', { path: '/auth/callback', maxAge: 0 })
       return response

@@ -88,7 +88,9 @@ export async function OwnerDashboard() {
     user.user_metadata?.name?.trim() ||
     'Resource owner'
   const resources = resourcesResult.data ?? []
-  const paused = resources.filter(resource => resource.under_repair).length
+  const inventory = resources.filter(r=>!r.archived_at)
+  const paused = inventory.filter(resource => resource.under_repair).length
+  const ready = inventory.filter(r=>r.listed && !r.under_repair && r.availability==='available').length
   const pendingRequests = requestsResult.data ?? []
   const sessions = sessionsResult.data ?? []
   const openIncidents = incidentsResult.data ?? []
@@ -124,8 +126,15 @@ export async function OwnerDashboard() {
             </Link>
           ))}
         </div>
+        {!resourcesResult.error && inventory.length>0 && <div className="mt-4 space-y-2 text-sm">
+          <div className="flex flex-wrap justify-between gap-1"><span>{ready} of {inventory.length} listed as available</span>
+            {!sessionsResult.error && <span>{sessionsToday.length} sessions today · {sessions.filter(s=>s.status==='in_use').length} checked out</span>}</div>
+          <progress value={ready} max={inventory.length} aria-label="Available inventory" className="h-2 w-full accent-navy"/>
+        </div>}
         <div className="mt-2 flex flex-wrap gap-x-5 text-sm font-medium text-link">
-          <Link href="/equipment#map" className="inline-flex min-h-11 items-center hover:underline">Floor plans and service</Link>
+          <Link href="/training" className="inline-flex min-h-11 items-center hover:underline">Practical reviews</Link>
+          <Link href="/owner/requests" className="inline-flex min-h-11 items-center hover:underline">Booking queue {requestsResult.count ?? ''}</Link>
+          <Link href="/equipment#map"  className="inline-flex min-h-11 items-center hover:underline">Floor plans and service</Link>
           <Link href="/owner/lab" className="inline-flex min-h-11 items-center hover:underline">Calibration and labels</Link>
         </div>
         <Suspense fallback={<p className="text-sm text-ink-muted">Checking workshop alerts…</p>}><LabAlerts/></Suspense>

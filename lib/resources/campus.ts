@@ -26,6 +26,9 @@ export interface Campus {
   domain: string | null
   departments: string[]
   partners: string[]
+  available?: number
+  subjects?: string[]
+  mark?: string
   resource_count: number
 }
 
@@ -110,7 +113,7 @@ export function directoryResults(directory: Directory, term: string, audience: s
     const visit = visits.has(campus.id)
     const researcher = researchers.has(campus.id)
     if ((audience === 'visit' && !visit) || (audience === 'researcher' && !researcher)) return []
-    const text = [campus.name, campus.city, campus.domain, ...campus.departments].join(' ').toLowerCase()
+    const text = [campus.name, campus.city, campus.domain, ...campus.departments, ...(campus.subjects ?? [])].join(' ').toLowerCase()
     return query.every(word => text.includes(word)) ? [{ campus, visit, researcher }] : []
   })
 }

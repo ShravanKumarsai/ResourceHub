@@ -22,6 +22,7 @@ function useLogout() {
         return
       }
 
+      document.cookie = 'rh_navigation=; Path=/; Max-Age=0; SameSite=Lax'
       saveIntent()
       window.location.replace('/login')
     } catch {

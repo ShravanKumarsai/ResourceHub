@@ -35,8 +35,11 @@ insert into storage.objects(id,bucket_id,name,version) select id,'access-evidenc
 insert into storage.objects(id,bucket_id,name,version,created_at)
 values('50000000-0000-4000-8000-000000000003','access-evidence',
   '10000000-0000-4000-8000-000000000004/50000000-0000-4000-8000-000000000003.pdf','1',now()-interval '8 days');
+insert into auth.sessions(id,user_id,created_at,updated_at)
+values('80000000-0000-4000-8000-000000000007','10000000-0000-4000-8000-000000000004',now(),now());
 set local role authenticated;
 select pg_temp.identity(4);
+select set_config('request.jwt.claims',(auth.jwt()||'{"session_id":"80000000-0000-4000-8000-000000000007"}'::jsonb)::text,true);
 select is((select count(*) from storage.objects where bucket_id='access-evidence'
   and id in ('50000000-0000-4000-8000-000000000001','50000000-0000-4000-8000-000000000003')),0::bigint,
   'Neither a submitted nor an orphaned PDF can be read before scanning');

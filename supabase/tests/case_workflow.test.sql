@@ -51,7 +51,15 @@ create function pg_temp.enrollment() returns jsonb language sql as $$
  select jsonb_build_object('kind','student','institution_id','20000000-0000-4000-8000-000000000001',
    'valid_until',current_date+10,'details',jsonb_build_object('student_id','S4','department','Physics','year','2'))
 $$;
-select set_config('test.id',public.case_workflow('apply',pg_temp.enrollment())#>>'{}',true);
+select public.case_workflow('discard','{"kind":"student"}');
+select set_config('test.key',gen_random_uuid()::text,true);
+select set_config('test.version',public.save_personal_draft(pg_temp.enrollment()||jsonb_build_object('draft_id',current_setting('test.key')),null)::text,true);
+create function pg_temp.submit_draft() returns text language sql as $$
+  select public.case_workflow('apply',pg_temp.enrollment()||jsonb_build_object('draft_id',current_setting('test.key'),'version',current_setting('test.version')))#>>'{}'
+$$;
+select set_config('test.id',pg_temp.submit_draft(),true);
+select is(pg_temp.submit_draft(),current_setting('test.id'),'Retry after lost response returns original application');
+select throws_ok($$select public.save_personal_draft(pg_temp.enrollment()||jsonb_build_object('draft_id',current_setting('test.key')),null)$$,'40001',null,'Late autosave cannot recreate a submitted draft');
 select is(public.case_workflow('mine','{}')->'drafts','[]'::jsonb,'Successful submission clears saved draft');
 create function pg_temp.payload() returns jsonb language sql as $$
  select jsonb_build_object('id',current_setting('test.id'),'institution_id','20000000-0000-4000-8000-000000000001','note','Correct your academic year')

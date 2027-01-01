@@ -11,6 +11,7 @@ import type { WorkspaceId } from '@/lib/auth/access'
 import { createClient } from '@/lib/supabase/client'
 
 export function LoginForm({
+  nextPath,
   initialWorkspace,
   application,
   intent,
@@ -19,6 +20,7 @@ export function LoginForm({
   google,
   microsoft,
 }: {
+  nextPath?: string
   application?: AccessIntent
   initialWorkspace?: WorkspaceId
   intent?: BookingIntent
@@ -85,6 +87,7 @@ export function LoginForm({
           })
       if (error || !data?.url) throw error
       saveIntent(intent)
+      document.cookie = `rh_oauth_next=${encodeURIComponent(nextPath ?? '')}; Path=/auth/callback; Max-Age=${nextPath ? 600 : 0}; SameSite=Lax${location.protocol === 'https:' ? '; Secure' : ''}`
       document.cookie = `rh_oauth_access=${application ? encodeURIComponent(new URLSearchParams(application).toString()) : ''}; Path=/auth/callback; Max-Age=${application ? 600 : 0}; SameSite=Lax${location.protocol === 'https:' ? '; Secure' : ''}`
       document.cookie = `rh_oauth_resource=${resource ?? ''}; Path=/auth/callback; Max-Age=${resource ? 600 : 0}; SameSite=Lax${location.protocol === 'https:' ? '; Secure' : ''}`
       window.location.assign(data.url)
@@ -100,7 +103,7 @@ export function LoginForm({
     if (initialWorkspace) params.set('workspace', initialWorkspace)
     if (resource) params.set('resource', resource)
     // Discard prefetched data from the previous session before entering a workspace.
-    window.location.replace(application ? accessHref('/access', application) : params.size ? `/auth/workspace?${params}` : '/auth/workspace')
+    window.location.replace(nextPath ?? (application ? accessHref('/access', application) : params.size ? `/auth/workspace?${params}` : '/auth/workspace'))
   }
 
   async function signInWithPasskey() {

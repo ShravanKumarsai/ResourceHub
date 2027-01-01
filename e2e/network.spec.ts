@@ -78,6 +78,7 @@ test('planner saves a bundle and offers a choice of times or an alert', async ({
 test('research projects retain grants and experiments across reload', async ({ page }) => {
   await login(page, 'STUDENT')
   await page.goto('/projects')
+  await page.getByRole('button',{name:'New project'}).click()
   await page.getByLabel('Title', { exact: true }).fill('Lab analysis ' + randomUUID().slice(0, 8))
   await page.getByLabel('Proposal').fill('Observe the surfaces of these material samples.')
   await page.getByLabel('Planning budget (₹)').fill('1000')

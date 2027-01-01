@@ -116,9 +116,19 @@ select set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000009602'
 select lives_ok($$select public.safety_desk('verify',jsonb_build_object('id','00000000-0000-4000-8000-000000009631','version',1,
   'member','00000000-0000-4000-8000-000000009621','until',now()+interval '30 days','confirm','yes'))$$,
   'Independent practical verification');
+select is(public.safety_desk('read','{"id":"00000000-0000-4000-8000-000000009631"}')->'certificates','null'::jsonb,'Reading training does not list certificates');
+select set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000009601',true);
+select set_config('test.receipt',public.safety_desk('read','{"id":"00000000-0000-4000-8000-000000009631"}')#>>'{clearance,receipt}',true);
+select ok(length(current_setting('test.receipt'))=36,'Current student certificate issued');
+select set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000009602',true);
+select is(public.safety_desk('read',jsonb_build_object('id','00000000-0000-4000-8000-000000009631','verify',current_setting('test.receipt')))#>>'{certificates,0,receipt}',current_setting('test.receipt'),'Issuing manager verifies certificate');
+select set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000009601',true);
+select is(public.safety_desk('read','{"id":"00000000-0000-4000-8000-000000009631"}')#>>'{clearance,receipt}',current_setting('test.receipt'),'Learner sees their own certificate');
+select is(public.safety_desk('read','{"id":"00000000-0000-4000-8000-000000009631"}')->'certificates','null'::jsonb,'Learner cannot see manager records');
 reset role;
 select is((select decision from resourcehub_private.asset_clearance where resource_id='00000000-0000-4000-8000-000000009631'),'verified','Current certificate is active');
 update public.resources set safety=array['Wear goggles and gloves'] where id='00000000-0000-4000-8000-000000009631';
 select is((select decision from resourcehub_private.asset_clearance where resource_id='00000000-0000-4000-8000-000000009631'),'pending','Changed instructions invalidate earlier clearance');
+select isnt((select receipt::text from resourcehub_private.asset_clearance where resource_id='00000000-0000-4000-8000-000000009631'),current_setting('test.receipt'),'Procedure change invalidates receipt');
 select * from finish();
 rollback;

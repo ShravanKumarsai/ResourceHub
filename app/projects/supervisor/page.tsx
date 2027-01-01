@@ -12,12 +12,7 @@ type Supervised = {
 
 export default async function Supervision() {
   const { data, error } = await finance<Supervised[]>('supervision')
-  return <ToolWorkspace area="Research" links={<>
-      <Link href="/projects">All projects</Link>
-      <Link href="/access">My applications</Link>
-      <Link href="/projects/supervisor" aria-current="page">Faculty supervision</Link>
-      <Link href="/discover">Research discovery</Link>
-    </>}>
+  return <ToolWorkspace area="Research" links={<Link href="/projects">← All projects</Link>}>
     <PageHeader title="Faculty supervision" description="Review experiments, recorded usage and outputs for projects you endorsed."/>
     {error?.code === '42501' ? <p role="alert">Active campus staff access and two-step verification are required.</p>
       : !data ? <p role="alert">Unable to load supervised projects. Reload to retry.</p>

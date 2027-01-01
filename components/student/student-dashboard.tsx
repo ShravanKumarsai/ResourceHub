@@ -1,3 +1,5 @@
+import { RecentlyViewed } from '@/components/explore/recent'
+import { Countdown } from './countdown'
 import { TodayAgenda } from './today-agenda'
 import { Suspense } from 'react'
 import { handoverAction } from '@/app/bookings/schedule'
@@ -105,6 +107,9 @@ async function BookingOverview() {
         <DashboardQueryError title="Your incident summary could not be loaded" />
       ) : null}
 
+      <Suspense fallback={<div role="status" className="surface-panel min-h-24 p-5 text-sm motion-safe:animate-pulse">Checking reminders…</div>}>
+        <TodayAgenda />
+      </Suspense>
       {nextSession && (
         <section className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-line border-l-4 border-l-action bg-white p-4 sm:gap-4 sm:px-6 sm:py-5">
           <div className="min-w-0 wrap-anywhere">
@@ -118,11 +123,12 @@ async function BookingOverview() {
                 <Clock className="size-4 shrink-0" aria-hidden />
                 {formatDate(nextSession.starts_at)}, {indiaTime(nextSession.starts_at)}–{indiaTime(nextSession.ends_at)} IST
               </p>
+              {!paused && <Countdown time={nextSession.status === 'in_use' ? nextSession.ends_at : nextSession.starts_at} returning={nextSession.status === 'in_use'}/>}
               {sessionResource?.location && <p className="flex items-center gap-2"><MapPin className="size-4 shrink-0" aria-hidden />{sessionResource.location}</p>}
             </div>
             {paused && <p className="mt-2 text-sm font-medium text-status-maintenance">Under maintenance · Choose another resource or request a new time.</p>}
           </div>
-          <Link href={action === 'return' || action === 'checkout' ? `/student/handover#booking-${nextSession.id}` : '/student/bookings'}
+          <Link href={action === 'return' || action === 'checkout' ? `/student/handover#booking-${nextSession.id}` : '/student/bookings?booking='+nextSession.id}
             className={buttonVariants({ className: 'group max-sm:w-full' })}>
             {action === 'return' ? 'Return resource' : action === 'checkout' ? 'Check out' : paused ? 'Review options' : 'View booking'}
             <ArrowRight className="size-4 motion-safe:transition-transform motion-safe:group-hover:translate-x-1" aria-hidden />
@@ -141,9 +147,6 @@ async function BookingOverview() {
         </Link>
       )}
 
-      <Suspense fallback={<div role="status" className="surface-panel min-h-24 p-5 text-sm motion-safe:animate-pulse">Checking reminders…</div>}>
-        <TodayAgenda />
-      </Suspense>
       <OperationsSummary label="Booking and incident summary" items={statCards} />
 
       <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_340px]">
@@ -188,6 +191,7 @@ async function BookingOverview() {
           ))}
         </SectionCard>
       </div>
+      <RecentlyViewed/>
     </>
   )
 }

@@ -472,3 +472,13 @@ export async function cancelWaitingListRequest(entryId: string) {
   revalidatePath('/student/activity')
   return { ok: true }
 }
+
+export async function approveSimpleRequests(items:{id:string;version:string}[]) {
+  const {supabase} = await requireWorkspaceRole('resource_manager')
+  if (!Array.isArray(items) || items.length<2 || items.length>5 ||
+    items.some(item=>!item || !UUID_PATTERN.test(item.id) || !Number.isFinite(Date.parse(item.version)))) return false
+  const {data,error} = await supabase.rpc('campus_access',{p_action:'approve_group',p_data:{items}})
+  if (error || data!==items.length) return false
+  for (const path of ['/owner/requests','/owner/dashboard','/student/bookings']) revalidatePath(path)
+  return true
+}

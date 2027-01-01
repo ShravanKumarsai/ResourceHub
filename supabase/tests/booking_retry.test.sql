@@ -99,5 +99,18 @@ select set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000009601'
 select is((select status from public.bookings where id=:'original'),'approved','Declining a move preserves the original');
 select public.appeal_booking(:'moved','Requesting another review by the campus team.');
 select throws_ok(format('select public.appeal_booking(%L,%L)',:'moved','Please review again'),'55000',null,'Duplicate appeals do not create extra cases');
+reset role;
+insert into public.bookings(institution_id,resource_id,requester_membership_id,requester_user_id,starts_at,ends_at,purpose,status,access_kind,booked_rate)
+select '00000000-0000-4000-8000-000000009611','00000000-0000-4000-8000-000000009633','00000000-0000-4000-8000-000000009621',
+ '00000000-0000-4000-8000-000000009601',current_date+d+time '10:00',current_date+d+time '11:00','Simple training session','pending','student',0 from generate_series(10,11)d;
+select set_config('test.selection',jsonb_build_object('items',jsonb_agg(jsonb_build_object('id',id,'version',updated_at) order by id))::text,true)
+ from public.bookings where purpose='Simple training session' and resource_id='00000000-0000-4000-8000-000000009633';
+set local role authenticated;
+select set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000009601',true);
+select throws_ok($$select public.campus_access('approve_group',current_setting('test.selection')::jsonb)$$,'42501',null,'Student cannot approve their own group');
+select set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000009602',true);
+select throws_ok($$select public.campus_access('approve_group',jsonb_set(current_setting('test.selection')::jsonb,'{items,1,version}','"2020-01-01"'))$$,'40001',null,'Stale item rejects entire group');
+select is((select count(*) from public.bookings where resource_id='00000000-0000-4000-8000-000000009633' and purpose='Simple training session' and status='pending'),2::bigint,'Earlier approvals rolled back');
+select is(public.campus_access('approve_group',current_setting('test.selection')::jsonb),'2'::jsonb,'Manager approves two simple requests');
 select * from finish();
 rollback;

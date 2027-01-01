@@ -75,3 +75,28 @@ export function authorizedWorkspaces(memberships: MembershipAccessRow[]) {
     (workspace) => resolveWorkspaceAccess(memberships, workspace).status === 'authorized',
   )
 }
+
+// This controls presentation only. Never use the navigation preference as a grant.
+export function navigationContext(
+  memberships: (MembershipAccessRow & { institutions: { name: string; staff_mfa_required: boolean } })[],
+  options: { preferred?: string; adminCampus?: string; enrolled: boolean },
+) {
+  const preferred: WorkspaceId = options.preferred === 'owner' ? 'resource_manager' :
+    options.preferred === 'institution' ? 'institution_admin' : 'student'
+  const order = [preferred, ...Object.keys(WORKSPACE_ROLE).filter(id => id !== preferred)] as WorkspaceId[]
+  for (const workspace of order) {
+    const { institutionIds } = resolveWorkspaceAccess(memberships, workspace)
+    if (!institutionIds.length) continue
+    const campus = workspace === 'institution_admin' && options.adminCampus && institutionIds.includes(options.adminCampus)
+      ? options.adminCampus : institutionIds[0]
+    const institution = memberships.find(row => row.institution_id === campus)?.institutions
+    if (!options.enrolled && (
+      (workspace === 'resource_manager' && memberships.some(row =>
+        institutionIds.includes(row.institution_id) && row.institutions.staff_mfa_required)) ||
+      (workspace === 'institution_admin' && institution?.staff_mfa_required)
+    )) continue
+    const role = { student: 'student', institution_admin: 'institution', resource_manager: 'owner' } as const
+    return { role: role[workspace], institutionName: institution?.name }
+  }
+  return { role: 'personal' as const, institutionName: undefined }
+}

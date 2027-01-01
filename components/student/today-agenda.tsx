@@ -4,10 +4,10 @@ import { requireWorkspaceRole } from '@/lib/auth/workspace'
 import { formatDate, formatDateTime, indiaDate } from '@/lib/format'
 
 type Agenda = {
-  offers: { name: string; until: string }[]
+  offers: { id: string; name: string; until: string }[]
   applications: { id: string; name: string; kind: string; status: string; until: string }[]
   milestones: { id: string; name: string; content: string; due: string }[]
-  drafts: string[]
+  draft_items: {kind:string; id:string; name?:string}[]
 }
 
 export async function TodayAgenda() {
@@ -18,19 +18,19 @@ export async function TodayAgenda() {
   if (error || !agenda) return <p role="status" className="text-sm text-ink-muted">Today’s reminders are unavailable. Check your bookings and applications directly.</p>
   const items = [
     ...agenda.offers.map(offer => ({
-      label: 'Respond to offer · ' + offer.name, hint: 'By ' + formatDateTime(offer.until), href: '/student/bookings',
+      label: 'Respond to offer · ' + offer.name, hint: 'By ' + formatDateTime(offer.until), href: '/student/bookings#offer-' + offer.id,
     })),
     ...agenda.applications.map(app => ({
       label: (app.status === 'correction' ? 'Correct application' : 'Renew access') + ' · ' + (app.name || app.kind),
       hint: app.status === 'correction' ? 'Changes requested' : 'Expires ' + formatDate(app.until),
-      href: '/access?case=' + app.id,
+      href: '/access?kind=' + app.kind + (app.status === 'correction' ? '&edit=' : '&renew=') + app.id,
     })),
     ...agenda.milestones.map(item => ({
       label: item.name + ' · ' + item.content, href: '/projects?id=' + item.id + '#notebook',
       hint: item.due === today ? 'Due today' : (item.due < today ? 'Overdue · ' : 'Due ') + formatDate(item.due),
     })),
-    ...agenda.drafts.map(kind => ({
-      label: 'Resume ' + kind + ' application', hint: 'Private draft', href: '/access?kind=' + kind + '&resume=1',
+    ...(agenda.draft_items ?? []).map(({kind,id,name}) => ({
+      label: 'Resume ' + kind + ' application', hint: name || 'Private draft', href: '/access?kind=' + kind + '&resume=1&draft=' + id,
     })),
   ]
   function rows(start: number, end?: number) {

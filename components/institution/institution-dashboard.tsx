@@ -34,7 +34,7 @@ interface Institution {
 }
 
 interface InstitutionDashboardProps {
-  reviews: { overdue: number; endorsements: number; conflicts: number } | null
+  reviews: { overdue: number; endorsements: number; conflicts: number; expiring:number; scheduled:number; turnaround:number|null } | null
   pages: Pages
   institution: Institution
   pendingCount: number | null
@@ -68,6 +68,7 @@ export function InstitutionDashboard({
 }: InstitutionDashboardProps) {
   const priorities = [
     { count: openIncidentCount, label: 'Open incidents', href: '/institution/incidents' },
+    { count: reviews?.expiring, label: 'Visitor or research access expires within 14 days', href: '/institution/access?view=grants' },
     { count: reviews?.conflicts, label: 'Access conflicts', href: '/institution/access?view=grants' },
     { count: reviews?.overdue, label: 'Overdue applications', href: '/institution/access?view=requests' },
     { count: reviews?.endorsements, label: 'Overdue endorsements', href: '/institution/access?view=visits' },
@@ -143,6 +144,16 @@ export function InstitutionDashboard({
             },
           ]} />
         </div>
+        <section aria-label="Campus planning" className="surface-panel mt-4 p-4 text-sm">
+          <h2 className="font-semibold">Campus planning</h2>
+          {reviews && <p className="my-2">{reviews.scheduled} confirmed sessions in the next 7 days · {reviews.turnaround==null?'No application decisions in the past 30 days':'Mean review time '+reviews.turnaround+' days over the past 30 days'}</p>}
+          <div className="flex flex-wrap gap-x-5 font-medium text-link [&_a]:inline-flex [&_a]:min-h-11 [&_a]:items-center [&_a:hover]:underline">
+            <Link href="/institution/reports">Usage and department reports</Link>
+            <Link href="/institution/finance">Finance approvals</Link>
+            <Link href="/institution/onboarding">Campus setup</Link>
+            <Link href="/institution/settings">Security rules · Staff MFA {institution.staff_mfa_required?'required':'optional'}</Link>
+          </div>
+        </section>
         <details className="surface-panel mt-5 wrap-anywhere px-4 py-1 text-sm" open={!hasCampusName(institution.name) || resourceCount === 0}>
           <summary className="cursor-pointer py-3 font-semibold marker:text-link hover:text-link">Campus launch checklist</summary>
           <ol className="list-decimal space-y-2 pb-4 pl-5 leading-6 marker:text-link motion-safe:animate-in motion-safe:fade-in motion-safe:slide-in-from-top-1 duration-200">

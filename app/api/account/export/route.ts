@@ -1,3 +1,4 @@
+import { safetyCenter } from '@/app/security/api'
 import { requireAuthenticatedUser } from '@/lib/auth/server'
 
 export const dynamic = 'force-dynamic'
@@ -37,6 +38,9 @@ export async function GET(request: Request) {
   // This uses the session-bound client and the same MFA checks as the profile.
   // Even an administrator gets only their own rows, across their memberships.
   const { supabase, user } = await requireAuthenticatedUser()
+  if (!(await safetyCenter<boolean>('recent')).data) {
+    return new Response(null,{status:303,headers:{...headers,Location:'/login?next=%2Fsecurity'}})
+  }
   try {
     const [profile, preferences, memberships, bookings, notifications, saved, research] = await Promise.all([
       supabase.from('profiles').select('display_name,title,department,created_at,updated_at')

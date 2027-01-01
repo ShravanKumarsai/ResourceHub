@@ -44,6 +44,17 @@ insert into auth.sessions(id,user_id,created_at,updated_at) values
 set local role authenticated;
 select pg_temp.identity(4);
 select set_config('request.jwt.claims',(auth.jwt()||'{"session_id":"80000000-0000-4000-8000-000000000001"}'::jsonb)::text,true);
+select is(public.safety_center('recent','{}'),'true'::jsonb,'New session is fresh');
+select lives_ok($$select public.research_hub('export','{}')$$,'New session can export');
+reset role;
+update auth.sessions set created_at=now()-interval '1 hour' where id='80000000-0000-4000-8000-000000000001';
+set local role authenticated;
+select is(public.safety_center('recent','{}'),'false'::jsonb,'Refresh time cannot substitute for recent sign-in');
+select throws_ok($$select public.research_hub('export','{}')$$,'42501',null,'The export RPC also requires a recent session');
+select throws_ok($$select public.safety_center('revoke','{"id":"80000000-0000-4000-8000-000000000002"}')$$,'42501',null,'Old session cannot revoke another');
+reset role;
+update auth.sessions set created_at=now() where id='80000000-0000-4000-8000-000000000001';
+set local role authenticated;
 select is(jsonb_array_length(public.safety_center('mine','{}')->'sessions'),2,'Only own sessions listed');
 select throws_ok($$select public.safety_center('revoke','{"id":"80000000-0000-4000-8000-000000000001"}')$$,'42501',null,'Cannot revoke current session');
 select throws_ok($$select public.safety_center('revoke','{"id":"80000000-0000-4000-8000-000000000003"}')$$,'42501',null,'Cannot revoke another person’s session');
@@ -75,6 +86,17 @@ select is(public.safety_center('resolve',jsonb_build_object('id',current_setting
 reset role;
 set local role service_role;
 select ok(public.scan_evidence('retention','{}') @> '[{"id":"50000000-0000-4000-8000-000000000003"}]'::jsonb,'Retention review resumes');
+reset role;
+-- A learner with verified TOTP must complete the challenge on direct calls too.
+insert into auth.mfa_factors(id,user_id,factor_type,status,created_at,updated_at)
+values ('80000000-0000-4000-8000-000000000009','10000000-0000-4000-8000-000000000004','totp','verified',now(),now());
+set local role authenticated;
+select pg_temp.identity(4,'aal1');
+select throws_ok($$select public.case_workflow('mine','{}')$$,'42501',null,'Enrolled learner needs MFA for applications');
+select throws_ok($$select public.safety_desk('list','{}')$$,'42501',null,'Enrolled learner needs MFA for training');
+select pg_temp.identity(4,'aal2');
+select lives_ok($$select public.case_workflow('mine','{}')$$,'Verified learner can open applications');
+select lives_ok($$select public.safety_desk('list','{}')$$,'Verified learner can open training');
 reset role;
 select * from finish();
 rollback;

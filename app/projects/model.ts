@@ -1,9 +1,12 @@
 export type Team = {
   profile: { affiliation?: string; orcid?: string; experience?: string }
-  projects: { id: string; name: string; lead: boolean }[]
+  projects: { id: string; name: string; lead: boolean; phase:string; due?:string; done:number; total:number; budget:number; spent:number; unpriced:number }[]
   requests: { id: string; capacity: string; name: string; proposal: string; from: string }[]
 }
 export type Project = {
+  phase:string; revision:number
+  history?:{phase:string; revision:number; changed_at:string; proposal:string}[]
+  suggestions?:{id:string;name:string}[]
   name: string; proposal: string; lead: boolean; id: string; budget: number; funding: string
   sessions: { id: string; name: string; starts_at: string; ends_at: string; planned: number | null; actual: number | null; status: string; rate: number | null }[]
   costs: { id: string; amount: number; label: string; created_at: string }[]

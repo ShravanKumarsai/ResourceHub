@@ -10,6 +10,7 @@ export function CaseHistory({ application }: { application: Application }) {
         <p className="font-medium capitalize">{event.previous === 'rejected' ? 'Appeal submitted' :
           event.previous_details ? 'Amended application' : event.stage === 'correction' ? 'Changes requested' : event.stage}</p>
         <p className="text-xs leading-5 text-ink-muted">{institutionDateTime(event.changed_at)}</p>
+        {event.document_changed && <p>Supporting document added or replaced</p>}
         {event.note && <p>{event.note}</p>}
         {event.previous_details && <details className="mt-1 rounded-lg bg-canvas p-2">
           <summary className="cursor-pointer">Previous version</summary>

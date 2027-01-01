@@ -11,7 +11,7 @@ import { validOrcid } from './model'
 export async function saveProject(op: string, id: string, previous: Feedback, form: FormData): Promise<Feedback> {
   const {supabase} = await requireAuthenticatedUser()
   const data: Record<string,string> = {}
-  for (const key of ['name','proposal','budget','funding','affiliation','orcid','experience','capacity','email','invite','decision','amount','key','label','booking','confirm']) {
+  for (const key of ['phase','revision','name','proposal','budget','funding','affiliation','orcid','experience','capacity','email','invite','decision','amount','key','label','booking','confirm']) {
     const v = form.get(key)
     if (typeof v === 'string') data[key]=v.trim()
   }

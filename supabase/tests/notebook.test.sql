@@ -29,10 +29,18 @@ create function pg_temp.notes(op text, fields jsonb default '{}') returns jsonb 
 $$;
 select ok(not has_function_privilege('anon','public.project_notebook(text,jsonb)','execute'),'No anonymous access');
 select is(pg_temp.notes('add',jsonb_build_object('kind','Milestone','entry','70000000-0000-4000-8000-000000000002','due',current_date,'content','Review data')),'true'::jsonb,'Save milestone');
+select is(public.research_hub('mine','{}')#>>'{projects,0,total}','1','Project cards include milestones');
+create function pg_temp.revision() returns jsonb language sql as $$
+  select public.research_hub('revise',jsonb_build_object('id',current_setting('test.project'),'phase','on hold','revision',1,'proposal','Study surface patterns with optical instruments.'))
+$$;
+select is(pg_temp.revision(),'true'::jsonb,'Lead updates status and proposal');
+select is(public.research_hub('detail',jsonb_build_object('id',current_setting('test.project')))#>>'{history,0,proposal}','Study surface patterns of polymers','Retain previous proposal');
+select throws_ok($$select pg_temp.revision()$$,'P0001',null,'Out of date revision rejected');
 select is(jsonb_array_length(pg_temp.notes('due')),1,'Upcoming work on home screen');
 select throws_ok($$select pg_temp.notes('add',jsonb_build_object('kind','Publication','entry',gen_random_uuid(),'doi','10.1234/abc','content','Article'))$$,'P0001',null,'Publication requires real usage');
 select throws_ok($$select pg_temp.notes('add',jsonb_build_object('kind','Feedback','entry',gen_random_uuid(),'content','Unsafe'))$$,'42501',null,'Cannot impersonate faculty');
 select pg_temp.identity(3);
+select throws_ok($$select pg_temp.revision()$$,'42501',null,'Only lead can revise');
 select throws_ok($$select pg_temp.notes('list')$$,'42501',null,'Staff cannot browse projects');
 reset role;
 insert into resourcehub_private.project_people(project_id,person,capacity,address,decision)

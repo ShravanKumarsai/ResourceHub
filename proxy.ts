@@ -1,8 +1,10 @@
+import { returnPath } from './lib/auth/return-path'
 import { createServerClient } from '@supabase/ssr'
 import { NextResponse, type NextRequest } from 'next/server'
 import { getOptionalSupabaseConfig } from './lib/supabase/config'
 
 export async function proxy(request: NextRequest) {
+  request.headers.set('x-rh-return', returnPath(request.nextUrl.pathname + request.nextUrl.search) ?? '')
   const nonce = Buffer.from(crypto.randomUUID()).toString("base64")
   const policy = `script-src 'self' 'nonce-${nonce}' 'strict-dynamic' ${process.env.NODE_ENV === "development" ? "'unsafe-eval'" : ""}; worker-src 'self'; object-src 'none'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'`
   request.headers.set("Content-Security-Policy", policy)
