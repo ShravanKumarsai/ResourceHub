@@ -274,6 +274,16 @@ export type Database = {
     Functions: {
       session_planner: { Args: { p_action: string; p_data: Json }; Returns: Json }
       booking_pilot: { Args: { p_action: string; p_data: Json }; Returns: Json }
+      booking_intent: { Args: { p_action: string; p_data: Json }; Returns: Json }
+      save_personal_draft: { Args: { p_data: Json; p_version: string | null }; Returns: string }
+      support_snapshot: { Args: { p_data: Json }; Returns: Json }
+      support_action: { Args: { p_action: string; p_data: Json }; Returns: Json }
+      campus_sso: { Args: { p_domain: string; p_provider: string | null }; Returns: boolean }
+      semester: { Args: { p_action: string; p_data: Json }; Returns: Json }
+      ops_signal: { Args: { p_event: string }; Returns: boolean }
+      operations_health: { Args: Record<never, never>; Returns: Json }
+      today_agenda: { Args: Record<never, never>; Returns: Json }
+      project_notebook: { Args: { p_action: string; p_data: Json }; Returns: Json }
       research_hub: { Args: { p_action: string; p_data: Json }; Returns: Json }
       lab_operations: { Args: { p_action: string; p_data: Json }; Returns: Json }
       case_workflow: { Args: { p_action: string; p_data: Json }; Returns: Json }

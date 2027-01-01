@@ -66,6 +66,13 @@ export function InstitutionDashboard({
   pendingApplicants,
   applicantLoadError,
 }: InstitutionDashboardProps) {
+  const priorities = [
+    { count: openIncidentCount, label: 'Open incidents', href: '/institution/incidents' },
+    { count: reviews?.conflicts, label: 'Access conflicts', href: '/institution/access?view=grants' },
+    { count: reviews?.overdue, label: 'Overdue applications', href: '/institution/access?view=requests' },
+    { count: reviews?.endorsements, label: 'Overdue endorsements', href: '/institution/access?view=visits' },
+    { count: pendingCount, label: 'Membership requests', href: '#memberships' },
+  ].filter(item => item.count)
   return (
     <div className="space-y-5 sm:space-y-8">
       <section id="overview" className="scroll-mt-24">
@@ -89,20 +96,16 @@ export function InstitutionDashboard({
           </div>
         </div>
 
-        {reviews && (reviews.overdue + reviews.endorsements + reviews.conflicts > 0) && (
-          <nav aria-label="Access needing attention" className="mt-5 flex flex-wrap items-center gap-x-5 rounded-xl border border-line bg-card px-4 py-2 text-sm">
-            <span className="inline-flex min-h-11 items-center gap-2 font-semibold text-status-pending"><Clock3 size={16} aria-hidden /> Needs attention</span>
-            {[
-              [reviews.overdue, 'overdue applications', 'requests'],
-              [reviews.endorsements, 'overdue endorsements', 'visits'],
-              [reviews.conflicts, 'booking access conflicts', 'grants'],
-            ].map(([count,label,view]) => Number(count) > 0 && (
-              <Link key={view} href={'/institution/access?view=' + view} className="inline-flex min-h-11 items-center gap-2 font-medium text-link hover:underline">
-                {count} {label}<ArrowRight size={15} aria-hidden />
-              </Link>
-            ))}
-          </nav>
-        )}
+        <nav aria-label="Access needing attention" className="mt-5 flex flex-wrap items-center gap-x-5 rounded-xl border border-line bg-card px-4 py-2 text-sm">
+          <h2 className="inline-flex min-h-11 items-center gap-2 font-semibold"><Clock3 size={16} aria-hidden /> Today</h2>
+          {priorities.map(({count,label,href}) => (
+            <Link key={href} href={href} className="inline-flex min-h-11 items-center gap-2 font-medium text-link hover:underline">
+              {label} ({count})<ArrowRight size={15} aria-hidden />
+            </Link>
+          ))}
+          {!priorities.length && <span className="text-ink-muted">{reviews && pendingCount !== null && openIncidentCount !== null ?
+            'No urgent reviews or open incidents.' : 'Some review totals could not be loaded.'}</span>}
+        </nav>
 
         {!hasCampusName(institution.name) && (
           <div className="mt-5 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-line bg-teal-soft p-4 text-sm">

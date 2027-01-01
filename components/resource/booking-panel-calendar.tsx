@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useSearchParams } from 'next/navigation'
 import { ArrowLeft, ArrowRight } from 'lucide-react'
 import { Input } from '@/components/ui/input'
@@ -34,6 +34,8 @@ export function SlotCalendar({ resource, maxHours, onChange, choice }: {
   const initial = choice?.day ?? params.get('date')
   const [date, setDate] = useState(initial && parseUtcDate(initial + 'T00:00:00Z') ? initial : '')
   const [day, setDay] = useState<Day>([])
+  const anchor = useRef(-1)
+  const [dragError, setDragError] = useState('')
   const [first, setFirst] = useState(-1)
   const [last, setLast] = useState(-1)
   const [error, setError] = useState('')
@@ -50,6 +52,7 @@ export function SlotCalendar({ resource, maxHours, onChange, choice }: {
     if (next === date) return
     onChange(null)
     setLoaded(false)
+    setDragError('')
     setDay([])
     setDate(next)
   }
@@ -110,17 +113,43 @@ export function SlotCalendar({ resource, maxHours, onChange, choice }: {
     })
   }, [first, last, day, onChange])
 
-  function selectStart(index: number) {
-    onChange(null)
+  function selectStart(index: number, end = index) {
     setChanged(false)
+    setDragError('')
+    if (index === first && end === last) return
+    onChange(null)
     setFirst(index)
-    setLast(index)
+    setLast(end)
   }
-  const resize = day.map((row,index) => ({
-    label: row.end_label,
-    index,
-    minutes: first < 0 ? 0 : (Date.parse(row.ends_at) - Date.parse(day[first].starts_at)) / 60000,
-  })).filter(row => row.minutes > 0 && row.minutes <= maxHours * 60)
+
+  function optionsFrom(start: number) {
+    const options: {label: string; index: number; minutes: number}[] = []
+    if (start < 0 || !day[start]) return options
+    for (let index = start; index < day.length; index++) {
+      const row = day[index]
+      if (unavailable(row) || (index > start && Date.parse(day[index - 1].ends_at) !== Date.parse(row.starts_at))) break
+      const minutes = (Date.parse(row.ends_at) - Date.parse(day[start].starts_at)) / 60000
+      if (minutes > maxHours * 60) break
+      options.push({ label: row.end_label, index, minutes })
+    }
+    return options
+  }
+
+  function drop(index: number) {
+    if (anchor.current < 0) return
+    const start = Math.min(anchor.current, index)
+    const end = Math.max(anchor.current, index)
+    anchor.current = -1
+    if (!optionsFrom(start).some(option => option.index === end) || day.slice(start, end + 1).some(row => row.state !== 'Open')) {
+      setDragError('Drag across consecutive open times within the duration limit.')
+      return
+    }
+    selectStart(start, end)
+  }
+
+  const resize = optionsFrom(first)
+  const shortcuts = resize.filter(row => [30, 60, 90, 120].includes(row.minutes) &&
+    day.slice(first, row.index + 1).every(slot => slot.state === 'Open'))
   return (
     <>
       <div>
@@ -141,10 +170,21 @@ export function SlotCalendar({ resource, maxHours, onChange, choice }: {
       ) : (
         <>
           {changed && <p role="alert" className="text-status-pending text-sm">That start time is no longer open. Choose another time.</p>}
+          <p className="text-xs text-ink-muted">Choose a start and duration, or drag across open times.</p>
+          {dragError && <p role="alert" className="text-sm text-status-rejected">{dragError}</p>}
           <div role="group" aria-label="Choose a start time" className="grid max-h-56 grid-cols-[repeat(auto-fit,minmax(90px,1fr))] gap-1.5 overflow-y-auto p-1 motion-safe:animate-in motion-safe:fade-in duration-150">
             {day.map((row, index) => (
               <button key={row.starts_at} type="button" onClick={() => selectStart(index)} disabled={unavailable(row)}
-                aria-pressed={index === first}
+                draggable={row.state === 'Open'}
+                onDragStart={event => {
+                  anchor.current = index
+                  event.dataTransfer.effectAllowed = 'move'
+                  event.dataTransfer.setData('text/plain', row.label)
+                }}
+                onDragOver={event => { if (anchor.current >= 0) event.preventDefault() }}
+                onDrop={event => { event.preventDefault(); drop(index) }}
+                onDragEnd={() => { anchor.current = -1 }}
+                aria-pressed={index >= first && index <= last}
                 className={'flex min-h-12 flex-col items-center justify-center rounded-lg border px-1 py-1.5 text-sm font-semibold tabular-nums transition-colors motion-safe:enabled:active:scale-95 ' +
                   (index === first ? 'border-navy bg-navy text-white'
                     : index > first && index <= last ? 'border-teal bg-teal-soft text-teal'
@@ -164,12 +204,17 @@ export function SlotCalendar({ resource, maxHours, onChange, choice }: {
               </NativeSelect>
             </label>
             <label className="text-[13px] font-medium">End
-              <NativeSelect id="bk-end" value={last} disabled={first < 0} onChange={e => { onChange(null); setLast(Number(e.target.value)) }}>
+              <NativeSelect id="bk-end" value={last} disabled={first < 0} onChange={e => selectStart(first, Number(e.target.value))}>
                 <option value={-1} disabled>Select</option>
                 {resize.map(row => <option key={row.index} value={row.index}>{row.label} · {row.minutes} min</option>)}
               </NativeSelect>
             </label>
           </div>
+          {shortcuts.length > 1 && <div role="group" aria-label="Quick duration" className="flex flex-wrap gap-1.5">
+            {shortcuts.map(row => <button type="button" key={row.index} aria-pressed={row.index === last}
+              className="min-h-11 flex-1 whitespace-nowrap rounded-lg border border-line px-2 text-sm tabular-nums transition-colors hover:border-navy aria-pressed:bg-navy aria-pressed:text-white motion-safe:active:scale-95"
+              onClick={() => selectStart(first, row.index)}>{row.minutes} min</button>)}
+          </div>}
           {first < 0 && <p className="text-ink-muted text-sm" role="status">Choose a start time above or try a different date.</p>}
           {day[first] && day[last] && (
             <p className="rounded-lg bg-teal-soft p-3 text-[13px] font-medium leading-5 tabular-nums" role="status">

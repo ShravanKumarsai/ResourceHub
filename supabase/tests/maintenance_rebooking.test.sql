@@ -132,7 +132,7 @@ reset role;
 update public.resources set under_repair=true where id='00000000-0000-4000-8000-000000009634';
 -- Simulate a session that passed before repair completion.
 update public.resources set under_repair=false where id='00000000-0000-4000-8000-000000009634';
-update public.bookings set starts_at=now()-interval '2 hours',ends_at=now()-interval '1 hour' where status='approved';
+update public.bookings set starts_at=now()-interval '2 hours',ends_at=now()-interval '1 hour' where resource_id='00000000-0000-4000-8000-000000009634' and status='approved';
 set local role authenticated;
 select set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000009601',true);
 select lives_ok($$select public.reschedule_resource_booking((select id from public.bookings where status='approved'),'00000000-0000-4000-8000-000000009634',

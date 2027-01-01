@@ -21,7 +21,14 @@ export default async function Pilot(){
   const context=await accessContext()
   if (!context) return <Link href="/institution/access" className="text-link underline">Set up two-step verification to continue</Link>
   const campus=context.institution.id
-  const {data,error}=await context.supabase.rpc('pilot_admin',{p_action:'readiness',p_data:{campus}})
+  const [{data,error}, snapshot] = await Promise.all([
+    context.supabase.rpc('pilot_admin',{p_action:'readiness',p_data:{campus}}),
+    context.supabase.rpc('support_snapshot',{p_data:{pilot:campus}}),
+  ])
+  const pilot = snapshot.data as unknown as {
+    sessions:number; borrowers:number; completed:number; cancelled:number; disrupted:number
+    waiting:number; oldest:string|null
+  } | null
   if (error || !data) return <p role="alert">Campus readiness is unavailable. Verify your sign-in and try again.</p>
   const x=data as unknown as Readiness
   const checks:[boolean,string,string,string][]=[
@@ -35,6 +42,18 @@ export default async function Pilot(){
   ]
   return <div className="space-y-6 wrap-anywhere">
     <PageHeader title="Campus readiness" description={x.name+' · Staff MFA '+(x.required?'required':'optional')}/>
+    <SectionCard title="Campus activity" description="Sessions scheduled to start in the past 30 days. Disruptions may overlap with cancellations."
+      actions={<Link className="inline-flex min-h-11 items-center font-medium text-link underline" href="/support?view=staff">Support queue</Link>}>
+      {pilot ? <>
+        <dl className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-5">
+          {[['Bookings',pilot.sessions], ['Borrowers',pilot.borrowers], ['Completed',pilot.completed],
+            ['Cancelled',pilot.cancelled], ['Disrupted',pilot.disrupted]].map(([label,value]) =>
+            <div key={label}><dt className="text-sm text-ink-muted">{label}</dt><dd className="text-2xl font-semibold tabular-nums">{value}</dd></div>)}
+        </dl>
+        <p className="mt-4 border-t border-line pt-4 text-sm">{pilot.waiting} tickets currently waiting for staff
+          {pilot.oldest && ' · Oldest update '+formatDateTime(pilot.oldest)}</p>
+      </> : <p role="status">Activity counts are temporarily unavailable.</p>}
+    </SectionCard>
     <div className="grid items-start gap-5 lg:grid-cols-2">
       <SectionCard title="Pilot checklist">
         <p className="text-sm text-ink-muted">Live counts only. Confirm approvals, safety and recovery with your university before launch.</p>

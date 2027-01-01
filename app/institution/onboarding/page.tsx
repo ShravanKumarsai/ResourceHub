@@ -110,6 +110,10 @@ export default async function Onboarding({ searchParams }: {
     <section id="enrollment" className="surface-panel scroll-mt-28 space-y-3 p-5">
       <h2 className="text-xl font-semibold">Enrollment · {setup.roster_count} students</h2>
       <Link className="inline-flex min-h-11 items-center text-link underline" href="/institution/access?view=roster">Import or update students</Link>
+      <div className="rounded-xl bg-canvas px-4 py-2 text-sm">
+        <Link className="inline-flex min-h-11 items-center font-semibold text-link underline" href="/institution/semester">Manage semester access</Link>
+        <p className="pb-2 text-ink-muted">Check university sign-in, set department rules and review enrollments for renewal or graduation.</p>
+      </div>
       <h3 className="font-semibold">Expired or due within 30 days</h3>
       {!setup.renewals.length ? <p>No renewals due.</p> : <ul className="divide-y divide-line text-sm">
         {setup.renewals.map(row => <li className="py-3" key={row.email}>{row.email}

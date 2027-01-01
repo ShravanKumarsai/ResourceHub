@@ -17,5 +17,5 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 
 export default async function ResourcePage({ params, searchParams }: Props) {
   const [{ id }, { from, mode, date, start, end }] = await Promise.all([params, searchParams])
-  return <ResourceDetail id={id} from={from} mode={mode==="hi" || mode==="lite" ? mode : undefined} lowData={mode==="booking"} draft={{date,start,end}} />
+  return <ResourceDetail id={id} from={from} mode={mode==="hi" || mode==="ta" || mode==="lite" ? mode : undefined} lowData={mode==="booking"} draft={{date,start,end}} />
 }

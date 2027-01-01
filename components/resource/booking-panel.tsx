@@ -3,6 +3,7 @@
 import { RouteLink as Link } from '@/components/ui/route-link'
 import { useSearchParams } from 'next/navigation'
 import { useChoicePreview } from './choice-preview'
+import { BookingHold } from './booking-hold'
 import { useSchedule } from './week-schedule'
 import { SlotCalendar, type Selection } from './booking-panel-calendar'
 import { ProgressButton } from '@/components/app/action-progress'
@@ -38,6 +39,7 @@ export function BookingPanel({ resource, bookingsHref, quote }: { resource: Reso
   const [ack, setAck] = useState(false)
   const [submitted, setSubmitted] = useState<{ id: string; status: string | null } | null>(null)
   const [touched, setTouched] = useState(false)
+  const [holding, setHolding] = useState(false)
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [isJoiningWaitlist, setIsJoiningWaitlist] = useState(false)
   const [checkAttempt, setCheckAttempt] = useState(0)
@@ -73,11 +75,18 @@ export function BookingPanel({ resource, bookingsHref, quote }: { resource: Reso
       }
       setSource({ id, start: data.starts_at, name: (data.resources as { name?: string } | null)?.name ?? 'Original session',
         protected: data.status === 'approved' })
-      setPurpose(data.purpose)
+      const group = /^\[Group request for (10|[2-9]) people\] /.exec(data.purpose)
+      if (group && resource.approval === 'Owner approval') {
+        setParty(Number(group[1]))
+        setPurpose(data.purpose.slice(group[0].length))
+      } else {
+        setParty(1)
+        setPurpose(data.purpose)
+      }
     }
     void load(replaces).catch(() => { if (active) setSource(null) })
     return () => { active = false }
-  }, [replaces, resource.id])
+  }, [replaces, resource.id, resource.approval])
 
   const campus = params.get('campus')
   const campusMismatch = !!campus && !!resource.institutionId && campus !== resource.institutionId
@@ -87,7 +96,7 @@ export function BookingPanel({ resource, bookingsHref, quote }: { resource: Reso
 
   const availability = checked?.range === timeRange ? checked.result : null
   const checking = Boolean(timeRange && !unavailable && !availability && !availabilityError)
-  const busy = isSubmitting || isJoiningWaitlist
+  const busy = isSubmitting || isJoiningWaitlist || holding
 
   useEffect(() => {
     setEnabled(!busy && !submitted && !unavailable)
@@ -121,7 +130,7 @@ export function BookingPanel({ resource, bookingsHref, quote }: { resource: Reso
     start: new Date(Date.parse(timeRange.startsAt) + index * 604800000).toISOString(),
     end: new Date(Date.parse(timeRange.endsAt) + index * 604800000).toISOString(),
   })) : []
-  const preview = useChoicePreview(resource.id, sessions)
+  const preview = useChoicePreview(resource.id, sessions, checkAttempt)
   const windows = accessWindows(quote)
   const terms = sessions.map(session => sessionTerms(windows, session))
   const selection = JSON.stringify([resource.id, sessions, terms, replaces])
@@ -186,7 +195,7 @@ export function BookingPanel({ resource, bookingsHref, quote }: { resource: Reso
         purpose: party>1 ? '[Group request for '+party+' people] '+purpose.trim() : purpose.trim(),
         replaces,
       }
-      const fingerprint = JSON.stringify([request,weeks])
+      const fingerprint = JSON.stringify([request, weeks, project?.id])
       let requestKey = idempotencyRequest.current
       if (requestKey?.fingerprint !== fingerprint) {
         requestKey = { fingerprint, key: crypto.randomUUID(), extraWeeks: Array.from({length:weeks-1},()=>crypto.randomUUID()) }
@@ -338,7 +347,7 @@ export function BookingPanel({ resource, bookingsHref, quote }: { resource: Reso
           <select className="h-11 rounded-lg border border-line bg-white px-3" value={party} onChange={e=>setParty(Number(e.target.value))}>
             {Array.from({length:10},(_,i)=><option value={i+1} key={i}>{i+1}</option>)}
           </select>
-          {party>1 && <span className="text-xs leading-5 text-ink-muted">The manager must confirm capacity. This request grants no additional accounts access or training clearance.</span>}
+          {party>1 && <span className="text-xs leading-5 text-ink-muted">Invite attendees from My bookings. Each must have access and training. The manager confirms capacity.</span>}
         </label>}
         {!!sessions.length && <div aria-live="polite" className="grid gap-2 rounded-lg bg-canvas p-3 text-sm">
           <strong>Session eligibility · IST</strong>
@@ -355,6 +364,14 @@ export function BookingPanel({ resource, bookingsHref, quote }: { resource: Reso
             </div>
           })}
         </div>}
+        {timeRange && availability?.hold && <BookingHold
+          hold={availability.hold}
+          resource={resource.id}
+          range={timeRange}
+          offer={weeks === 1 && !replaces && !blocked && !outsideAccess && !!preview}
+          setHolding={setHolding}
+          recheck={() => { setCheckAttempt(n => n + 1); refresh() }}
+        />}
         <div>
           <label htmlFor="bk-purpose" className="mb-1.5 block text-[13px] font-medium">
             Purpose of use
@@ -397,10 +414,12 @@ export function BookingPanel({ resource, bookingsHref, quote }: { resource: Reso
           This resource is not currently accepting requests.
         </div>
       ) : null}
-      {availability?.hardConflict ? (
+      {availability?.hardConflict && !availability.hold?.blockedUntil ? (
         <div role="alert" className="bg-status-rejected-bg text-status-rejected mt-4 flex gap-2 rounded-lg p-3 text-[13px] leading-5">
           <AlertTriangle className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
-          This time is reserved. Choose another slot or check the waiting list below.
+          <div>This time is reserved. Choose another slot{availability.canJoinWaitingList ? ' or check the waiting list below' : ''}.
+            {availability.medianWait != null && <p className="mt-1">Median wait to accept an offer here was {availability.medianWait || 'under 1'} min for successful applicants over the past 90 days. Offers depend on cancellations.</p>}
+          </div>
         </div>
       ) : null}
       {availability && !availability.hardConflict && availability.resourceAvailable && !blocked && !outsideAccess && preview ? (

@@ -10,7 +10,9 @@ import { Textarea } from '@/components/ui/textarea'
 import { NativeSelect } from '@/components/ui/native-select'
 import { isUuid } from '@/lib/auth/access'
 import { formatDateTime, formatINR } from '@/lib/format'
-import { loadDesk, saveDesk } from './desk'
+import { WorkshopPanels, SupplyReviews, ServiceForecast, type Workshop, type Review } from './workshop'
+import { LabMap, type LabUnit } from './lab-map'
+import { loadDesk, loadWorkshop, saveDesk } from './desk'
 
 export const metadata = { title: 'Equipment service' }
 
@@ -21,21 +23,28 @@ type Passport = {
   name: string; location: string; manager: boolean; held: boolean; hours: number
   interval: number | null; tag?: string; condition?: string
   stock: Stock[] | null; history: Work[] | null; staff: { id: string; name: string }[] | null
-  job: (Work & { id: string; status: string; opened_at: string; technician: string | null }) | null
+  job: (Work & { id: string; status: string; opened_at: string; technician: string | null; due_at: string | null }) | null
 }
 
 export default async function Equipment({ searchParams }: { searchParams: Promise<{ id?: string }> }) {
   const { id } = await searchParams
   if (id && !isUuid(id)) notFound()
   const unit = id ? await loadDesk<Passport>('service_desk', id) : null
-  const units = !id ? await loadDesk<Listing[]>('service_desk') : null
+  const [units, reviews, overview, workshop] = await Promise.all([
+    !id ? loadDesk<Listing[]>('service_desk') : null,
+    !id ? loadWorkshop<Review[]>('lab_reviews') : null,
+    !id ? loadWorkshop<LabUnit[]>('lab_overview') : null,
+    id && unit?.manager ? loadWorkshop<Workshop>('lab_read', id) : null,
+  ])
   return <ToolWorkspace area="Lab operations" links={<>
       <Link href="/equipment" aria-current={id ? 'location' : 'page'}>All equipment</Link>
       {id && unit?.manager && <Link href={'/owner/lab?resource='+id}>Inspections</Link>}
       <Link href={id && unit?.manager ? '/training?id='+id : '/training'}>Training passport</Link>
     </>}>
     <PageHeader title={unit?.name ?? 'Equipment service'} description={unit?.location ?? 'Units you manage and work orders assigned to you.'}/>
-    {unit && id ? <Service id={id} unit={unit}/> : units ?
+    {!id && <SupplyReviews reviews={reviews}/>}
+    {!!overview?.length && <LabMap units={overview}/>}
+    {unit && id ? <Service id={id} unit={unit} workshop={workshop}/> : units ?
       <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
         {!units.length && <p>No assigned units or service orders.</p>}
         {units.map(r => <SectionCard key={r.id} actions={r.retired_at ? <Badge tone="completed">Retired</Badge> : r.under_repair ? <Badge tone="maintenance">Maintenance</Badge> : undefined} title={r.name} description={r.campus+' · '+r.location}>
@@ -48,11 +57,11 @@ export default async function Equipment({ searchParams }: { searchParams: Promis
   </ToolWorkspace>
 }
 
-function Service({ id, unit }: { id: string; unit: Passport }) {
+function Service({ id, unit, workshop }: { id: string; unit: Passport; workshop: Workshop | null }) {
   const save = (action: string) => saveDesk.bind(null, 'service_desk', id, action)
   const job = unit.job
   return <>
-    {unit.manager && <JumpLinks sections={{interval:'Maintenance', stock:'Consumables', history:'History'}}/>}
+    {unit.manager && <JumpLinks sections={{interval:'Maintenance', stock:'Consumables', history:'History', ...(workshop ? {supplies:'Purchases', asset:'Lifecycle'} : {})}}/>}
     <section className="grid grid-cols-2 gap-px overflow-hidden rounded-xl border border-line bg-line lg:grid-cols-4" aria-label="Equipment passport">
       {[
         ['Asset tag', unit.tag || 'Unassigned'],
@@ -68,6 +77,16 @@ function Service({ id, unit }: { id: string; unit: Passport }) {
         {job ? <>
           <p>{formatDateTime(job.opened_at)} · {job.status}</p>
           <p className="font-medium">{job.reason}</p>
+          {job.due_at && <p className="flex flex-wrap items-center gap-2">
+            {job.status === 'open' && Date.parse(job.due_at) < Date.now() && <Badge tone="rejected">Overdue</Badge>}
+            Report due {formatDateTime(job.due_at)}
+          </p>}
+          {unit.manager && job.technician && job.status === 'open' && <WorkflowForm action={save('lab_deadline')} label="Set report deadline">
+            <input type="hidden" name="job" value={job.id}/>
+            <input type="hidden" name="technician" value={job.technician}/>
+            <input type="hidden" name="previous" value={job.due_at ?? ''}/>
+            <label>Due within one year (IST)<Input type="datetime-local" name="until" required/></label>
+          </WorkflowForm>}
           {job.status === 'submitted' && <p>{job.report} · {formatINR(job.cost_inr)}</p>}
           {unit.manager ? <>
             {job.status === 'submitted' && <WorkflowForm action={save('accept')} label="Accept service">
@@ -83,7 +102,7 @@ function Service({ id, unit }: { id: string; unit: Passport }) {
                 <option value="">Choose staff</option>
                 {unit.staff.map(s => <option key={s.id} value={s.id}>{s.name} · {s.id.slice(0,6)}</option>)}
               </NativeSelect></label>
-              {job.technician && <p>Reassigning clears the current report and requests a fresh inspection.</p>}
+              {job.technician && <p>Reassigning clears the current deadline and report and requests a fresh inspection.</p>}
             </WorkflowForm> : <p>Ask a campus administrator to confirm another active staff member.</p>}
           </> : job.status === 'open' && <WorkflowForm action={save('submit')} label="Send for review">
             <input type="hidden" name="job" value={job.id}/>
@@ -97,6 +116,7 @@ function Service({ id, unit }: { id: string; unit: Passport }) {
       </SectionCard>
       {unit.manager && <>
         <SectionCard icon={<CalendarClock />} id="interval" title="Preventive maintenance" description="Confirmed usage automatically pauses bookings when service is due.">
+          {workshop && <ServiceForecast data={workshop} id={id}/>}
           <WorkflowForm action={save('interval')} label="Save interval">
             <label>Service every (hours)<Input name="hours" type="number" required min={1} max={100000} defaultValue={unit.interval ?? ''}/></label>
             {unit.interval && <progress aria-label="Service interval used" className="w-full accent-orange-500" value={Math.min(unit.hours,unit.interval)} max={unit.interval}/>}
@@ -112,6 +132,8 @@ function Service({ id, unit }: { id: string; unit: Passport }) {
             <p>{h.reason}</p><p>{h.report}</p>
           </div>) ?? <p>No completed work orders.</p>}
         </SectionCard>
+        {workshop ? <WorkshopPanels id={id} data={workshop} items={unit.stock?.map(s => s.item) ?? []}/>
+          : <p role="alert">Supply requests and lifecycle details are unavailable. Reload to try again.</p>}
         <details className="surface-panel p-5">
           <summary className="cursor-pointer font-semibold text-status-rejected">Retire equipment</summary>
           <p className="my-3 text-sm">Permanently archive this unit after resolving all bookings and holds. Its service history stays on file.</p>

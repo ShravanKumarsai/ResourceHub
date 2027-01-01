@@ -1,3 +1,5 @@
+import { Notebook } from './notebook'
+import { Suspense } from 'react'
 import { Folders, FolderPlus, Contact, CalendarDays, FileText, Users, Wallet } from 'lucide-react'
 import { JumpLinks, ToolWorkspace } from '@/components/app/tool-workspace'
 import { notFound } from 'next/navigation'
@@ -18,9 +20,9 @@ import { balance, type Project, type Team } from './model'
 
 export const metadata = { title:'Research projects' }
 
-export default async function Projects({searchParams}:{searchParams:Promise<{id?:string}>}) {
+export default async function Projects({searchParams}:{searchParams:Promise<{id?:string;notes?:string}>}) {
   const {supabase} = await requireAuthenticatedUser()
-  const {id} = await searchParams
+  const {id,notes} = await searchParams
   if (id && !isUuid(id)) notFound()
   const {data,error}=await supabase.rpc('research_hub',{p_action:id?'detail':'mine',p_data:id?{id}:{}})
   if (error?.code==='42501') notFound()
@@ -31,7 +33,7 @@ export default async function Projects({searchParams}:{searchParams:Promise<{id?
       <Link href="/projects/supervisor">Faculty supervision</Link>
       <Link href="/discover">Research discovery</Link>
     </>}>
-    {id ? <Detail p={data as unknown as Project}/> : <Index team={data as unknown as Team}/>}
+    {id ? <Detail page={Math.max(1,Math.min(10001,Math.floor(Number(notes))||1))} p={data as unknown as Project}/> : <Index team={data as unknown as Team}/>}
   </ToolWorkspace>
 }
 function Index({team}:{team:Team}) {
@@ -56,6 +58,7 @@ function Index({team}:{team:Team}) {
           </WorkflowForm>
         </SectionCard>)}
         <SectionCard icon={<Contact />} title="Research profile">
+          {team.profile.orcid && <a className="mb-3 inline-flex min-h-11 items-center gap-2 text-sm text-link underline" href={'https://orcid.org/'+team.profile.orcid} rel="noreferrer">View public ORCID record <ArrowUpRight className="size-4" aria-hidden/></a>}
           <WorkflowForm action={saveProject.bind(null,'profile','')} label="Save profile">
             <label>Affiliation<Input name="affiliation" maxLength={160} defaultValue={team.profile.affiliation || ''}/></label>
             <label>ORCID iD · self-reported<Input name="orcid" placeholder="0000-0000-0000-0000" defaultValue={team.profile.orcid || ''}/></label>
@@ -74,11 +77,11 @@ function Index({team}:{team:Team}) {
     </div>
   </>
 }
-function Detail({p}:{p:Project}) {
+function Detail({p,page}:{p:Project;page:number}) {
   const action=(op:string)=>saveProject.bind(null,op,p.id)
   return <>
     <PageHeader title={p.name} description={p.funding || 'Research project'} actions={<Link href={'/access?kind=researcher&projectId='+p.id} className={buttonVariants()}>Apply for equipment</Link>}/>
-    <JumpLinks sections={{sessions:'Sessions', grant:'Grant', timeline:'Timeline', ...(p.lead ? { team:'Team' } : {}), budget:'Budget'}}/>
+    <JumpLinks sections={{sessions:'Sessions', grant:'Grant', timeline:'Timeline', notebook:'Notebook', ...(p.lead ? { team:'Team' } : {}), budget:'Budget'}}/>
     <div className="grid grid-cols-2 gap-4 rounded-xl bg-navy p-5 text-white md:grid-cols-5">
       {Object.entries({Budget:p.budget,Planned:p.planned,Usage:p.actual,Adjustments:p.adjustments,Remaining:balance(p)}).map(([k,v])=><div key={k}>
         <span className="text-xs">{k}</span><strong className={'block text-xl tabular-nums '+(k==='Remaining'?'text-emphasis':'')}>{formatINR(v)}</strong>
@@ -112,6 +115,7 @@ function Detail({p}:{p:Project}) {
             <label>Role<NativeSelect name="capacity"><option value="collaborator">Collaborator</option><option value="supervisor">Supervisor</option></NativeSelect></label>
           </WorkflowForm>
         </SectionCard>}
+        <Suspense fallback={<p role="status">Loading notebook…</p>}><Notebook project={p.id} page={page}/></Suspense>
         <SectionCard icon={<Wallet />} id="budget" title="Budget details">
           {p.lead && <WorkflowForm action={action('budget')} label="Update budget">
             <label>Budget (₹)<Input name="budget" type="number" min={0} step="0.01" defaultValue={p.budget} required/></label>

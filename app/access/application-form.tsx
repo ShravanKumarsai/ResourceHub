@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useState, type FormEvent, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { useRouter } from 'next/navigation'
 import { toast } from 'sonner'
 import { ProgressButton } from '@/components/app/action-progress'
@@ -16,6 +16,8 @@ import { institutionDateTime } from '@/components/institution/ist'
 import { applicationData, validEvidence, type Initial, type Mine } from './model'
 
 type FormProps = {
+  draftVersion: string | null
+  resume: boolean
   draft: AccessIntent
   directory: Directory
   homes: Mine['homes']
@@ -63,7 +65,7 @@ function ProjectFields({ researcher, details }: { researcher: boolean; details: 
   </>
 }
 
-export function ApplicationForm({ draft, homes, directory, initial, correction, userId, email, today }: FormProps) {
+export function ApplicationForm({ draftVersion, resume, draft, homes, directory, initial, correction, userId, email, today }: FormProps) {
   const router = useRouter()
   const { kind } = draft
   const external = kind === 'visit' || kind === 'researcher'
@@ -105,18 +107,63 @@ export function ApplicationForm({ draft, homes, directory, initial, correction, 
   maxDate.setUTCFullYear(maxDate.getUTCFullYear() + (external ? 2 : 8))
   const max = maxDate.toISOString().slice(0, 10)
 
+  const version = useRef(draftVersion)
+  const automatic = useRef(!draftVersion || resume)
+  const timeout = useRef<number | undefined>(undefined)
+  const writes = useRef(Promise.resolve(true))
+  const sequence = useRef(0)
+  const [progress, setProgress] = useState('')
+  useEffect(() => () => window.clearTimeout(timeout.current), [])
+
+  function persist(form: HTMLFormElement, revision: number) {
+    const data = applicationData(kind, new FormData(form))
+    // Serialize background and explicit saves. A delayed reply must never
+    // mark a newer edit saved or replace another tab's newer revision.
+    writes.current = writes.current.then(async () => {
+      if (revision !== sequence.current) return false
+      setProgress('Saving privately…')
+      try {
+        const result = await createClient().rpc('save_personal_draft', { p_data: data, p_version: version.current })
+        if (result.error || !result.data) {
+          if (result.error?.code === '40001') {
+            automatic.current = false
+            setProgress('This draft changed elsewhere. Copy your edits before reloading.')
+            return false
+          }
+          throw result.error
+        }
+        version.current = result.data
+        automatic.current = true
+        if (revision === sequence.current) setProgress('Private draft saved')
+        return true
+      } catch {
+        setProgress('Draft not saved. Check your connection and retry.')
+        return false
+      }
+    })
+    return writes.current
+  }
+
+  function scheduleSave(event: FormEvent<HTMLFormElement>) {
+    const field = event.target as HTMLInputElement
+    if (correction || !automatic.current || pending || !field.name || field.type === 'file') return
+    const form = event.currentTarget
+    const revision = ++sequence.current
+    window.clearTimeout(timeout.current)
+    setProgress('Unsaved edits')
+    timeout.current = window.setTimeout(() => void persist(form, revision), 1000)
+  }
+
   async function save(form: HTMLFormElement) {
     if (pending) return
-    const data = applicationData(kind, new FormData(form))
+    window.clearTimeout(timeout.current)
     setPending(true)
     setError('')
     try {
-      const { error } = await createClient().rpc('case_workflow', { p_action: 'save', p_data: data })
-      if (error) throw error
-      toast.success('Private draft saved. Attach your PDF when you submit.')
-      router.refresh()
-    } catch {
-      setError('Could not save your draft. Keep this page open and retry.')
+      if (await persist(form, ++sequence.current)) {
+        toast.success('Private draft saved. Attach your PDF when you submit.')
+        router.refresh()
+      }
     } finally {
       setPending(false)
     }
@@ -130,6 +177,8 @@ export function ApplicationForm({ draft, homes, directory, initial, correction, 
     setError('')
     setPending(true)
     try {
+      window.clearTimeout(timeout.current)
+      await writes.current
       const client = createClient()
       const file = form.get('evidence')
       if (file instanceof File && file.size) {
@@ -176,7 +225,7 @@ export function ApplicationForm({ draft, homes, directory, initial, correction, 
     <Link href="/access?kind=student" className="font-medium text-link underline">Apply for student enrollment</Link>
   </div>
 
-  return <form onSubmit={send} className="space-y-4">
+  return <form onSubmit={send} onChange={scheduleSave} className="space-y-4">
     <fieldset className="min-w-0 space-y-4 [&_input]:min-h-11 [&_select]:h-11 [&_select]:text-base md:[&_select]:text-sm" disabled={pending}>
       {kind === 'institution' ? <InstitutionFields email={email} details={details} /> : <>
         {kind === 'visit' && <>
@@ -252,6 +301,7 @@ export function ApplicationForm({ draft, homes, directory, initial, correction, 
       </Field>
       <p className={hint}>One private PDF, up to 5 MB. Share only the proof reviewers need. Omit unrelated personal information.</p>
     </fieldset>
+    {!correction && <p role="status" className={hint}>{progress}</p>}
     {error && <p role="alert" className="rounded-lg bg-status-rejected-bg p-3 text-sm text-status-rejected">{error}</p>}
     <div className="flex flex-wrap gap-2">
       <ProgressButton type="submit" pending={pending} pendingLabel="Saving…" disabled={external && !equipment.length}>
@@ -261,7 +311,8 @@ export function ApplicationForm({ draft, homes, directory, initial, correction, 
         onClick={e => { if (e.currentTarget.form) void save(e.currentTarget.form) }}>Save private draft</Button>}
     </div>
     <p className={hint}>{correction ? 'Your original document stays attached unless you upload a replacement.' :
-      'Saving replaces your previous draft of this type. Only you can see it. Attach your PDF when submitting.'}</p>
+      draftVersion && !resume && !progress ? 'You have a saved draft of this type. Save manually to replace it and enable autosave.' :
+      'Your edits save privately as you type. Attach your PDF when submitting.'}</p>
   </form>
 }
 

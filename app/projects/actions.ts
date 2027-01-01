@@ -47,3 +47,19 @@ export async function recordFinance(
   revalidatePath('/institution/finance')
   return { message: 'Saved.' }
 }
+
+export async function saveEntry(project: string, action: 'complete' | 'add', previous: Feedback, form: FormData): Promise<Feedback> {
+  const { notebook } = await import('./notebook-api')
+  const fields: Record<string,string> = {project}
+  for (const field of ['entry','kind','content','due','session','doi','published']) {
+    const value = form.get(field)
+    if (typeof value === 'string') fields[field] = value.trim()
+  }
+  if (fields.doi) fields.doi = fields.doi.replace(/^https?:\/\/(dx\.)?doi\.org\//i, '')
+  const {error} = await notebook(action, fields)
+  if (error?.code === '23505') return {error:'Already recorded. Check the notebook before retrying.'}
+  if (error) return {error:error.code === 'P0001' ? error.message : 'Check your permissions, date and entry details.'}
+  revalidatePath('/projects')
+  revalidatePath('/student/dashboard')
+  return {message:action === 'add' ? 'Added to the shared notebook.' : 'Milestone completed.'}
+}

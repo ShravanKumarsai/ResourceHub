@@ -17,7 +17,8 @@ import { AvailabilityBadge } from '@/components/status-badge'
 import { buttonVariants } from '@/components/ui/button'
 import { FavoriteButton } from '@/components/resource/favorite-button'
 import { BookingPanel } from '@/components/resource/booking-panel'
-import { formatPrice } from '@/lib/format'
+import { catalogueCopy, languages } from '@/lib/pwa/languages'
+import { formatINR } from '@/lib/format'
 import { CATEGORY_ICON } from '@/lib/categories'
 import { catalogueHref } from '@/lib/resources/catalogue'
 import { getListedResource, getResourceViewer, resourceAccess } from '@/lib/resources/queries'
@@ -97,7 +98,7 @@ export async function ResourceDetail({
 }: {
   id: string
   from?: string | string[]
-  mode?: "hi" | "lite"
+  mode?: "hi" | "lite" | "ta"
   lowData?: boolean
   draft?: {date?:string;start?:string;end?:string}
   embedded?: boolean
@@ -117,26 +118,28 @@ export async function ResourceDetail({
   const compute = /\b(gpu|cluster|compute|computing|server)\b/i.test(kind)
   const station = /\b(lab|station|bench|workshop)\b/i.test(kind)
   if (mode) {
-    const hi = mode==='hi'
+    const language = mode === 'lite' ? 'en' : mode
+    const t = catalogueCopy(language)
     const base = '/resources/'+id
-    return <article lang={hi?'hi':'en'} className="mx-auto max-w-2xl space-y-5 px-4 py-8 leading-7 wrap-anywhere">
+    return <article lang={language} className="mx-auto max-w-2xl space-y-5 px-4 py-8 leading-7 wrap-anywhere">
       <nav className="flex flex-wrap justify-between gap-3 font-medium text-teal underline">
-        <Link href={catalogueHref('/'+mode,from)}>{hi?'खोज पर लौटें':'Back to results'}</Link>
-        <Link href={base+'?mode='+(hi?'lite':'hi')+(typeof from==='string'?'&from='+encodeURIComponent(from):'')} lang={hi?'en':'hi'}>{hi?'English':'हिन्दी'}</Link>
+        <Link href={catalogueHref('/'+mode,from)}>{t('Back to results', 'खोज पर लौटें', 'முடிவுகளுக்குத் திரும்பு')}</Link>
+        {languages.filter(item => item.code !== language).map(item =>
+          <Link key={item.code} href={base+'?mode='+item.mode+(typeof from==='string'?'&from='+encodeURIComponent(from):'')} lang={item.code}>{item.name}</Link>)}
       </nav>
       <h1 lang="en" className="text-3xl font-semibold">{resource.name}</h1>
       <p lang="en">{resource.institution} · {resource.location} · {resource.ownerName}</p>
-      <p>{!quote?.allowed && (hi ? 'आधार दर · ' : 'Base rate · ')}{formatPrice(rate)} · {hi?'अधिकतम':'Maximum'} {resource.maxDurationHours} {hi?'घंटे':'hours'}</p>
-      <p>{hi?'मेज़बान संस्थान की अनुमति ज़रूरी है। विवरण और सुरक्षा निर्देश मूल भाषा में हैं।':'The host institution must approve access. The manager’s details and instructions appear in their original language.'}</p>
+      <p>{!quote?.allowed && (t('Base rate · ', 'आधार दर · ', 'அடிப்படைக் கட்டணம் · '))}{rate === 0 ? t('No charge','निःशुल्क','இலவசம்') : formatINR(rate) + t(' / hour',' प्रति घंटा',' ஒரு மணி நேரத்திற்கு')} · {t('Maximum', 'अधिकतम', 'அதிகபட்சம்')} {resource.maxDurationHours} {t('hours', 'घंटे', 'மணி நேரம்')}</p>
+      <p>{t('The host institution must approve access. The manager’s details and instructions appear in their original language.', 'मेज़बान संस्थान की अनुमति ज़रूरी है। विवरण और सुरक्षा निर्देश मूल भाषा में हैं।', 'நிறுவனத்தின் அனுமதி தேவை. மேலாளர் கொடுத்த தகவல்களும் அறிவுறுத்தல்களும் அசல் மொழியில் உள்ளன.')}</p>
       <p lang="en">{resource.description}</p>
-      <h2 className="text-xl font-semibold">{hi?'पात्रता और प्रशिक्षण':'Eligibility and training'}</h2>
+      <h2 className="text-xl font-semibold">{t('Eligibility and training', 'पात्रता और प्रशिक्षण', 'தகுதியும் பயிற்சியும்')}</h2>
       <div lang="en"><BulletList items={[...resource.eligibility,...resource.training]} /></div>
-      <h2 className="text-xl font-semibold">{hi?'सुरक्षा और उपयोग के नियम':'Safety and use'}</h2>
-      <p>{hi?'इस्तेमाल से पहले प्रबंधक से सुरक्षा के सभी नियम समझ लें। खराबी होने पर इस्तेमाल बंद करें और प्रबंधक को बताएँ।':'Confirm safety rules before use. Stop and notify the manager if anything is damaged.'}</p>
+      <h2 className="text-xl font-semibold">{t('Safety and use', 'सुरक्षा और उपयोग के नियम', 'பாதுகாப்பும் பயன்பாடும்')}</h2>
+      <p>{t('Confirm safety rules before use. Stop and notify the manager if anything is damaged.', 'इस्तेमाल से पहले प्रबंधक से सुरक्षा के सभी नियम समझ लें। खराबी होने पर इस्तेमाल बंद करें और प्रबंधक को बताएँ।', 'பயன்படுத்துவதற்கு முன் பாதுகாப்பு விதிகளை உறுதிப்படுத்தவும். சேதம் இருந்தால் பயன்படுத்துவதை நிறுத்தி மேலாளரிடம் தெரிவிக்கவும்.')}</p>
       <div lang="en"><BulletList items={[...resource.safety,...resource.instructions]} /></div>
-      {resource.underRepair || resource.availability==='unavailable' ? <p>{hi?'अभी नई बुकिंग बंद है।':'Requests are paused.'}</p> :
+      {resource.underRepair || resource.availability==='unavailable' ? <p>{t('Requests are paused.', 'अभी नई बुकिंग बंद है।', 'தற்போது முன்பதிவு நிறுத்தப்பட்டுள்ளது.')}</p> :
         <Link className="inline-flex min-h-11 items-center font-semibold text-teal underline" href={access?.signedIn ? base+'?mode=booking' : authHref('/login',intent)}>
-          {hi?'समय और बुकिंग के लिए अंग्रेज़ी में आगे बढ़ें':'Continue to times and booking in English'}
+          {t('Continue to times and booking in English', 'समय और बुकिंग के लिए अंग्रेज़ी में आगे बढ़ें', 'நேரத்தையும் முன்பதிவையும் ஆங்கிலத்தில் பார்க்கவும்')}
         </Link>}
     </article>
   }

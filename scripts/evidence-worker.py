@@ -152,6 +152,8 @@ def main(mode):
             failed = True
     if failed:
         raise RuntimeError("incomplete")
+    if worker.call("complete").get("recorded") is not True:
+        raise RuntimeError("heartbeat")
     print("Queue pass complete.")
 
 

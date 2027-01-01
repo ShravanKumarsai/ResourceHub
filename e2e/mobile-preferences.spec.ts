@@ -66,3 +66,18 @@ test('changes can be undone and removing a local reference requires a second cho
   await page.getByRole('button', { name: 'Keep copy' }).click()
   await expect(page.getByRole('button', { name: 'Confirm removal' })).toHaveCount(0)
 })
+
+test('Tamil settings and catalogue keep language and search across navigation', async ({page}) => {
+  await page.setViewportSize({width:320,height:740})
+  await page.goto('/preferences', {waitUntil:'networkidle'})
+  await page.getByRole('combobox', {name:/Settings and offline notices/}).selectOption('ta')
+  await page.getByRole('button',{name:'அமைப்புகளைச் சேமி'}).click()
+  await page.waitForURL('**/preferences?saved=1')
+  await page.getByRole('link',{name:'கருவிகளைத் தமிழில் தேடுங்கள்'}).click()
+  await page.getByRole('searchbox').fill('நுண்ணோக்கி')
+  await page.getByRole('button',{name:'தேடு',exact:true}).click()
+  await page.waitForURL('**/ta?**')
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320)
+  await page.getByRole('link',{name:'English'}).click()
+  await expect(page.getByRole('searchbox')).toHaveValue('நுண்ணோக்கி')
+})

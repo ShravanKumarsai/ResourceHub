@@ -59,11 +59,20 @@ export function LoginForm({
         emailInput.current?.focus()
         return
       }
+      const domain = email.toLowerCase().split('@')[1]
+      if (provider === 'sso') {
+        const check = await createClient().rpc('campus_sso', { p_domain: domain, p_provider: null })
+        if (check.error || check.data !== true) {
+          setError('University sign-in is unavailable for this domain. Check your university email or contact your campus administrator.')
+          setPending(false)
+          return
+        }
+      }
       // Use the same exact PKCE callback URL as email signup.
       const redirectTo = new URL('/auth/callback', window.location.origin).href
       const { error, data } = provider === 'sso'
         ? await createClient().auth.signInWithSSO({
-            domain: email.trim().toLowerCase().split('@')[1],
+            domain,
             options: { redirectTo, skipBrowserRedirect: true },
           })
         : await createClient().auth.signInWithOAuth({

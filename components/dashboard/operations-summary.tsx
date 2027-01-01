@@ -18,7 +18,7 @@ export function OperationsSummary({ label, items }: { label: string; items: Metr
         const body = <>
           <div className="flex items-center gap-2">
             <Icon size={18} className="shrink-0 text-emphasis" aria-hidden />
-            <strong className="text-2xl font-semibold tracking-tight tabular-nums sm:text-3xl">{value ?? '—'}</strong>
+            <strong key={value} className="metric-value text-2xl font-semibold tracking-tight tabular-nums sm:text-3xl">{value ?? '—'}</strong>
             {href && <ArrowUpRight size={16} aria-hidden className="ml-auto shrink-0 text-white/65 group-hover:text-emphasis motion-safe:transition-transform motion-safe:group-hover:translate-x-0.5 motion-safe:group-hover:-translate-y-0.5 motion-safe:group-active:scale-90" />}
           </div>
           <div className="min-w-0">

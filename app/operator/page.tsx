@@ -22,6 +22,7 @@ export default async function Operator(){
   const {applications,unverified,delivery}=data as unknown as Queue
   return <ToolWorkspace area="Network administration" links={<>
       <Link href="/operator" aria-current="page">University verification</Link>
+      <Link href="/support?view=staff">Support queue</Link>
       <Link href="/operator/impact">University network</Link>
     </>}>
     <PageHeader title="University verification" description="Contact the registrar using an independently sourced number. Confirm the applicant’s authority, domain and support contact. Do not rely on the submitted website."/>

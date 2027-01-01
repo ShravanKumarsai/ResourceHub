@@ -1,8 +1,8 @@
 'use client'
 
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { RouteLink as Link } from '@/components/ui/route-link'
-import { Check, LoaderCircle } from 'lucide-react'
+import { Check, LoaderCircle, X } from 'lucide-react'
 import { ProgressButton } from '@/components/app/action-progress'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
@@ -54,6 +54,9 @@ function HandoverNotificationDetails({ details, recipientId }: { details: Json; 
         {match[1] === 'equipment' ? 'Review service record' : 'Review safety procedure'}
       </Link>
     }
+  }
+  if (details.type === 'help_ticket' && isUuid(details.ticket)) {
+    return <Link href={'/support?id=' + details.ticket + '#conversation'} className="mt-2 inline-flex min-h-11 items-center text-sm font-medium underline">Read support response</Link>
   }
   if (details.type === 'campus_access') {
     const href = isUuid(details.applicationId) ? '/access?case=' + details.applicationId : '/access'
@@ -199,7 +202,18 @@ export function NotificationList({
   const [loading, setLoading] = useState(false)
   const [unreadOnly, setUnreadOnly] = useState(false)
   const [savingId, setSavingId] = useState<string | null>(null)
-  const visible = unreadOnly ? page.items.filter((item) => !item.read_at) : page.items
+  const swipe = useRef<{ id: string; x: number; y: number } | null>(null)
+  const [hidden, setHidden] = useState<string[]>([])
+  const visible = page.items.filter(item => !hidden.includes(item.id) && (!unreadOnly || !item.read_at))
+
+  // Dismiss only from this view. Important offers remain unread until
+  // explicitly acknowledged and reappear on the next visit.
+  function dismiss(id: string) {
+    setHidden(ids => [...ids, id])
+    toast('Hidden for this visit', { action: {
+      label: 'Undo', onClick: () => setHidden(ids => ids.filter(value => value !== id)),
+    } })
+  }
 
   async function loadMore() {
     setLoading(true)
@@ -260,9 +274,10 @@ export function NotificationList({
           ))}
         </div>
       </div>
+      {hidden.length > 0 && <button type="button" className="min-h-11 px-4 text-sm text-link underline" onClick={() => setHidden([])}>Restore hidden messages ({hidden.length})</button>}
       {!visible.length && (
         <p role="status" className="p-6 text-sm text-muted-foreground">
-          {page.hasMore ? 'No unread messages in this batch. Load older messages to see more.' : 'You’re all caught up.'}
+          {hidden.length ? 'No more messages in this view.' : page.hasMore ? 'No unread messages in this batch. Load older messages to see more.' : 'You’re all caught up.'}
         </p>
       )}
       <ol className="divide-y divide-border">
@@ -272,7 +287,20 @@ export function NotificationList({
           return (
             <li
               key={notification.id}
-              className={`flex items-start gap-3 p-4 transition-colors duration-300 sm:p-5 ${unread ? 'bg-accent/35' : ''}`}
+              onTouchStart={event => {
+                const touch = event.touches[0]
+                swipe.current = event.touches.length === 1 && !(event.target as Element).closest('button, a, summary')
+                  ? { id: notification.id, x: touch.clientX, y: touch.clientY } : null
+              }}
+              onTouchCancel={() => { swipe.current = null }}
+              onTouchEnd={event => {
+                const start = swipe.current
+                swipe.current = null
+                const touch = event.changedTouches[0]
+                if (touch && start?.id === notification.id && start.x - touch.clientX > 90 &&
+                  Math.abs(start.y - touch.clientY) < 32 && !saving) dismiss(notification.id)
+              }}
+              className={`flex items-start gap-2 p-3 transition-colors duration-150 sm:gap-3 sm:p-5 ${unread ? 'bg-accent/35' : ''}`}
             >
               <span
                 aria-hidden
@@ -288,6 +316,7 @@ export function NotificationList({
                 <p className="mt-2 text-sm leading-6 text-muted-foreground">{notification.body}</p>
                 <HandoverNotificationDetails details={notification.details} recipientId={recipientId} />
               </div>
+              <div className="flex shrink-0 flex-col items-end sm:flex-row">
               {unread && (
                 <Button
                   type="button"
@@ -302,6 +331,11 @@ export function NotificationList({
                   <span className="hidden sm:inline">{saving ? 'Saving…' : 'Mark read'}</span>
                 </Button>
               )}
+              <button className="inline-grid size-11 place-items-center rounded-lg text-ink-muted hover:bg-muted" type="button"
+                aria-label={'Hide ' + notification.title + ' for this visit'} onClick={() => dismiss(notification.id)} disabled={saving}>
+                <X className="size-4" aria-hidden />
+              </button>
+              </div>
             </li>
           )
         })}

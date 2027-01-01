@@ -117,6 +117,20 @@ insert into reviewed values
   ('resourcehub_private.safety_center(text, jsonb)','authenticated'),
   ('resourcehub_private.scan_evidence(text, jsonb)','service_role');
 
+insert into reviewed values
+  ('resourcehub_private.discovery_page(jsonb)','anon,authenticated'),
+  ('resourcehub_private.discovery_community(text, jsonb)','authenticated'),
+  ('resourcehub_private.booking_intent(text, jsonb)','authenticated'),
+  ('resourcehub_private.project_notebook(text, jsonb)','authenticated'),
+  ('resourcehub_private.campus_sso(text, text)','anon,authenticated'),
+  ('resourcehub_private.semester(text, jsonb)','authenticated'),
+  ('resourcehub_private.ops_signal(text)','service_role'),
+  ('resourcehub_private.operations_health()','authenticated'),
+  ('resourcehub_private.support_snapshot(jsonb)','authenticated'),
+  ('resourcehub_private.support_action(text, jsonb)','authenticated'),
+  ('resourcehub_private.today_agenda()','authenticated'),
+  ('resourcehub_private.save_personal_draft(jsonb, timestamp with time zone)','authenticated');
+
 create temporary view effective_grants as
 select n.nspname||'.'||p.proname||'('||pg_catalog.oidvectortypes(p.proargtypes)||')' as signature,
   concat_ws(',',case when has_function_privilege('anon',p.oid,'execute') then 'anon' end,

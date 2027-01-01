@@ -9,6 +9,9 @@ const COLUMNS = [
       { href: '/discover', label: 'Research discovery' },
       { href: '/explore', label: 'Explore resources' },
       { href: '/#how-it-works', label: 'How it works' },
+      { href: '/demo', label: 'Try a guided demo' },
+      { href: '/status', label: 'Service status' },
+      { href: '/support', label: 'Contact support' },
       { href: '/register', label: 'Create an account' },
       { href: '/login', label: 'Log in' },
     ],
@@ -32,6 +35,7 @@ const COLUMNS = [
       { href: '/offline', label: 'Saved booking' },
       { href: '/lite', label: 'Low-data catalogue' },
       { href: '/hi', label: 'हिन्दी में खोजें' },
+      { href: '/ta', label: 'தமிழில் தேடுங்கள்' },
     ],
   },
 ]
@@ -55,7 +59,7 @@ export function SiteFooter() {
             <ul className="mt-2 md:mt-4 md:space-y-2.5">
               {col.links.map((l) => (
                 <li key={l.label}>
-                  <Link href={l.href} lang={l.href === '/hi' ? 'hi' : undefined} className="inline-flex min-h-11 items-center text-sm md:min-h-6 text-white/85 hover:text-white hover:underline">
+                  <Link href={l.href} lang={l.href === '/hi' ? 'hi' : l.href === '/ta' ? 'ta' : undefined} className="inline-flex min-h-11 items-center text-sm md:min-h-6 text-white/85 hover:text-white hover:underline">
                     {l.label}
                   </Link>
                 </li>

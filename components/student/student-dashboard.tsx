@@ -1,3 +1,4 @@
+import { TodayAgenda } from './today-agenda'
 import { Suspense } from 'react'
 import { handoverAction } from '@/app/bookings/schedule'
 import { AvailabilityBadge, BookingStatusBadge } from '@/components/status-badge'
@@ -140,6 +141,9 @@ async function BookingOverview() {
         </Link>
       )}
 
+      <Suspense fallback={<div role="status" className="surface-panel min-h-24 p-5 text-sm motion-safe:animate-pulse">Checking reminders…</div>}>
+        <TodayAgenda />
+      </Suspense>
       <OperationsSummary label="Booking and incident summary" items={statCards} />
 
       <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_340px]">
