@@ -41,15 +41,17 @@ test('research profile, proposal, INR adjustments and private CSV survive naviga
   const capture = () => form.screenshot({ animations: 'disabled', caret: 'hide', scale: 'css' })
   await expect(form).toBeVisible()
   await page.evaluate(()=>document.fonts.ready)
-  const bounds = await form.boundingBox()
-  expect(bounds?.width).toBe(phone.width)
+  // Visibility can precede the last frame of the sheet's 1rem entrance.
+  // Measure both portraits only after the sheet fills the same viewport.
+  const bounds = { x: 0, y: 0, ...phone }
+  await expect.poll(() => form.boundingBox()).toEqual(bounds)
   const before = await capture()
   await page.setViewportSize({ width: phone.height, height: phone.width })
   await expect(form).toBeVisible()
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(phone.height)
   await page.setViewportSize(phone)
+  await expect.poll(() => form.boundingBox()).toEqual(bounds)
   const after = await capture()
-  expect(await form.boundingBox()).toEqual(bounds)
   // GPU rasterization after rotation can round a few border pixels by one channel level.
   const pixels = await Promise.all([before,after].map(img=>sharp(img).ensureAlpha().raw().toBuffer()))
   const stable = pixels[0].length===pixels[1].length && pixels[0].every((value,i)=>Math.abs(value-pixels[1][i])<=1)
