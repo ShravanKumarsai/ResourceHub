@@ -97,7 +97,7 @@ test('research projects retain grants and experiments across reload', async ({ p
   await page.getByLabel('Milestone description').fill('Collect diffraction data')
   await page.getByLabel('Due date (IST)').fill('2030-01-30')
   await page.getByRole('button', {name:'Save milestone'}).click()
-  await expect(page.getByText('Collect diffraction data', {exact:true})).toBeVisible()
+  await expect(page.locator('#notebook p').filter({hasText:'Collect diffraction data'})).toBeVisible()
   await page.getByRole('button', {name:'Mark complete'}).click()
   await expect(page.locator('#notebook').getByText(/^Completed /)).toBeVisible()
   await fits(page)
