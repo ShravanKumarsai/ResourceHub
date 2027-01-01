@@ -93,9 +93,10 @@ values ('80000000-0000-4000-8000-000000000009','10000000-0000-4000-8000-00000000
 set local role authenticated;
 select pg_temp.identity(4,'aal1');
 select throws_ok($$select public.case_workflow('mine','{}')$$,'42501',null,'Enrolled learner needs MFA for applications');
-select throws_ok($$select public.safety_desk('mine','{}')$$,'42501',null,'Enrolled learner needs MFA for training');
+select throws_ok($$select public.safety_desk('list','{}')$$,'42501',null,'Enrolled learner needs MFA for training');
 select pg_temp.identity(4,'aal2');
 select lives_ok($$select public.case_workflow('mine','{}')$$,'Verified learner can open applications');
+select lives_ok($$select public.safety_desk('list','{}')$$,'Verified learner can open training');
 reset role;
 select * from finish();
 rollback;
