@@ -17,7 +17,7 @@
 
 ## Deployment order
 
-Apply the migrations from 20270101133000 through 20270101133500 in order before releasing the web build. They extend the existing private functions. Review any reported function mismatch before continuing against a database with local customizations. The original single-draft API retains its reserved key. Preserve the new tables and fields if rolling back the UI.
+Apply the migrations from 20270101224008 through 20270101224046 in order before releasing the web build. They extend the existing private functions. Review any reported function mismatch before continuing against a database with local customizations. The original single-draft API retains its reserved key. Preserve the new tables and fields if rolling back the UI.
 
 The web build keeps the existing authenticator enrollment and passkey configuration. To use live alerts, verify that public.notifications has the per-recipient read policy, the table is included in supabase_realtime, and the host serves authenticated WebSockets. Set NEXT_PUBLIC_RESOURCEHUB_LIVE_NOTIFICATIONS=true before building. Otherwise unread totals refresh on focus, on local changes and once a minute in visible tabs.
 
