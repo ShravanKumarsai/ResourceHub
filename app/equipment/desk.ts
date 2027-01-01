@@ -50,8 +50,31 @@ export async function saveDesk(desk: Desk, id: string, action: string, previous:
     revalidatePath('/owner/dashboard')
     revalidatePath('/owner/lab')
   }
-  if (action === 'assess' && result === false) return { error: 'Review the procedure and try again in one minute.' }
+  if (action === 'assess' && result === false) return { error: 'The answer didn’t match this procedure. Reread the instructions and try again in one minute.' }
   if (action === 'hazard') return { message: 'Critical incident recorded. Campus staff have been notified.' }
   if (action === 'retire') redirect('/equipment')
   return { message: 'Changes saved.' }
+}
+
+export async function requestPractical(id:string):Promise<Feedback> {
+  'use server'
+  if (!isUuid(id)) return {error:'Select the equipment again.'}
+  const {supabase} = await requireAuthenticatedUser()
+  const {error,data} = await supabase.rpc('equipment_operations',{p_id:id,p_action:'request',p_payload:{}})
+  if (error || !data) return {error:'Check your training requirements. After a declined review, wait one hour before trying again.'}
+  revalidatePath('/training')
+  return {message:'Practical review requested.'}
+}
+
+export async function checkCertificate(id:string,previous:Feedback,form:FormData):Promise<Feedback> {
+  'use server'
+  const receipt = String(form.get('receipt')??'').trim()
+  if (!isUuid(id) || !isUuid(receipt)) return {error:'Check the clearance number on the certificate.'}
+  const {data,error} = await request('safety_desk','read',{id,verify:receipt})
+  if (error || !data) return {error:'Unable to verify this certificate. Check your access and try again.'}
+  const result = data as {manager:boolean; certificates?:{name:string;member:string;until:string}[]}
+  const record = result.manager && result.certificates?.[0]
+  if (!record) return {error:'No matching active certificate for this equipment.'}
+  const {formatDateTime} = await import('@/lib/format')
+  return {message:(record.name || record.member)+' · Valid until '+formatDateTime(record.until)}
 }

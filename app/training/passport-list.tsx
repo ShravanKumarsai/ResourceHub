@@ -9,7 +9,7 @@ import { NativeSelect } from '@/components/ui/native-select'
 import { EmptyState } from '@/components/page-header'
 import { formatDateTime } from '@/lib/format'
 
-export type Listing = { id: string; name: string; campus: string; status: string; expires?: string }
+export type Listing = { id: string; name: string; campus: string; status: string; expires?: string; required:boolean; next?:string; risk?:string; pending?:number; soon:boolean }
 
 function guidance(status: string) {
   switch (status) {
@@ -29,10 +29,23 @@ export function PassportList({ units }: { units: Listing[] }) {
     description="Equipment appears here when your university grants access. Check your applications or find a campus to join."
     action={<Link href="/access" className="inline-flex min-h-11 items-center font-semibold text-link underline">View applications</Link>} />
 
-  const states = [...new Set(units.map(unit => unit.status))]
-  const matches = units.filter(unit => (!status || unit.status === status) &&
-    [unit.name, unit.campus].join(' ').toLowerCase().includes(query.trim().toLowerCase()))
+  const atRisk = (u:Listing) => !!u.risk
+  const states = [...new Set([...units.map(unit => unit.status),'verified'])]
+  const matches = units.filter(unit => (!status || unit.status === status || (status==='upcoming' && atRisk(unit)) ||
+    (status==='soon' && unit.soon) || (status==='review' && unit.pending) || (status==='required' && unit.required)) &&
+    [unit.name, unit.campus].join(' ').toLowerCase().includes(query.trim().toLowerCase())).sort((a,b)=>Number(atRisk(b))-Number(atRisk(a)) ||
+      (b.pending??0)-(a.pending??0) || Number(b.soon)-Number(a.soon))
   return <>
+    <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+      {[
+        ['required','Mandatory',units.filter(u=>u.required).length],
+        ['upcoming','Booking at risk',units.filter(atRisk).length],
+        ['soon','Expires in 30 days',units.filter(u=>u.soon).length],
+        ...(units.some(u=>u.status==='Manage') ? [['review','Practical reviews',units.reduce((n,u)=>n+(u.pending??0),0)]] :
+          [['verified','Verified',units.filter(u=>u.status==='verified').length]]),
+      ].map(([value,title,count])=><button key={value} type="button" aria-pressed={status===value} onClick={()=>setStatus(status===value?'':String(value))}
+        className="surface-panel p-3 text-left text-sm hover:border-action aria-pressed:ring-2 aria-pressed:ring-link"><strong className="block text-xl tabular-nums">{count}</strong>{title}</button>)}
+    </div>
     <div className="surface-panel flex flex-wrap items-end gap-3 p-4 text-sm font-medium">
       <label className="grid min-w-0 flex-1 basis-56 gap-2">
         Equipment or campus
@@ -45,6 +58,8 @@ export function PassportList({ units }: { units: Listing[] }) {
         Training status
         <NativeSelect value={status} onChange={e => setStatus(e.target.value)} className="h-11">
           <option value="">All statuses</option>
+          <option value="upcoming">Booking at risk</option><option value="soon">Expiring soon</option>
+          <option value="required">Mandatory</option><option value="review">Awaiting my review</option>
           {states.map(value => <option key={value} value={value}>{guidance(value)[0]}</option>)}
         </NativeSelect>
       </label>
@@ -63,10 +78,13 @@ export function PassportList({ units }: { units: Listing[] }) {
               <div><span className="text-sm text-ink-muted">{unit.campus}</span><strong className="block text-lg tracking-tight">{unit.name}</strong></div>
               <div>
                 <div className="flex flex-wrap items-center gap-2">
-                  <Badge tone={tone}>{label}</Badge>
+                  <Badge tone={tone}>{label}</Badge><span>{unit.required?'Mandatory':'Optional'}</span>
+                  {!!unit.pending && <Badge tone="pending">{unit.pending} to review</Badge>}
                   {unit.expires && <span className="text-xs text-ink-muted">{unit.status === 'Expired' ? 'Expired' : 'Until'} {formatDateTime(unit.expires)}</span>}
                 </div>
                 <p className="mt-1 text-sm text-ink-muted">{hint}</p>
+                {unit.next && <p className="mt-1 text-sm font-medium">{atRisk(unit)?'Clearance needed for':'Next booking'} · {formatDateTime(unit.risk || unit.next)}</p>}
+                {unit.soon && <p className="text-sm text-status-pending">Contact your manager now to plan renewal.</p>}
               </div>
             </div>
             <ChevronRight className="size-5 shrink-0 text-link motion-safe:transition-transform motion-safe:group-hover:translate-x-1" aria-hidden />

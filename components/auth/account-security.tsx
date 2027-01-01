@@ -11,7 +11,7 @@ import { createClient } from '@/lib/supabase/client'
 
 type Enrollment = { id: string; totp: { qr_code: string; secret: string } }
 
-export function AccountSecurity({ canEnroll, factors, destination }: { canEnroll: boolean; factors: string[]; destination?: string }) {
+export function AccountSecurity({ canEnroll, factors, destination, hideRemoteLogout }: { hideRemoteLogout?: boolean; canEnroll: boolean; factors: string[]; destination?: string }) {
   const [setup, setSetup] = useState<Enrollment | null>(null)
   const [error, setError] = useState('')
   const [pending, setPending] = useState(false)
@@ -78,7 +78,7 @@ export function AccountSecurity({ canEnroll, factors, destination }: { canEnroll
           {error && <p className="text-sm text-status-rejected" role="alert">{error}</p>}
         </div>
       )}
-      <RemoteLogoutButton />
+      {!hideRemoteLogout && <RemoteLogoutButton />}
     </section>
   )
 }

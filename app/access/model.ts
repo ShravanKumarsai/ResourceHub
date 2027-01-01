@@ -3,7 +3,7 @@ import type { AccessIntent } from '@/lib/auth/intent'
 import type { ResourcePolicy } from '@/lib/resources/campus'
 
 export type Initial = Pick<Application, 'details'> & Partial<Pick<Application, 'institution_id' | 'home_id' | 'resource_id' | 'valid_from' | 'valid_until'>>
-export type Mine = { count: number; drafts: (Initial & { kind: AccessIntent['kind']; updated_at: string })[]; applications: Application[]; homes: { id: string; name: string }[]; email: string }
+export type Mine = { count: number; drafts: (Initial & { kind: AccessIntent['kind']; draft_id: string; updated_at: string })[]; applications: Application[]; homes: { id: string; name: string }[]; email: string }
 export const kinds = {
   student: 'Student enrollment',
   visit: 'Visiting student',

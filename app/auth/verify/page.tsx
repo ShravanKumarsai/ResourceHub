@@ -1,3 +1,4 @@
+import { returnPath } from '@/lib/auth/return-path'
 import type { Metadata } from 'next'
 import { redirect } from 'next/navigation'
 import { AuthenticatorCode } from '@/components/auth/authenticator-code'
@@ -10,10 +11,10 @@ export const metadata: Metadata = { title: 'Verify sign-in' }
 export default async function VerifyPage({
   searchParams,
 }: {
-  searchParams: Promise<{ reset?: string; resource?: string }>
+  searchParams: Promise<{ next?: string; reset?: string; resource?: string }>
 }) {
   const [{ user, supabase }, params] = await Promise.all([requireFirstFactor(), searchParams])
-  const destination = params.reset === '1' ? '/reset-password' : withResource('/auth/workspace', params.resource)
+  const destination = params.reset === '1' ? '/reset-password' : returnPath(params.next) ?? withResource('/auth/workspace', params.resource)
   const factors = (user.factors ?? []).filter(
     factor => factor.factor_type === 'totp' && factor.status === 'verified',
   )

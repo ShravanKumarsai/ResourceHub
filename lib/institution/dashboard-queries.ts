@@ -149,7 +149,7 @@ export async function getInstitutionDashboardData(query: Record<string, string |
 
   return {
     institution,
-    reviews: !reviews || reviews.error ? null : reviews.data as { overdue: number; endorsements: number; conflicts: number } | null,
+    reviews: !reviews || reviews.error ? null : reviews.data as { overdue: number; endorsements: number; conflicts: number; expiring:number; scheduled:number; turnaround:number|null } | null,
     pages: { resourcePage, bookingPage, membershipPage, pageSize },
     pendingCount: pendingMemberships.count,
     membershipCounts:

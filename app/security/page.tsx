@@ -1,14 +1,14 @@
 import { workspaceInfo } from '@/components/app/workspace-frame'
 import { requireAuthenticatedUser } from '@/lib/auth/server'
 import { Badge } from '@/components/status-badge'
-import { MonitorSmartphone, History, Mail, MessagesSquare } from 'lucide-react'
+import { MonitorSmartphone, History, Mail } from 'lucide-react'
 import { JumpLinks, ToolWorkspace } from '@/components/app/tool-workspace'
 import { RouteLink as Link } from '@/components/ui/route-link'
 import { PageHeader, SectionCard } from '@/components/page-header'
 import { Passkeys } from '@/components/auth/passkeys'
 import { WorkflowForm } from '@/components/app/workflow-form'
-import { NativeSelect } from '@/components/ui/native-select'
-import { Textarea } from '@/components/ui/textarea'
+import { AccountSecurity } from '@/components/auth/account-security'
+import { AccountPrivacy } from '@/components/app/account-privacy'
 import { formatDateTime } from '@/lib/format'
 import { safetyCenter } from './api'
 import { revokeOthers, saveSafety } from './actions'
@@ -16,25 +16,30 @@ import { revokeOthers, saveSafety } from './actions'
 export const metadata = { title: 'Security and privacy' }
 
 type Personal = {
-  sessions: { id: string; device: string; started: string; updated: string; current: boolean }[] | null
+  sessions: { id: string; device: string; browser?:string; ends?:string; started: string; updated: string; current: boolean }[] | null
   events: { event: string; happened: string }[] | null
   failures: number | null
   preferences: { revision: number; allowed: boolean; at: string }[]
-  applications: { id: string; name: string | null; kind: string; at: string }[]
-  disputes: { id: string; application: string; opened: string; summary: string; resolved: string | null; resolution: string | null }[]
+
 }
 
 export default async function Security() {
-  const [{ data }, info] = await Promise.all([safetyCenter<Personal>('mine'), workspaceInfo()])
-  const { user } = await requireAuthenticatedUser()
+  const { user, supabase } = await requireAuthenticatedUser()
+  const [{data},info,{data:memberships}] = await Promise.all([
+    safetyCenter<Personal>('mine'), workspaceInfo(),
+    supabase.from('institution_memberships').select('id,institutions(name)').eq('user_id',user.id).eq('status','active'),
+  ])
+  const campuses = ((memberships ?? []) as unknown as {id:string; institutions:{name:string}|null}[]).map(row=>({id:row.id,name:row.institutions?.name || 'Your university'}))
+  const requests = campuses.length ? await supabase.from('account_requests').select('id,membership_id,status,kind,updated_at')
+    .in('membership_id',campuses.map(c=>c.id)).order('updated_at',{ascending:false}).limit(100) : {data:[],error:null}
   const sessions = data?.sessions ?? []
   const others = sessions.filter(s => !s.current)
   const verified = user.factors?.some(f => f.status === 'verified' && f.factor_type === 'totp')
-  const profile = info && info.role !== 'personal' ? '/' + info.role + '/profile' : null
+  const enrollment = (info?.role==='institution'||info?.role==='owner'||process.env.RESOURCEHUB_TOTP_ENROLLMENT==='true')
   const recent = sessions.filter(session => Date.parse(session.updated) >= Date.now() - 86400000)
   return <ToolWorkspace area="Account">
-    <PageHeader title="Security and privacy" description="Review sign-ins, choose whether to receive research invitations and challenge application decisions."
-      actions={profile && <Link className="inline-flex min-h-11 items-center text-sm font-semibold text-link underline" href={profile + '#account-security'}>Account security</Link>}/>
+    <PageHeader title="Security and privacy" description="Review devices, protect your account and control how your information is used."
+      actions={<Link className="inline-flex min-h-11 items-center text-sm font-semibold text-link underline" href="/login?next=%2Fsecurity">Confirm sign-in again</Link>}/>
     {data && <>
       <dl className="surface-panel grid divide-y divide-line text-sm lg:grid-cols-3 lg:divide-x lg:divide-y-0">
         {[
@@ -45,17 +50,17 @@ export default async function Security() {
           <dt className="text-ink-muted">{label}</dt><dd className="font-semibold lg:mt-1">{value}</dd>
         </div>)}
       </dl>
-      <JumpLinks sections={{devices:'Devices', activity:'Sign-in history', invitations:'Contact preferences', disputes:'Disputes'}}/>
+      <JumpLinks sections={{devices:'Devices', activity:'Sign-in history', ...(enrollment || verified ? {'account-security':'Sign-in methods'} : {}),'account-privacy':'Privacy and data', invitations:'Contact preferences'}}/>
     </>}
     {!data ? <p role="alert">Security details are unavailable. Verify your account and reload to try again.</p> :
       <div className="grid items-start gap-5 lg:grid-cols-2">
         <div className="min-w-0 space-y-5">
-          <SectionCard id="devices" icon={<MonitorSmartphone />} title="Signed-in devices" description="Up to 100 sessions. A signed-out device may still have access until its current token expires.">
+          <SectionCard id="devices" icon={<MonitorSmartphone />} title="Signed-in devices" description="To sign out devices or download your data, confirm your sign-in within the last 15 minutes. Up to 100 sessions. A signed-out device may still have access until its current token expires.">
             {recent.length >= 3 && <p role="status" className="mb-4 font-semibold">{recent.length} sessions updated in the past day. Check for unfamiliar devices.</p>}
             {!sessions.some(s => s.current) && <p className="mb-4 text-sm">Device details for your current sign-in are unavailable.</p>}
             {sessions.map(s => <div key={s.id} className={s.current ? 'rounded-lg bg-surface p-4 text-sm' : 'space-y-2 border-b border-line py-4 text-sm'}>
-              <div className="flex flex-wrap items-center gap-2"><strong>{s.device}</strong>{s.current && <Badge tone="approved">This session</Badge>}</div>
-              <p className="text-ink-muted">Signed in {formatDateTime(s.started)}<br/>Updated {formatDateTime(s.updated)}</p>
+              <div className="flex flex-wrap items-center gap-2"><strong>{s.browser ? s.browser+' · ':''}{s.device}</strong>{s.current && <Badge tone="approved">This session</Badge>}</div>
+              <p className="text-ink-muted">Signed in {formatDateTime(s.started)}<br/>Updated {formatDateTime(s.updated)}{s.ends && ' · Ends '+formatDateTime(s.ends)}</p>
               {!s.current && <details>
                 <summary className="min-h-11 cursor-pointer py-3 font-medium text-link">Sign out {s.device} · {formatDateTime(s.started)}</summary>
                 <WorkflowForm action={saveSafety.bind(null, 'revoke', s.id)} label="Confirm sign-out" danger>
@@ -73,7 +78,18 @@ export default async function Security() {
                 </WorkflowForm>
               </details>}
           </SectionCard>
+          {(enrollment || verified) && <AccountSecurity hideRemoteLogout canEnroll={enrollment} destination="/security"
+            factors={(user.factors ?? []).filter(f=>f.factor_type==='totp' && f.status==='verified').map(f=>f.id)}/>}
           <Passkeys/>
+          <details className="surface-panel p-4 text-sm">
+            <summary className="cursor-pointer py-2 font-semibold">Lost a device or see an unfamiliar sign-in?</summary>
+            <ol className="list-inside list-decimal space-y-2 py-3">
+              <li>Keep this trusted session open. Sign out the missing device above.</li>
+              <li>Use the password reset link on the login page or secure your campus identity provider.</li>
+              <li>Contact your university to recover your authenticator. Never share a code or setup key.</li>
+            </ol>
+            <Link className="inline-flex min-h-11 items-center text-link underline" href="/support">Get account help</Link>
+          </details>
           <SectionCard icon={<History />} id="activity" title="Sign-in activity">
             <p className="mb-3 text-sm">{data.failures === null ? 'Sign-in history unavailable.' :
               data.failures + ' recorded failed sign-ins in 30 days. Some failures may be absent from provider logs.'}</p>
@@ -83,6 +99,7 @@ export default async function Security() {
           </SectionCard>
         </div>
         <div className="min-w-0 space-y-5">
+          <AccountPrivacy campuses={campuses} requests={!memberships || requests.error ? null : requests.data}/>
           <SectionCard icon={<Mail />} id="invitations" title="Research invitations">
             <WorkflowForm action={saveSafety.bind(null, 'consent', '')} label="Save preference">
               <label className="grid-cols-[auto_1fr] items-center">
@@ -96,23 +113,7 @@ export default async function Security() {
             </li>)}</ul>
             <p className="mt-3 text-sm text-ink-muted">Need to correct or remove your personal data? <Link href="/support" className="font-medium text-link underline">Get help</Link></p>
           </SectionCard>
-          <SectionCard icon={<MessagesSquare />} id="disputes" title="Application disputes" description="An independent operator reviews each case. Your evidence stays on hold during review.">
-            {data.applications.length > 0 ? <WorkflowForm action={saveSafety.bind(null, 'dispute', '')} label="Open dispute">
-              <label>Application<NativeSelect name="application" defaultValue="" required>
-                <option value="">Select a record</option>
-                {data.applications.map(a => <option value={a.id} key={a.id}>{a.name ?? 'Registration'} · {a.kind} · {formatDateTime(a.at)}</option>)}
-              </NativeSelect></label>
-              <label>What needs review?<Textarea name="note" minLength={12} maxLength={1200} required/></label>
-              <p>Omit passwords, document numbers and bank details.</p>
-            </WorkflowForm> : <p>No applications are available to dispute. <Link href="/access" className="inline-flex min-h-11 items-center text-link underline">View applications</Link></p>}
-            {data.disputes.map(d => <article className="mt-4 space-y-2 border-t border-line pt-4 text-sm" key={d.id}>
-              <Link className="inline-flex min-h-11 items-center font-semibold text-link" href={'/access?case=' + d.application}>
-                {d.resolved ? 'Resolved' : 'Under review'} · Opened {formatDateTime(d.opened)}
-              </Link>
-              <p>{d.summary}</p>
-              {d.resolved && <p>Response on {formatDateTime(d.resolved)} · {d.resolution}</p>}
-            </article>)}
-          </SectionCard>
+          <div id="disputes" className="surface-panel p-4 text-sm">Need to challenge an application decision? <Link href="/access?disputes=1#disputes" className="inline-flex min-h-11 items-center font-medium text-link underline">View application disputes</Link></div>
         </div>
       </div>}
   </ToolWorkspace>

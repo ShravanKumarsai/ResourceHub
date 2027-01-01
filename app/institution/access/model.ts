@@ -9,7 +9,7 @@ export type Application = {
   resource_name?: string | null
   display_name: string | null
   email: string
-  history?: { stage: string; previous: string; note: string | null; changed_at: string; previous_details: Record<string, string> | null }[]
+  history?: { document_changed?: boolean; stage: string; previous: string; note: string | null; changed_at: string; previous_details: Record<string, string> | null }[]
   independent?: boolean
   appeal_by?: string | null
   training?: boolean

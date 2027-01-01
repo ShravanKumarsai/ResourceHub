@@ -4,6 +4,7 @@ import type { Booking, BookingStatus } from '@/lib/types'
 import { indiaDate, indiaTime } from '@/lib/format'
 
 export type QueueBooking = Booking & {
+  simple?: boolean
   accessReview?: { owner: string; deadline: string; institution: string } | null
   accessKind?: 'student' | 'researcher' | 'visit'
   resourceName: string

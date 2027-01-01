@@ -118,7 +118,10 @@ export default async function University({ params }: Props) {
                   </dl>
                 </div>}
                 <PolicySummary policy={policy} baseRate={Number(resource.hourly_rate)} />
-                <ApplyLinks institution={id} resource={resource.id} mode={policy?.mode ?? 'internal'} />
+                {resource.under_repair && <p className="text-sm font-medium text-status-maintenance">Bookings are paused until repairs are complete.</p>}
+                {policy?.mode === 'partners' && workspace && !workspace.homeCampuses.includes(id) && !workspace.homeCampuses.some(home=>campus.partners.includes(home))
+                  ? <p className="text-sm">Visits require active enrollment at a partner university. <Link className="font-medium text-link underline" href="/access?kind=student">Verify your home university</Link></p>
+                  : <ApplyLinks institution={id} resource={resource.id} mode={policy?.mode ?? 'internal'} />}
               </article>
             )
           })}

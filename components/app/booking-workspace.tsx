@@ -46,11 +46,13 @@ export function useBookingWorkspace(manager: boolean, initial: QueuePage | null)
     window.addEventListener('focus', check)
     document.addEventListener('visibilitychange', check)
     window.addEventListener('online', refresh)
+    window.addEventListener('resourcehub:incoming', check)
     return () => {
       clearTimeout(timer)
       window.removeEventListener('focus', check)
       document.removeEventListener('visibilitychange', check)
       window.removeEventListener('online', refresh)
+      window.removeEventListener('resourcehub:incoming', check)
     }
   }, [refresh])
 

@@ -4,7 +4,6 @@ import { isUuid } from '@/lib/auth/access'
 import { cookies } from 'next/headers'
 import { restoreIntent, studentHref } from '@/lib/auth/intent'
 import { campusName } from '@/lib/auth/campus'
-import { LogoutButton } from '@/components/auth/logout-actions'
 import { MembershipRequestForm } from '@/components/auth/membership-request-form'
 import { buttonVariants } from '@/components/ui/button'
 import { requireAuthenticatedUser } from '@/lib/auth/server'
@@ -87,7 +86,7 @@ export default async function AccountStatusPage({
           : null
 
   return (
-    <div className="w-full">
+    <div className="surface-panel mx-auto w-full max-w-3xl p-4 wrap-anywhere sm:p-6">
       <h1 className="text-2xl font-semibold">Your workspaces</h1>
       <p className="text-ink-muted mt-1.5 text-sm leading-6">
         Signed in as <span className="font-medium text-ink">{user.email}</span>
@@ -232,7 +231,7 @@ export default async function AccountStatusPage({
 
       <div className="mt-6 flex flex-wrap gap-3">
         <Link href="/explore" className={buttonVariants()}>Explore resources</Link>
-        <LogoutButton />
+        <Link href="/security" className={buttonVariants({ variant: 'outline' })}>Security and privacy</Link>
       </div>
     </div>
   )

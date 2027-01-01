@@ -4,6 +4,7 @@ import { RouteLink as Link } from '@/components/ui/route-link'
 import { usePathname } from 'next/navigation'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import {
+  Rows3,
   Bell,
   ChevronRight,
   Command,
@@ -16,6 +17,7 @@ import {
 
 import { BrandLogo, LogoMark } from '@/components/brand-logo'
 import { Avatar } from '@/components/app/avatar'
+import { ConnectionStatus } from './connection-status'
 import WorkspaceSearch from './workspace-search'
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog'
 import { LogoutButton, LogoutMenuItem } from '@/components/auth/logout-actions'
@@ -39,7 +41,7 @@ import {
   SidebarTrigger,
   useSidebar,
 } from '@/components/ui/sidebar'
-import { MOBILE_NAV, NAV, ROLE_LABEL } from '@/lib/nav'
+import { MOBILE_NAV, NAV, ROLE_LABEL, relatedStudentPages } from '@/lib/nav'
 import type { AccountIdentity } from '@/lib/identity'
 import type { NavigationRole as Role } from '@/lib/nav'
 import { cn } from '@/lib/utils'
@@ -94,6 +96,29 @@ function SidebarNav({ role }: { role: Role }) {
   const { state, isMobile, setOpenMobile } = useSidebar()
   const collapsed = !isMobile && state === 'collapsed'
   const [folded, setFolded] = useState<Record<string, boolean>>({})
+  const [counts,setCounts] = useState<Record<string,number>>({})
+  useEffect(()=>{
+    if (role!=='student') return
+    const controller = new AbortController()
+    let timer:number
+    const schedule = ()=>{
+      clearTimeout(timer)
+      timer = window.setTimeout(()=>{
+      void createClient().rpc('campus_access',{p_action:'reminder_counts',p_data:{}}).abortSignal(controller.signal)
+        .then(({data,error})=>{ if (!controller.signal.aborted && data && !error) setCounts(data as Record<string,number>) })
+      },350)
+    }
+    schedule()
+    window.addEventListener('resourcehub:incoming',schedule)
+    return ()=>{clearTimeout(timer);controller.abort();window.removeEventListener('resourcehub:incoming',schedule)}
+  },[role,pathname])
+  const storage = 'rh-folds-' + role
+  useLayoutEffect(() => {
+    try {
+      const saved = JSON.parse(localStorage.getItem(storage) || '{}')
+      if (saved && typeof saved === 'object') setFolded(saved)
+    } catch { /* Storage disabled. */ }
+  }, [storage])
   const nav = useRef<HTMLElement>(null)
   // Reveal the active link before paint without moving a target under someone’s pointer.
   useLayoutEffect(() => {
@@ -112,12 +137,17 @@ function SidebarNav({ role }: { role: Role }) {
     <nav ref={nav} aria-label="Main" className="flex-1 overflow-y-auto px-1 py-1">
       {NAV[role].map((group) => {
         const current = group.items.some(item => isActive(pathname, item.href, allHrefs))
-        const open = collapsed || !(folded[group.heading] ?? ((group.heading === 'Preferences' || (group.heading === 'Research & access' && role !== 'student')) && !current))
+        const open = collapsed || current || !(folded[group.heading] ?? ((group.heading === 'Preferences' || group.heading === 'Account' || (group.heading === 'Research & access' && role !== 'student')) && !current))
         return (
         <div key={group.heading} className="mb-2 last:mb-0">
           {!collapsed && (
             <button type="button" aria-expanded={open}
-              onClick={() => setFolded(values => ({...values, [group.heading]: open}))}
+              disabled={current}
+              onClick={() => {
+                const updated = {...folded, [group.heading]: open}
+                setFolded(updated)
+                try { localStorage.setItem(storage,JSON.stringify(updated)) } catch { /* In-memory only. */ }
+              }}
               className="flex w-full min-h-10 items-center justify-between rounded-lg px-3 text-[11px] font-semibold tracking-[0.11em] text-white/75 uppercase hover:bg-white/5 hover:text-white focus-visible:outline-white">
               {group.heading}
               <ChevronRight aria-hidden className={cn('size-4 motion-safe:transition-transform motion-safe:duration-150',open && 'rotate-90')} />
@@ -145,6 +175,7 @@ function SidebarNav({ role }: { role: Role }) {
                   >
                     <item.icon className="size-[18px] shrink-0" aria-hidden="true" />
                     {!collapsed && <span>{item.label}</span>}
+                    {!collapsed && counts[item.href]>0 && <span className="ml-auto rounded-md bg-action px-2 text-xs font-bold text-ink" title="Needs attention">{counts[item.href]}</span>}
                   </Link>
                 </li>
               )
@@ -246,12 +277,24 @@ function NotificationsLink({ role, userId }: { role: Role; userId: string }) {
     const refresh = () => void loadUnreadCount()
     window.addEventListener('focus', refresh)
     window.addEventListener('resourcehub:notifications-updated', refresh)
-    const interval = window.setInterval(refresh, 60_000)
+    // Subscribe only to inserts for this account. Never replace an open form.
+    // Fallback polling also covers deployments without a Realtime service.
+    let live = false
+    const channel = process.env.NEXT_PUBLIC_RESOURCEHUB_LIVE_NOTIFICATIONS==='true' ?
+      supabase.channel('inbox-'+userId).on('postgres_changes',{
+        event:'INSERT',schema:'public',table:'notifications',filter:'recipient_id=eq.'+userId,
+      },()=>{
+        if (!active || document.hidden) return
+        refresh()
+        window.dispatchEvent(new Event('resourcehub:incoming'))
+      }).subscribe(status=>{live=status==='SUBSCRIBED'}) : null
+    const interval = window.setInterval(()=>{if (!live) refresh()}, 60_000)
     return () => {
       active = false
       window.removeEventListener('focus', refresh)
       window.removeEventListener('resourcehub:notifications-updated', refresh)
       window.clearInterval(interval)
+      if (channel) void supabase.removeChannel(channel)
     }
   }, [userId])
 
@@ -284,6 +327,10 @@ export function AppShell({
   identity: AccountIdentity
   children: React.ReactNode
 }) {
+  const [compact,setCompact] = useState(false)
+  useLayoutEffect(()=>{
+    try { setCompact(localStorage.getItem('rh-density')==='compact') } catch { /* Use comfortable spacing. */ }
+  },[])
   const [palette, setPalette] = useState(false)
   useEffect(() => {
     function shortcut(event: KeyboardEvent) {
@@ -304,7 +351,7 @@ export function AppShell({
     document.cookie = `rh_workspace=${userId}:${workspace}; Path=/auth/workspace; Max-Age=2592000; SameSite=Lax${location.protocol === 'https:' ? '; Secure' : ''}`
   }, [role, userId])
   return (
-    <SidebarProvider defaultOpen={initialSidebarOpen} className="bg-canvas">
+    <SidebarProvider defaultOpen={initialSidebarOpen} className={compact ? "bg-canvas rh-compact" : "bg-canvas"}>
       <a className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:rounded-lg focus:bg-card focus:p-3" href="#main">
         Skip to main content
       </a>
@@ -392,6 +439,10 @@ export function AppShell({
                     <Command className="size-4" />
                     Command palette
                   </DropdownMenuItem>
+                  <DropdownMenuItem onClick={()=>{
+                    setCompact(!compact)
+                    try {localStorage.setItem('rh-density',compact?'comfortable':'compact')} catch { /* Session only. */ }
+                  }}><Rows3 aria-hidden size={16}/>{compact?'Use comfortable spacing':'Use compact spacing'}</DropdownMenuItem>
                   <LogoutMenuItem />
                 </DropdownMenuContent>
               </DropdownMenu>
@@ -402,6 +453,7 @@ export function AppShell({
             'mx-auto w-full max-w-[1440px] scroll-mt-16 px-4 py-4 outline-none sm:px-6 sm:py-6 lg:py-8 lg:px-8',
             'max-md:pb-[calc(6rem+env(safe-area-inset-bottom))] max-md:[&_:focus]:scroll-mb-28',
           )}>
+            <ConnectionStatus/>
             {role === 'student' && <StudentSubnav />}
             {children}
           </main>
@@ -412,7 +464,7 @@ export function AppShell({
 }
 
 // Group related destinations by route, independent of sidebar section order.
-const studentDestinations = NAV.student.flatMap(group => group.items)
+const studentDestinations = NAV.student.flatMap(group => group.items).concat(relatedStudentPages)
 const studentTabs = [
   ['/student/bookings', '/student/handover', '/student/incidents'],
   ['/student/profile', '/student/activity'],

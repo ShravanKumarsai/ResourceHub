@@ -1,3 +1,4 @@
+import sharp from 'sharp'
 import { randomUUID } from 'node:crypto'
 import AxeBuilder from '@axe-core/playwright'
 import { expect, test, type Page } from '@playwright/test'
@@ -35,20 +36,31 @@ test('research profile, proposal, INR adjustments and private CSV survive naviga
 
   // Compare the same form before and after landscape reflow within one engine.
   // No baselines containing account details are persisted in the repository.
-  const form = page.locator('section').filter({ has: page.getByRole('heading', { name: 'New project' }) })
+  await page.getByRole('button',{name:'New project'}).tap()
+  const form = page.getByRole('dialog',{name:'New project'})
   const capture = () => form.screenshot({ animations: 'disabled', caret: 'hide', scale: 'css' })
+  await expect(form).toBeVisible()
+  await page.evaluate(()=>document.fonts.ready)
+  const bounds = await form.boundingBox()
+  expect(bounds?.width).toBe(phone.width)
   const before = await capture()
   await page.setViewportSize({ width: phone.height, height: phone.width })
   await expect(form).toBeVisible()
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(phone.height)
   await page.setViewportSize(phone)
   const after = await capture()
-  if (!after.equals(before)) {
+  expect(await form.boundingBox()).toEqual(bounds)
+  // GPU rasterization after rotation can round a few border pixels by one channel level.
+  const pixels = await Promise.all([before,after].map(img=>sharp(img).ensureAlpha().raw().toBuffer()))
+  const stable = pixels[0].length===pixels[1].length && pixels[0].every((value,i)=>Math.abs(value-pixels[1][i])<=1)
+  if (!stable) {
     await test.info().attach('portrait-before', { body: before, contentType: 'image/png' })
     await test.info().attach('portrait-after', { body: after, contentType: 'image/png' })
   }
-  expect(after.equals(before), 'The project form should recover its portrait layout').toBe(true)
+  expect(stable, 'The project form should recover its portrait layout').toBe(true)
 
+  await page.keyboard.press('Escape')
+  await expect(form).toBeHidden()
   const affiliation = page.getByLabel('Affiliation')
   const orcid = page.getByLabel(/ORCID iD/)
   await orcid.fill('0000-0002-1825-0098')
@@ -65,6 +77,7 @@ test('research profile, proposal, INR adjustments and private CSV survive naviga
   await expect(orcid).toHaveValue('0000-0002-1825-0097')
 
   const title = 'Microscopy ' + randomUUID().slice(0, 8)
+  await page.getByRole('button',{name:'New project'}).click()
   await page.getByLabel('Title', { exact: true }).fill(title)
   await page.getByLabel('Proposal').fill('Examine surface topology of polymer samples.')
   await page.getByLabel('Planning budget (₹)').fill('500')

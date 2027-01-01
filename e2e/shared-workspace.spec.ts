@@ -33,7 +33,7 @@ test.describe('shared workspace', () => {
     test.slow() // Five full-page accessibility scans across three viewport sizes.
     await login(page, 'STUDENT')
     for (const route of routes) {
-      if (route === '/security') await menu(page).getByRole('button', { name: 'Preferences' }).click()
+      if (route === '/security') await menu(page).getByRole('button', { name: 'Account', exact: true }).click()
       await menu(page).locator('a[href="' + route + '"]').click()
       await expect(page).toHaveURL(new RegExp(route + '$'))
       await expect(menu(page).locator('[aria-current=page]')).toHaveAttribute('href', route)
@@ -54,7 +54,7 @@ test.describe('shared workspace', () => {
     await page.getByRole('button', { name: 'Sign out', exact: true }).click()
     await expect(page).toHaveURL(/\/login$/)
     await page.goto('/security')
-    await expect(page).toHaveURL(/\/login$/)
+    await expect(page).toHaveURL(/\/login\?next=%2Fsecurity$/)
   })
 
   test('mobile menu, university details, filtering and equipment retain the shell', async ({page}) => {
@@ -62,7 +62,7 @@ test.describe('shared workspace', () => {
     await login(page, 'STUDENT')
     for (const route of routes) {
       await page.getByRole('button', { name: 'Open navigation', exact: true }).click()
-      if (route === '/security') await menu(page).getByRole('button', { name: 'Preferences' }).click()
+      if (route === '/security') await menu(page).getByRole('button', { name: 'Account', exact: true }).click()
       await menu(page).locator('a[href="' + route + '"]').click()
       await expect(page).toHaveURL(new RegExp(route + '$'))
       await expect(page.getByRole('navigation', { name: 'Student shortcuts' })).toBeVisible()

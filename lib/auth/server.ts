@@ -1,4 +1,6 @@
 import 'server-only'
+import { headers } from 'next/headers'
+import { returnPath } from './return-path'
 import { cache } from 'react'
 import { redirect } from 'next/navigation'
 import { getOptionalSupabaseConfig } from '@/lib/supabase/config'
@@ -32,10 +34,15 @@ export const getVerifiedViewer = cache(async () => {
   }
 })
 
+async function continueAt(path: string) {
+  const destination = returnPath((await headers()).get('x-rh-return'))
+  return destination ? path + '?next=' + encodeURIComponent(destination) : path
+}
+
 export const requireFirstFactor = cache(async () => {
   if (!getOptionalSupabaseConfig()) redirect('/login')
   const { supabase, user } = await getVerifiedViewer()
-  if (!user) redirect('/login')
+  if (!user) redirect(await continueAt('/login'))
   return { supabase, user }
 })
 
@@ -49,7 +56,7 @@ export const requireAuthenticatedUser = cache(async (purpose?: 'reset' | 'worksp
     if (error || !data || data.claims.sub !== user.id) redirect('/login')
     if (data.claims.aal !== 'aal2') {
       if (purpose === 'reset') redirect('/auth/verify?reset=1')
-      redirect(withResource('/auth/verify', resource))
+      redirect(resource ? withResource('/auth/verify', resource) : await continueAt('/auth/verify'))
     }
   }
   return session

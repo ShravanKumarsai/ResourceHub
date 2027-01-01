@@ -10,7 +10,7 @@ import {
 
 export type { WorkspaceAccessStatus, WorkspaceId } from '@/lib/auth/access'
 
-export async function getActiveInstitutionMemberships(
+export const getActiveInstitutionMemberships = cache(async function (
   supabase: Awaited<ReturnType<typeof requireAuthenticatedUser>>['supabase'],
   userId: string,
 ) {
@@ -24,7 +24,7 @@ export async function getActiveInstitutionMemberships(
 
   if (error) throw error
   return (data ?? []) as unknown as (MembershipAccessRow & { institutions: { name: string; staff_mfa_required: boolean } })[]
-}
+})
 
 export async function getWorkspaceAccess(
   supabase: Awaited<ReturnType<typeof requireAuthenticatedUser>>['supabase'],

@@ -310,3 +310,19 @@ html[data-quiet] *, html[data-quiet] *::before, html[data-quiet] *::after {
     scroll-padding-bottom: calc(5rem + env(safe-area-inset-bottom));
   }
 }
+
+@media print {
+  body:has(.clearance-receipt) * { visibility: hidden }
+  body:has(.clearance-receipt) .clearance-receipt,
+  body:has(.clearance-receipt) .clearance-receipt * { visibility: visible }
+  .clearance-receipt { position: absolute; inset: 1cm 1cm auto; color: #111; background: white }
+}
+
+.rh-compact main .surface-panel:is(.p-4,.p-5,.p-6) { padding: .875rem }
+.rh-compact main .surface-panel > :is(header,div):is(.p-5,.p-6) { padding: .875rem }
+.rh-compact main :is(.gap-5,.gap-6):is(.grid,.flex) { gap: .875rem }
+@media (prefers-reduced-motion: no-preference) {
+  .workspace-destination, .surface-panel a { transition-duration: 140ms; }
+  main button[aria-pressed] { transition: background-color 150ms, box-shadow 150ms, scale 130ms; }
+  main button[aria-pressed]:active { scale: .98; }
+}

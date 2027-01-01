@@ -1,4 +1,5 @@
 import {
+  Ellipsis,
   Activity,
   BookOpenCheck,
   ShieldCheck,
@@ -43,6 +44,11 @@ const research: NavItem[] = [
   { href: '/discover', label: 'Research discovery', icon: Compass },
 ]
 
+export const relatedStudentPages = [
+  { href: '/student/handover', label: 'Collect & return', icon: ArrowLeftRight },
+  { href: '/student/incidents', label: 'Report an incident', icon: ShieldAlert },
+]
+
 export const NAV: Record<NavigationRole, NavGroup[]> = {
   personal: [
     { heading: 'My workspace', items: [
@@ -58,22 +64,10 @@ export const NAV: Record<NavigationRole, NavGroup[]> = {
         { href: '/student/explore', label: 'Explore', icon: Search },
         { href: '/student/bookings', label: 'Bookings', icon: CalendarCheck },
         { href: '/student/saved', label: 'Saved', icon: Bookmark },
-        { href: '/student/profile', label: 'Account', icon: UserRound },
       ],
     },
-    {
-      heading: 'Research & access',
-      items: research,
-    },
-    {
-      heading: 'Shortcuts',
-      items: [
-        { href: '/student/planner', label: 'Session planner', icon: CalendarCheck },
-        { href: '/student/handover', label: 'Collect & return', icon: ArrowLeftRight },
-        { href: '/student/incidents', label: 'Report an incident', icon: ShieldAlert },
-        { href: '/student/activity', label: 'Activity history', icon: Activity },
-      ],
-    },
+    { heading: 'Research', items: [...research.slice(2), { href: '/student/planner', label: 'Session planner', icon: CalendarCheck }] },
+    { heading: 'My university', items: [...research.slice(0,2), {href:'/student/memberships', label:'Memberships', icon: UsersRound}] },
   ],
   owner: [
     {
@@ -155,7 +149,11 @@ for (const groups of [NAV.owner, NAV.institution]) {
 }
 
 for (const groups of Object.values(NAV)) {
-  groups.push({ heading: 'Preferences', items: [
+  groups.push({ heading: groups === NAV.student ? 'Account' : 'Preferences', items: [
+    ...(groups === NAV.student ? [
+      { href: '/student/profile', label: 'Profile', icon: UserRound },
+      { href: '/student/activity', label: 'Activity history', icon: Activity },
+    ] : []),
     { href: '/support', label: 'Get support', icon: LifeBuoy },
     { href: '/security', label: 'Security & privacy', icon: ShieldCheck },
     { href: '/preferences', label: 'Reading & installation', icon: Settings2 },
@@ -186,7 +184,7 @@ export const MOBILE_NAV = {
   personal: NAV.personal[0].items.slice(0, 5).map((item, index) => ({
     ...item, label: ['Explore', 'Campuses', 'Requests', 'Projects', 'Training'][index],
   })),
-  student: NAV.student[0].items,
+  student: [...NAV.student[0].items, {href:'/student/more', label:'More', icon:Ellipsis}],
   owner: shortcuts('owner', {
     dashboard: 'Home', resources: 'Equipment', requests: 'Requests', handover: 'Handover', incidents: 'Incidents',
   }),

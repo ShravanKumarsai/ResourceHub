@@ -6,7 +6,7 @@ import type { Mine } from '@/app/access/model'
 import { useEffect, useId, useRef, useState } from 'react'
 import { ArrowUpRight, CalendarCheck, ClipboardList, CornerDownLeft, Landmark, LayoutGrid, Microscope, Search, SlidersHorizontal, WifiOff } from 'lucide-react'
 import { useRouter } from 'next/navigation'
-import { NAV, type NavItem } from '@/lib/nav'
+import { NAV, relatedStudentPages, type NavItem } from '@/lib/nav'
 import type { NavigationRole } from '@/lib/nav'
 
 export default function WorkspaceSearch({ role, close, publicMode = false }: { role: NavigationRole; close: () => void; publicMode?: boolean }) {
@@ -50,7 +50,7 @@ export default function WorkspaceSearch({ role, close, publicMode = false }: { r
     { href: '/preferences', label: 'Reading and installation', icon: SlidersHorizontal },
     { href: '/offline', label: 'Offline reference', icon: WifiOff },
     { href: '/auth/status', label: 'My workspaces', icon: LayoutGrid },
-  ] : NAV[role].flatMap(group => group.items)
+  ] : NAV[role].flatMap(group => group.items).concat(role === 'student' ? relatedStudentPages : [])
   const options = destinations
     .filter(item => item.label.toLowerCase().includes(needle))
   options.push({

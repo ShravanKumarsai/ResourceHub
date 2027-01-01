@@ -294,7 +294,7 @@ export function StudentBookings({ initial }: { initial: QueuePage | null }) {
     return <SectionCard title={`Waiting list (${queued.length})`} description="Offers go in queue order after repair moves. Request a held time before the deadline. Manager approval may still be required.">
           <div className="divide-line-muted divide-y">
             {queued.map((entry) => (
-              <div key={entry.id} className="flex flex-wrap items-center justify-between gap-3 py-3 wrap-anywhere">
+              <div id={'offer-'+entry.id} key={entry.id} className="flex scroll-mt-24 flex-wrap items-center justify-between gap-3 py-3 wrap-anywhere">
                 <div>
                   <p className="text-sm font-medium">{entry.name}</p>
                   <p className="text-ink-muted mt-1 text-xs">{formatDate(entry.date)} · {entry.start}–{entry.end} IST</p>

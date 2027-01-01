@@ -67,7 +67,7 @@ export function AccountPrivacy({ campuses, requests }: {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <p className="max-w-xl text-ink-muted">
           Download your profile, memberships, personal bookings, notifications, delivery preferences and saved resources.
-          The export excludes staff reviews, evidence, local lists and other members’ profiles. Keep the file private.
+          The export excludes staff reviews, evidence, local lists and other members’ profiles. Keep the file private. If prompted, sign in again, then choose Download my data in Security within 15 minutes.
         </p>
         <a className={buttonVariants({ variant: 'outline', className: 'min-h-11' })} href="/api/account/export">
           <Download aria-hidden="true" /> Download my data (JSON)

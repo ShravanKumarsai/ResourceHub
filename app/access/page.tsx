@@ -1,3 +1,6 @@
+import { Disputes } from './disputes'
+import { randomUUID } from 'node:crypto'
+import type { Team } from '@/app/projects/model'
 import type { Metadata } from 'next'
 import { redirect } from 'next/navigation'
 import { ArrowRight, GraduationCap, Landmark, Microscope, School } from 'lucide-react'
@@ -27,6 +30,8 @@ const options = {
 
 export default async function ApplicationsPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const query = await searchParams
+  const views = {all:'All', action:'Action required', review:'Awaiting review', approved:'Approved', closed:'Closed'}
+  const filter = typeof query.filter === 'string' && Object.hasOwn(views, query.filter) ? query.filter : 'all'
   const draft = query.case ? undefined : accessIntent(query)
   const target = query.case ?? query.edit ?? query.renew
   const id = isUuid(target) ? target : undefined
@@ -35,16 +40,23 @@ export default async function ApplicationsPage({ searchParams }: { searchParams:
   if (!getOptionalSupabaseConfig() || !(await getVerifiedViewer()).user) {
     // Keep only a UUID across sign-in. The database resolves the actual kind
     // and campus for this account. Never trust a client-supplied case type.
+    if (draft && id && (query.edit===id || query.renew===id))
+      redirect('/login?next='+encodeURIComponent(accessHref('/access',draft)+(query.edit===id?'&edit=':'&renew=')+id))
+    if (draft && (query.draft==='00000000-0000-4000-8000-000000000000' || isUuid(query.draft))) redirect('/login?next=' + encodeURIComponent(accessHref('/access',draft) + '&resume=1&draft=' + query.draft))
+    if (query.disputes==='1') redirect('/login?next='+encodeURIComponent('/access?disputes=1'))
     if (id) redirect(accessHref('/login', { kind: draft?.kind ?? 'student', case: id }))
-    redirect(draft ? accessHref('/login', draft) : '/login')
+    redirect(draft ? accessHref('/login', draft) : '/login?next=%2Faccess')
   }
   const { user, supabase } = await requireAuthenticatedUser()
-  const [result, listing, project] = await Promise.all([
-    supabase.rpc('case_workflow', { p_action: 'mine', p_data: { page, id } }),
+  const [result, listing, project, team] = await Promise.all([
+    supabase.rpc('case_workflow', { p_action: 'mine', p_data: { page, id, filter } }),
     supabase.rpc('case_workflow', { p_action: 'directory', p_data: {} }),
     draft?.kind === 'researcher' && !id && !query.resume
       ? supabase.rpc('research_hub', { p_action: 'prefill', p_data: { id: projectId } }) : null,
+    draft?.kind === 'researcher' && !id && !query.resume
+      ? supabase.rpc('research_hub', {p_action:'mine',p_data:{}}) : null,
   ])
+  const projects = (team?.data as unknown as Team | null)?.projects ?? []
   if (result.error || !result.data || !listing.data) throw new Error('Applications could not be loaded')
   const { applications, homes, email, drafts, count } = result.data as unknown as Mine
   const directory = listing.data as unknown as Directory
@@ -54,14 +66,14 @@ export default async function ApplicationsPage({ searchParams }: { searchParams:
   const selected = applications.find(a => a.id === id && a.kind === draft?.kind)
   const correction = selected?.status === 'correction' && query.edit === id ? selected : undefined
   const renewal = selected?.status === 'approved' && query.renew === id && selected.valid_until ? selected : undefined
-  const saved = drafts.find(item => item.kind === draft?.kind)
+  const saved = query.resume ? drafts.find(item => item.kind === draft?.kind && (!query.draft || item.draft_id === query.draft)) : undefined
   const initial: Initial | undefined = correction ?? (renewal ? {
     ...renewal, valid_from: renewalStart(renewal.valid_until!, today), valid_until: null,
   } : query.resume ? saved : project?.data ? {
     details: { ...project.data as Initial['details'], project_id: projectId },
   } : undefined)
   const pages = Math.ceil(count / 15)
-  if (!id && page > Math.max(1, pages)) redirect('/access?page=' + Math.max(1, pages))
+  if (!id && page > Math.max(1, pages)) redirect('/access?filter=' + filter + '&page=' + Math.max(1, pages))
 
   return <ToolWorkspace area="Applications">
       <PageHeader title="My applications" description={draft ? 'Complete the form and submit it for review. A saved draft stays private until you submit.' :
@@ -72,15 +84,17 @@ export default async function ApplicationsPage({ searchParams }: { searchParams:
         {!!drafts.length && <a href="#drafts">Drafts ({drafts.length})</a>}
         <a href="#apply">Start an application</a>
       </nav>}
+      {!draft && (query.disputes==='1' ? <Disputes/> :
+        <Link href="/access?disputes=1#disputes" className="inline-flex min-h-11 items-center text-sm font-semibold text-link underline">Application disputes</Link>)}
       <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)]">
         <div className="min-w-0 space-y-5">
           {!!drafts.length && <SectionCard id="drafts" title="Private drafts" bodyClassName="space-y-3">
-            {drafts.map(item => <div key={item.kind} className="flex flex-wrap items-center justify-between gap-2 text-sm">
-              <Link href={accessHref('/access', { kind: item.kind }) + '&resume=1'} className="font-medium text-link underline">
-                Resume {kinds[item.kind].toLowerCase()}
+            {drafts.map(item => <div key={item.draft_id+item.kind} className="flex flex-wrap items-center justify-between gap-2 text-sm">
+              <Link href={accessHref('/access', { kind: item.kind }) + '&resume=1&draft=' + item.draft_id} className="font-medium text-link underline">
+                Resume {kinds[item.kind].toLowerCase()} · {item.details.project || item.details.name || campusNames.get(item.institution_id ?? '') || 'Campus not selected'}
               </Link>
               <span className="text-xs text-ink-muted">{institutionDateTime(item.updated_at)}</span>
-              <DiscardDraft kind={item.kind} />
+              <DiscardDraft kind={item.kind} id={item.draft_id} version={item.updated_at} />
             </div>)}
           </SectionCard>}
           {draft && ((query.edit && !correction) || (query.renew && !renewal) || (query.resume && !saved)) ?
@@ -89,8 +103,13 @@ export default async function ApplicationsPage({ searchParams }: { searchParams:
               {correction && <p className="mb-4 rounded-lg bg-canvas p-3 text-sm">Requested changes · {correction.note}</p>}
               {renewal && <p className="mb-4 text-sm">Review your previous details, choose new dates and attach any updated evidence.</p>}
               {projectId && project?.error && <p role="alert">Project details could not be loaded. Check your project access before submitting.</p>}
-              <ApplicationForm key={[accessHref('/access', draft), query.edit, query.renew, query.resume, projectId].join(':')}
-                draftVersion={saved?.updated_at ?? null} resume={!!query.resume}
+              {!!projects.length && <details className="mb-4 rounded-xl bg-surface px-4 text-sm">
+                <summary className="cursor-pointer py-3 font-semibold">Use an existing research project</summary>
+                <p>Choosing a project opens a new form with its proposal. Save any changes first.</p>
+                {projects.map(p => <Link key={p.id} className="flex min-h-11 items-center text-link underline" href={accessHref('/access',{...draft,projectId:p.id})}>{p.name}</Link>)}
+              </details>}
+              <ApplicationForm draftId={saved?.draft_id ?? randomUUID()} key={[accessHref('/access', draft), query.edit, query.renew, query.resume, query.draft, projectId].join(':')}
+                draftVersion={saved?.updated_at ?? null}
                 draft={{ ...draft, institution: initial?.institution_id ?? draft.institution, resource: initial?.resource_id ?? draft.resource }}
                 homes={homes} directory={directory} initial={initial} correction={correction?.id}
                 userId={user.id} email={email || user.email || ''} today={today} />
@@ -118,22 +137,34 @@ export default async function ApplicationsPage({ searchParams }: { searchParams:
             <Link className="inline-flex min-h-11 items-center text-sm font-medium text-link underline" href="/student/dashboard">Open student dashboard</Link>
           </SectionCard>}
         </div>
-        <SectionCard id="history" title="Application history" className={!draft && (id || page > 1 || applications.some(a => a.status === 'correction')) ? 'order-first' : ''} bodyClassName="divide-y divide-line">
-          {id && <Link href="/access" className="inline-flex min-h-11 items-center text-sm font-medium text-link underline">All applications</Link>}
+        <SectionCard id="history" title="Application history" className={!draft && (id || count > 0 || filter !== 'all') ? 'order-first' : ''} bodyClassName="divide-y divide-line">
+          {!id && <nav aria-label="Filter applications" className="mb-4 flex flex-wrap gap-1 pb-3 text-sm">
+            {Object.entries(views).map(([key,label])=><Link key={key} aria-current={filter===key?'page':undefined}
+              className="inline-flex min-h-11 items-center rounded-lg px-3 font-medium hover:bg-surface aria-[current=page]:bg-navy aria-[current=page]:text-white"
+              href={'/access?filter='+key+'#history'}>{label}</Link>)}
+          </nav>}
+          {id && <Link href="/access"  className="inline-flex min-h-11 items-center text-sm font-medium text-link underline">All applications</Link>}
           {!applications.length && id && <p role="status">Application unavailable for this account.</p>}
-          {!applications.length && !id && <p className="text-sm leading-6 text-ink-muted">Once you apply, you can check the review stage, decision and access dates here.</p>}
+          {!applications.length && !id && <p className="text-sm leading-6 text-ink-muted">{filter === 'all' ? 'Once you apply, you can check the review stage, decision and access dates here.' : 'No applications match this filter.'}</p>}
           {applications.map(request => {
             const title = (request.kind === 'institution' && request.details.name) || (request.institution_id && campusNames.get(request.institution_id)) || 'University'
             const stage = applicationStage(request, today)
             const waiting = request.status === 'pending' || request.status === 'endorsed'
             const reviewer = directory.institutions.find(c => c.id === (
               request.kind === 'visit' && request.status === 'pending' ? request.home_id : request.institution_id))
+            const estimate = reviewer?.review_days ? indiaDate(new Date(Date.parse(request.history?.[0]?.changed_at || request.created_at) + reviewer.review_days*86400000).toISOString()) : undefined
             const editable = request.status === 'correction'
             const canRenew = request.kind !== 'institution' && request.status === 'approved' && request.valid_until && request.valid_until <= soon
             return <article id={'application-' + request.id} key={request.id} className="scroll-mt-24 space-y-2 py-5 text-sm wrap-anywhere first:pt-0 last:pb-0">
               <p className="text-xs font-medium text-ink-muted">{kinds[request.kind]} · {formatDate(request.created_at)}</p>
               <h3 className="text-base font-semibold">{title}</h3>
               <span className={`inline-block rounded-md px-2 py-1 text-xs font-medium ${waiting || editable ? 'bg-status-pending-bg text-status-pending' : stage.startsWith('Approved') ? 'bg-status-approved-bg text-status-approved' : 'bg-surface text-ink-muted'}`}>{stage}</span>
+              {waiting && <ol className="grid grid-flow-col auto-cols-fr gap-1 py-2 text-xs" aria-label="Review progress">
+                {['Submitted', ...(request.kind==='visit'?['Home college']:[]), 'Review', 'Decision'].map((step,index)=>{
+                  const current = request.status==='endorsed' ? 2 : 1
+                  return <li key={step} aria-current={index===current?'step':undefined} className={'border-t-4 pt-2 '+(index<current?'border-status-approved':index===current?'border-action font-semibold':'border-line text-ink-muted')}>{index<current?'✓ ':''}{step}</li>
+                })}
+              </ol>}
               {request.details.project && <p>{request.details.project}</p>}
               {request.resource_id && <Link href={`/resources/${request.resource_id}`} className="block font-medium text-link underline">{request.resource_name || 'View equipment'}</Link>}
               {request.kind !== 'institution' && request.valid_until && <p className="text-ink-muted">{request.valid_from ? formatDate(request.valid_from) + ' – ' : 'Through '}{formatDate(request.valid_until)} IST</p>}
@@ -161,6 +192,8 @@ export default async function ApplicationsPage({ searchParams }: { searchParams:
               {request.kind === 'institution' && request.status === 'approved' && (
                 <Link className="inline-flex min-h-11 items-center text-link underline" href="/institution/dashboard">Open administrator workspace</Link>
               )}
+              {waiting && estimate && <p className="text-sm">{estimate<today ? 'Review overdue · Expected by '+formatDate(estimate)+'. Contact the reviewer above.' : 'Estimated review by '+formatDate(estimate)+' IST'}</p>}
+              {request.document_path && <p className="text-xs text-ink-muted">Supporting PDF on file · See decisions and changes for replacements.</p>}
               {request.note && <p className="rounded-lg bg-canvas p-3">{request.note}</p>}
               {request.details.proposal && <details>
                 <summary className="cursor-pointer font-medium">Project proposal</summary>
@@ -172,9 +205,9 @@ export default async function ApplicationsPage({ searchParams }: { searchParams:
             </article>
           })}
           {!id && pages > 1 && <nav aria-label="Application history" className="flex flex-wrap items-center gap-3 py-3 text-sm">
-            {page > 1 && <Link className="text-link underline" href={'/access?page=' + (page - 1)}>Previous</Link>}
+            {page > 1 && <Link className="text-link underline" href={'/access?filter=' + filter + '&page=' + (page - 1)}>Previous</Link>}
             Page {page} of {pages}
-            {page < pages && <Link className="text-link underline" href={'/access?page=' + (page + 1)}>Next</Link>}
+            {page < pages && <Link className="text-link underline" href={'/access?filter=' + filter + '&page=' + (page + 1)}>Next</Link>}
           </nav>}
         </SectionCard>
       </div>

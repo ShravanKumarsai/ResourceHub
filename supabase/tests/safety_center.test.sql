@@ -44,6 +44,15 @@ insert into auth.sessions(id,user_id,created_at,updated_at) values
 set local role authenticated;
 select pg_temp.identity(4);
 select set_config('request.jwt.claims',(auth.jwt()||'{"session_id":"80000000-0000-4000-8000-000000000001"}'::jsonb)::text,true);
+select is(public.safety_center('recent','{}'),'true'::jsonb,'New session is fresh');
+reset role;
+update auth.sessions set created_at=now()-interval '1 hour' where id='80000000-0000-4000-8000-000000000001';
+set local role authenticated;
+select is(public.safety_center('recent','{}'),'false'::jsonb,'Refresh time cannot substitute for recent sign-in');
+select throws_ok($$select public.safety_center('revoke','{"id":"80000000-0000-4000-8000-000000000002"}')$$,'42501',null,'Old session cannot revoke another');
+reset role;
+update auth.sessions set created_at=now() where id='80000000-0000-4000-8000-000000000001';
+set local role authenticated;
 select is(jsonb_array_length(public.safety_center('mine','{}')->'sessions'),2,'Only own sessions listed');
 select throws_ok($$select public.safety_center('revoke','{"id":"80000000-0000-4000-8000-000000000001"}')$$,'42501',null,'Cannot revoke current session');
 select throws_ok($$select public.safety_center('revoke','{"id":"80000000-0000-4000-8000-000000000003"}')$$,'42501',null,'Cannot revoke another person’s session');

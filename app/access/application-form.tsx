@@ -16,8 +16,8 @@ import { institutionDateTime } from '@/components/institution/ist'
 import { applicationData, validEvidence, type Initial, type Mine } from './model'
 
 type FormProps = {
+  draftId: string
   draftVersion: string | null
-  resume: boolean
   draft: AccessIntent
   directory: Directory
   homes: Mine['homes']
@@ -65,7 +65,7 @@ function ProjectFields({ researcher, details }: { researcher: boolean; details: 
   </>
 }
 
-export function ApplicationForm({ draftVersion, resume, draft, homes, directory, initial, correction, userId, email, today }: FormProps) {
+export function ApplicationForm({ draftId, draftVersion, draft, homes, directory, initial, correction, userId, email, today }: FormProps) {
   const router = useRouter()
   const { kind } = draft
   const external = kind === 'visit' || kind === 'researcher'
@@ -107,16 +107,52 @@ export function ApplicationForm({ draftVersion, resume, draft, homes, directory,
   maxDate.setUTCFullYear(maxDate.getUTCFullYear() + (external ? 2 : 8))
   const max = maxDate.toISOString().slice(0, 10)
 
+  const [keyId] = useState(draftId)
+  const [review,setReview] = useState<[string,string][] | null>(null)
+  const reviewTitle = useRef<HTMLHeadingElement>(null)
+  useEffect(()=>{ if (review) reviewTitle.current?.focus() },[review])
   const version = useRef(draftVersion)
-  const automatic = useRef(!draftVersion || resume)
+  const automatic = useRef(true)
   const timeout = useRef<number | undefined>(undefined)
   const writes = useRef(Promise.resolve(true))
   const sequence = useRef(0)
   const [progress, setProgress] = useState('')
-  useEffect(() => () => window.clearTimeout(timeout.current), [])
+  const dirty = useRef(false)
+  const sending = useRef(false)
+  const unsaved = useRef<(() => void) | null>(null)
+  useEffect(() => {
+    function flush() {
+      if (!sending.current) unsaved.current?.()
+    }
+    function hide() { if (document.visibilityState === 'hidden') flush() }
+    function warn(e: BeforeUnloadEvent) {
+      if (dirty.current) { flush(); e.preventDefault(); e.returnValue = true }
+    }
+    function leave(e: MouseEvent) {
+      const link = e.target instanceof Element && e.target.closest('a[href]')
+      if (!link || !dirty.current || link.getAttribute('href')?.startsWith('#')) return
+      flush()
+      if (correction || !automatic.current || !navigator.onLine) {
+        if (!window.confirm('Edits have not been saved. Leave this form?')) {e.preventDefault(); e.stopPropagation()}
+      }
+    }
+    document.addEventListener('click',leave,true)
+    document.addEventListener('visibilitychange',hide)
+    window.addEventListener('beforeunload',warn)
+    window.addEventListener('online',flush)
+    return () => {
+      window.clearTimeout(timeout.current)
+      flush()
+      document.removeEventListener('click',leave,true)
+      document.removeEventListener('visibilitychange',hide)
+      window.removeEventListener('beforeunload',warn)
+      window.removeEventListener('online',flush)
+    }
+  },[correction])
 
-  function persist(form: HTMLFormElement, revision: number) {
-    const data = applicationData(kind, new FormData(form))
+  function persist(data: ReturnType<typeof applicationData>, revision: number) {
+    unsaved.current = null
+    data.draft_id = keyId
     // Serialize background and explicit saves. A delayed reply must never
     // mark a newer edit saved or replace another tab's newer revision.
     writes.current = writes.current.then(async () => {
@@ -134,9 +170,10 @@ export function ApplicationForm({ draftVersion, resume, draft, homes, directory,
         }
         version.current = result.data
         automatic.current = true
-        if (revision === sequence.current) setProgress('Private draft saved')
+        if (revision === sequence.current) {dirty.current = false; setProgress('Private draft saved')}
         return true
       } catch {
+        if (revision === sequence.current) unsaved.current = () => { void persist(data,revision) }
         setProgress('Draft not saved. Check your connection and retry.')
         return false
       }
@@ -146,12 +183,24 @@ export function ApplicationForm({ draftVersion, resume, draft, homes, directory,
 
   function scheduleSave(event: FormEvent<HTMLFormElement>) {
     const field = event.target as HTMLInputElement
-    if (correction || !automatic.current || pending || !field.name || field.type === 'file') return
+    if (pending || !field.name) return
+    dirty.current = true
+    if (correction || !automatic.current || field.type === 'file') return
     const form = event.currentTarget
     const revision = ++sequence.current
     window.clearTimeout(timeout.current)
     setProgress('Unsaved edits')
-    timeout.current = window.setTimeout(() => void persist(form, revision), 1000)
+    const snapshot = applicationData(kind, new FormData(form))
+    // The dependent selects are updated on the next React render.
+    if (external && (field.name==='institution_id' || field.name==='home_id')) {
+      snapshot.resource_id=''
+      if (snapshot.home_id===snapshot.institution_id) snapshot.institution_id=''
+    }
+    unsaved.current = () => {
+      window.clearTimeout(timeout.current)
+      void persist(snapshot,revision)
+    }
+    timeout.current = window.setTimeout(unsaved.current, 600)
   }
 
   async function save(form: HTMLFormElement) {
@@ -160,7 +209,7 @@ export function ApplicationForm({ draftVersion, resume, draft, homes, directory,
     setPending(true)
     setError('')
     try {
-      if (await persist(form, ++sequence.current)) {
+      if (await persist(applicationData(kind, new FormData(form)), ++sequence.current)) {
         toast.success('Private draft saved. Attach your PDF when you submit.')
         router.refresh()
       }
@@ -171,14 +220,30 @@ export function ApplicationForm({ draftVersion, resume, draft, homes, directory,
 
   async function send(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    if (pending || sent) return
+    if (pending || sent || sending.current) return
     const form = new FormData(event.currentTarget)
     const data = applicationData(kind, form)
+    if (!review) {
+      const rows: [string,string][] = []
+      for (const field of Array.from(event.currentTarget.elements)) {
+        if (!(field instanceof HTMLInputElement || field instanceof HTMLSelectElement || field instanceof HTMLTextAreaElement) || field.type === 'hidden' || !field.name || !field.value) continue
+        const value = field instanceof HTMLSelectElement ? field.selectedOptions[0]?.text : field instanceof HTMLInputElement && field.type==='file' ? field.files?.[0]?.name : field.value
+        rows.push([field.name.replaceAll('_',' ').replace(/ id$/, ''),value || ''])
+      }
+      setReview(rows)
+      return
+    }
+    sending.current = true
     setError('')
     setPending(true)
     try {
       window.clearTimeout(timeout.current)
-      await writes.current
+      if (!await writes.current && !automatic.current) { setError('Reload the changed draft before submitting.'); return }
+      unsaved.current = null
+      if (!correction) {
+        data.draft_id = keyId
+        if (version.current) data.version = version.current
+      }
       const client = createClient()
       const file = form.get('evidence')
       if (file instanceof File && file.size) {
@@ -199,16 +264,18 @@ export function ApplicationForm({ draftVersion, resume, draft, homes, directory,
       })
       if (result.error) {
         // Unattached uploads remain quarantined for retention review.
-        setError(result.error.code === '23505' ? 'An application is already awaiting review. Check your history.' :
+        setError(result.error.code === '40001' ? 'Another tab changed the draft. Reload before submitting.' : result.error.code === '23505' ? 'An application is already awaiting review. Check your history.' :
           result.error.code === 'P0001' ? result.error.message : 'Check your details and eligibility, then try again.')
         return
       }
+      dirty.current=false
       setSent(true)
       if (correction) router.replace('/access?case=' + correction)
       router.refresh()
     } catch {
       setError('Connection interrupted. Check your application history before retrying.')
     } finally {
+      sending.current=false
       setPending(false)
     }
   }
@@ -226,7 +293,15 @@ export function ApplicationForm({ draftVersion, resume, draft, homes, directory,
   </div>
 
   return <form onSubmit={send} onChange={scheduleSave} className="space-y-4">
-    <fieldset className="min-w-0 space-y-4 [&_input]:min-h-11 [&_select]:h-11 [&_select]:text-base md:[&_select]:text-sm" disabled={pending}>
+    <div className="flex gap-2 text-sm font-semibold" aria-label="Application steps">
+      {['1. Details','2. Review and send'].map((label,i)=><span key={label} className={'flex-1 border-t-4 pt-2 '+(i===Number(!!review)?'border-action':'border-line text-ink-muted')} aria-current={i===Number(!!review)?'step':undefined}>{label}</span>)}
+    </div>
+    {review && <div className="space-y-3 text-sm">
+      <h3 ref={reviewTitle} tabIndex={-1} className="scroll-mt-24 text-lg font-semibold">Check before submitting</h3>
+      <dl className="divide-y divide-line">{review.map(([key,value])=><div key={key} className="py-2"><dt className="capitalize text-ink-muted">{key}</dt><dd className="whitespace-pre-wrap font-medium">{value}</dd></div>)}</dl>
+      <Button type="button" variant="outline" disabled={pending} onClick={()=>setReview(null)}>Edit details</Button>
+    </div>}
+    <fieldset hidden={!!review} className="min-w-0 space-y-4 [&_input]:min-h-11 [&_select]:h-11 [&_select]:text-base md:[&_select]:text-sm" disabled={pending}>
       {kind === 'institution' ? <InstitutionFields email={email} details={details} /> : <>
         {kind === 'visit' && <>
           <p className={hint}>Your home college endorses the request first. The host university then decides whether to grant access.</p>
@@ -304,19 +379,18 @@ export function ApplicationForm({ draftVersion, resume, draft, homes, directory,
     {!correction && <p role="status" className={hint}>{progress}</p>}
     {error && <p role="alert" className="rounded-lg bg-status-rejected-bg p-3 text-sm text-status-rejected">{error}</p>}
     <div className="flex flex-wrap gap-2">
-      <ProgressButton type="submit" pending={pending} pendingLabel="Saving…" disabled={external && !equipment.length}>
-        {correction ? 'Resubmit application' : 'Submit application'}
+      <ProgressButton type="submit" pending={pending} pendingLabel="Saving…" disabled={pending || (external && !equipment.length)}>
+        {!review ? 'Review application' : correction ? 'Resubmit application' : 'Submit application'}
       </ProgressButton>
       {!correction && <Button type="button" variant="outline" disabled={pending}
         onClick={e => { if (e.currentTarget.form) void save(e.currentTarget.form) }}>Save private draft</Button>}
     </div>
     <p className={hint}>{correction ? 'Your original document stays attached unless you upload a replacement.' :
-      draftVersion && !resume && !progress ? 'You have a saved draft of this type. Save manually to replace it and enable autosave.' :
       'Your edits save privately as you type. Attach your PDF when submitting.'}</p>
   </form>
 }
 
-export function DiscardDraft({ kind }: { kind: AccessIntent['kind'] }) {
+export function DiscardDraft({ kind, id, version }: { kind: AccessIntent['kind']; id:string; version:string }) {
   const router = useRouter()
   const [confirm, setConfirm] = useState(false)
   const [pending, setPending] = useState(false)
@@ -324,7 +398,7 @@ export function DiscardDraft({ kind }: { kind: AccessIntent['kind'] }) {
     <Button variant="destructive" size="sm" disabled={pending} onClick={async () => {
       setPending(true)
       try {
-        const { error } = await createClient().rpc('case_workflow', { p_action: 'discard', p_data: { kind } })
+        const { error } = await createClient().rpc('case_workflow', { p_action: 'discard', p_data: { kind, draft_id:id, version } })
         if (error) throw error
         router.refresh()
       } catch { toast.error('Draft could not be removed.') } finally { setPending(false) }

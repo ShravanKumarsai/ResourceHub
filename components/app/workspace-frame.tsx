@@ -27,8 +27,10 @@ export const workspaceInfo = cache(async () => {
   })
   const identity = await getAccountIdentity(supabase, user, institutionName)
   const studentCampuses = resolveWorkspaceAccess(memberships, 'student').institutionIds
+  const homeCampuses = memberships.filter(row => row.status === 'active' &&
+    row.institution_membership_roles.some(grant => grant.role === 'student')).map(row => row.institution_id)
   const home = role === 'personal' ? '/access' : '/' + role + '/dashboard'
-  return { role, home, identity, studentCampuses, userId: user.id, initialSidebarOpen: jar.get('sidebar_state')?.value !== 'false' }
+  return { role, home, identity, studentCampuses, homeCampuses, userId: user.id, initialSidebarOpen: jar.get('sidebar_state')?.value !== 'false' }
 })
 
 // Pages, actions and RLS still enforce their own permissions.

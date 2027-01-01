@@ -1,5 +1,6 @@
 'use client'
 
+import { GroupReview } from './group-review'
 import { OperationsSummary } from '@/components/dashboard/operations-summary'
 import { useBookingWorkspace } from '@/components/app/booking-workspace'
 import type { QueueBooking, QueuePage } from '@/app/bookings/workspace'
@@ -370,6 +371,9 @@ export function OwnerRequests({ initial }: { initial: QueuePage | null }) {
                 Pending review
               </span>
             </div>
+            <GroupReview key={pending.map(b=>b.id+b.updatedAt).join(',')} disabled={busy || reviewingId!==null}
+              onChange={active=>setReviewingId(active?'group':null)} refresh={refresh}
+              rows={pending.filter(b=>b.simple && b.cleared && !b.accessReview && !b.overlaps?.length && Date.parse(b.startsAt)>now)}/>
             {pending.length ? (
               pending.map((booking) => (
                 <RequestCard
