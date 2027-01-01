@@ -31,7 +31,8 @@ const institution = randomUUID(), resource = randomUUID(), student = randomUUID(
 execFileSync('docker', ['exec','-i','supabase_db_ResourceHub-improved','psql','-U','postgres','-v','ON_ERROR_STOP=1'], {
   input: `
     begin;
-    insert into public.institutions (id,name,slug) values ('${institution}','Local lab','local-lab');
+    insert into public.institutions (id,name,slug) values ('${institution}','Local lab','local-lab'),
+      (gen_random_uuid(),'West campus','west-campus');
     insert into public.institution_memberships (id,institution_id,user_id,status,reviewed_at,verified_at) values
       ('${administrator}','${institution}','${ids.ADMIN}','active',now(),now()),
       ('${student}','${institution}','${ids.STUDENT}','active',now(),now()),

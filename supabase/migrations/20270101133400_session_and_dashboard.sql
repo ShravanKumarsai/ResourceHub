@@ -21,6 +21,14 @@ begin
         'device',case when s.user_agent$patch$);
   execute src;
 
+  -- Enforce the same limit for authenticated callers using the RPC directly.
+  src:=pg_get_functiondef('resourcehub_private.research_hub(text,jsonb)'::regprocedure);
+  if position('when ''export'' then' in src)=0 then raise exception 'Unexpected export function'; end if;
+  execute replace(src,'when ''export'' then',$patch$when 'export' then
+    if resourcehub_private.safety_center('recent','{}'::jsonb) is distinct from 'true'::jsonb then
+      raise exception 'Please sign in again to export.' using errcode='42501';
+    end if;$patch$);
+
   src:=pg_get_functiondef('resourcehub_private.campus_review_counts(uuid)'::regprocedure);
   if position('''overdue'',(select count(*)' in src)=0 then raise exception 'Unexpected metrics'; end if;
   execute replace(src,'''overdue'',(select count(*)',$patch$'expiring',(select count(*) from resourcehub_private.access_applications a

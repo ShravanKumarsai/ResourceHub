@@ -18,8 +18,10 @@ begin
         order by b.resource_id,b.id
       loop
         perform pg_advisory_xact_lock(hashtextextended('resource-booking:'||choice.resource_id::text,0));
-        select * into strict request from public.bookings b where b.id=choice.id for update;
-        select * into strict item from public.resources r where r.id=request.resource_id for share;
+        -- A simultaneous single review may already hold the booking row.
+        -- Return the whole selection for retry instead of waiting on that reviewer.
+        select * into strict request from public.bookings b where b.id=choice.id for update nowait;
+        select * into strict item from public.resources r where r.id=request.resource_id for share nowait;
         if request.status<>'pending' or request.updated_at is distinct from choice.version or request.requester_user_id=actor
           or request.starts_at<=clock_timestamp() or request.access_kind is distinct from 'student'
           or request.replaces_booking_id is not null or request.disrupted_at is not null
@@ -37,8 +39,8 @@ begin
     end;
   end if;
   if p_action='reminder_counts' then$part$);
-  src:=pg_get_functiondef((select oid from pg_proc where proname='booking_workspace' and prosrc like '%''cleared''%'));
-  if src is null then raise exception 'Unexpected booking workspace'; end if;
+  src:=pg_get_functiondef('public.booking_workspace(boolean,text,text,text,jsonb)'::regprocedure);
+  if position('''cleared'',case when p_manager' in src)=0 then raise exception 'Unexpected booking workspace'; end if;
   execute replace(src,'''cleared'',case when p_manager',$part$'simple',case when p_manager and b.status='pending' then
       b.access_kind='student' and b.replaces_booking_id is null and b.disrupted_at is null
       and r.listed and r.archived_at is null and r.availability='available' and not r.under_repair

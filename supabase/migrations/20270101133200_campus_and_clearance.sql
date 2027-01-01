@@ -30,7 +30,10 @@ do $$
 declare src text:=pg_get_functiondef('resourcehub_private.safety_desk(text,jsonb)'::regprocedure);
 begin
   if position('''campus'',i.name' in src)=0 or position('''decision'',c.decision,''until'',c.valid_until' in src)=0
+    or position('if actor is null or p_action is null then' in src)=0
     then raise exception 'Unexpected safety desk shape'; end if;
+  src:=replace(src,'if actor is null or p_action is null then',
+    'if actor is null or p_action is null or resourcehub_private.staff_assured(false) is not true then');
   src:=replace(src,'''campus'',i.name',$patch$'campus',i.name,
       'required',resourcehub_private.asset_review_required(r),
       'next',(select min(b.starts_at) from public.bookings b where b.resource_id=r.id

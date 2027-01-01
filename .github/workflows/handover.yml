@@ -41,6 +41,7 @@ on:
       - 'components/app/workflow-form.tsx'
       - 'e2e/directory.spec.ts'
       - 'e2e/shared-workspace.spec.ts'
+      - 'e2e/connected-campus.spec.ts'
       - 'components/app/workspace-frame.tsx'
       - 'components/app/tool-workspace.tsx'
       - 'app/(site)/layout.tsx'
@@ -81,7 +82,7 @@ jobs:
       - run: pnpm exec playwright test e2e/handover.spec.ts --workers=1 --retries=0
       - name: Check phone interactions in Chromium and WebKit
         run: |
-          pnpm exec playwright test e2e/mobile.spec.ts e2e/pilot.spec.ts e2e/network.spec.ts e2e/mobile-preferences.spec.ts e2e/support.spec.ts e2e/shared-workspace.spec.ts --browser=chromium --workers=1 --retries=0
-          pnpm exec playwright test e2e/mobile.spec.ts e2e/pilot.spec.ts e2e/network.spec.ts e2e/mobile-preferences.spec.ts e2e/support.spec.ts e2e/shared-workspace.spec.ts --browser=webkit --workers=1 --retries=0
+          pnpm exec playwright test e2e/mobile.spec.ts e2e/pilot.spec.ts e2e/network.spec.ts e2e/mobile-preferences.spec.ts e2e/support.spec.ts e2e/shared-workspace.spec.ts e2e/connected-campus.spec.ts --browser=chromium --workers=1 --retries=0
+          pnpm exec playwright test e2e/mobile.spec.ts e2e/pilot.spec.ts e2e/network.spec.ts e2e/mobile-preferences.spec.ts e2e/support.spec.ts e2e/shared-workspace.spec.ts e2e/connected-campus.spec.ts --browser=webkit --workers=1 --retries=0
       - if: always()
         run: supabase stop --no-backup

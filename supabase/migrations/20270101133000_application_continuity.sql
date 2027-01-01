@@ -14,9 +14,14 @@ do $migration$
 declare src text;
 begin
   src:=pg_get_functiondef('resourcehub_private.case_workflow(text,jsonb)'::regprocedure);
-  if position('on conflict(user_id,kind)' in src)=0 or position('where user_id=actor and kind=k;' in src)=0 then
+  if position('on conflict(user_id,kind)' in src)=0 or position('where user_id=actor and kind=k;' in src)=0
+    or position('if actor is null then raise exception ''Sign in to continue.''; end if;' in src)=0 then
     raise exception 'Unexpected case workflow version';
   end if;
+  src:=replace(src,'if actor is null then raise exception ''Sign in to continue.''; end if;',$part$
+    if actor is null or resourcehub_private.staff_assured(false) is not true then
+      raise exception 'Sign in to continue.' using errcode='42501';
+    end if;$part$);
   src:=replace(src,'on conflict(user_id,kind)','on conflict(user_id,kind,draft_id)');
   src:=replace(src,'where user_id=actor and kind=k;', $part$where user_id=actor and kind=k
     and draft_id=coalesce((p_data->>'draft_id')::uuid,'00000000-0000-4000-8000-000000000000')
