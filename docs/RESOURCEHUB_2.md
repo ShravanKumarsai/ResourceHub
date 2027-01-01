@@ -19,7 +19,7 @@ This branch extends the campus pilot from commit 97bdb80. It contains eight data
 
 ## Release sequence
 
-1. Restore a disposable copy of the previous schema and run migrations 20261231060001 through 20261231060008 in filename order. Verify the Supabase Auth schema includes SSO provider and domain tables. Refresh PostgREST schema metadata. Keep the scanner and worker credentials server-side.
+1. Restore a disposable copy of the previous schema and run migrations 20270101024505 through 20270101024853 in filename order. Verify the Supabase Auth schema includes SSO provider and domain tables. Refresh PostgREST schema metadata. Keep the scanner and worker credentials server-side.
 2. Run the SQL suite including governance_grants, then the isolated handover fixture and booking contention script. Use separate synthetic accounts for the browser workflows. The handover test consumes its booking and must start with a fresh, current fixture.
 3. Run the unit, scanner, production build and browser checks in the repository workflows. Verify the release from student, manager and university admin accounts. Recheck owner, campus and operator MFA boundaries. Do not use production student records for testing.
 4. Keep NEXT_PUBLIC_CAMPUS_SSO off until a university has registered its Supabase SAML provider and verified its domains. Test the callback with a university account. SSO establishes identity. Enrollment requires university authorization. Semester imports use CSV. A live SIS feed requires an institution-specific integration.

@@ -89,7 +89,7 @@ Find alternatives compares up to 50 listed resources at the same institution, pr
 
 ## Worker and server monitoring
 
-Apply `20261231060007_ops.sql` before deploying the web code. After deployment run the Private evidence scanner workflow on main. Sign in to `/operator` with a verified, unexpired operator account and a second factor. Check that a completed scan appears and review the next daily notification run.
+Apply `20270101024847_ops.sql` before deploying the web code. After deployment run the Private evidence scanner workflow on main. Sign in to `/operator` with a verified, unexpired operator account and a second factor. Check that a completed scan appears and review the next daily notification run.
 
 - The scanner polls every 15 minutes. A poll confirms connectivity only. The scanner also runs both controls daily at 05:37 IST, even with an empty queue. Missing polls for 30 minutes, over-age evidence or no completed scan for 26 hours warrant checking GitHub Actions, ClamAV signature updates and the application deployment. Keep unverified files quarantined. A detected file counts as a completed check.
 - Notifications run daily at 05:30 IST. Review failed or partial runs, expired locks and jobs delayed over 26 hours. Check Vercel cron authorization, service credentials and provider settings before retrying. The worker can finish scheduled tasks while delivery channels are off. Provider acceptance does not guarantee arrival.
